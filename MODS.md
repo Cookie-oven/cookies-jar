@@ -36,6 +36,6 @@
 | SG-22 Bushwhacker heavy buckshot | 1.0.1 | code |  | Beta | `mods/SG-22-Heavy-Buckshot` |
 | SG-22D BoomStick | 0.3.2 | model + code |  | Stable | `mods/BoomStick` |
 | SHODAN Extras | 1.1.1 | code |  | Beta | `mods/SHODAN-Extras` |
-| SSEO Tuning (our SHODAN changes) | 1.1.6 | numbers |  | Beta | `mods/SSEO-Tuning` |
+| SSEO Tuning (our SHODAN changes) | 1.1.7 | numbers |  | Beta | `mods/SSEO-Tuning` |
 | TX-41 Sterilizer + P-35 Re-Educator: acid and numbing gas | 0.16.0 | code |  | Beta | `mods/Sterilizer-Acid` |
 | Utility Slot | 0.3.3 | code |  | Beta | `mods/Utility-Slot` |

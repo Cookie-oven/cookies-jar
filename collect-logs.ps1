@@ -29,7 +29,7 @@ trap {
     if (-not $NoPause) { [void](Read-Host 'Press Enter to close') }
     exit 1
 }
-$ToolVersion = '1.1'
+$ToolVersion = '1.2'
 
 function Stop-WithMessage([string]$msg) {
     Write-Host ''
@@ -78,6 +78,7 @@ $src = $sessions[$Session].FullName
 # ---------- the fixed list of files ----------
 $rules = @(
     @{ dir = '';                        like = @('session.log','modlist.txt','result.json','session-mods.json','mod-builds.json','backend-stderr.txt','backend-stdout.txt','cli-output.txt') },
+    @{ dir = 'backend';                 like = @('multiplayer.log') },      # the lobby and the co-op connection
     @{ dir = 'game';                    like = @('*.log','mod-status.tsv','hooks.tsv','soa-crash.txt','registered-items.json'); not = @('steam-cloud.log') },
     @{ dir = 'game\userdata\logs';      like = @('*.txt','*.log') },
     @{ dir = 'game\userdata\crash_data'; like = @('*.txt','*.log','*.json') }

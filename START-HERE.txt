@@ -32,6 +32,8 @@ SOMETHING BROKE?
   session. Your Windows user name, PC name, Steam account number and network
   addresses are replaced by placeholders first. Attach that zip to the
   bug form and say what happened:  https://tally.so/r/bZkM5g
+  Crash, or not your last play? Which logs to send, step by step:
+  https://cookie-oven.github.io/cookies-jar/logs.html
 
 IDEAS AND REQUESTS
   An idea for a mod:      https://tally.so/r/kbA4d1
