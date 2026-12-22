@@ -102,6 +102,10 @@ code{font:12.5px/1 Consolas,monospace;background:#161817;color:#fff7d0;padding:3
 .bench .plate{margin:0;color:#fff;font-size:15px;border-bottom-color:#7fb9cb}.bench .plate span,.bench .tbl th{color:#a9d0dc}
 .bench .tbl{font-size:14px}.bench .tbl td{padding-top:9px;padding-bottom:9px;border-top-color:#5d93a6}.bench .tbl td:first-child{font-size:13.5px;color:#fff}
 .bench .st.looking{color:#f0c21b}.bench .st.fixed{color:#a6dc8c}.bench .empty{color:#e6f0f2}
+/* known problems: the same kind of panel as a warning sign */
+.bench.faults{color:#f7e9e3;background-color:#5e1f18;border-color:#33100c;outline:0;padding-top:24px;
+ background-image:repeating-linear-gradient(135deg,#f0c21b 0 12px,#1d1d1b 12px 24px);background-size:100% 10px;background-repeat:no-repeat}
+.bench.faults .plate{border-bottom-color:#e0a596}.bench.faults .plate span,.bench.faults .tbl th{color:#eec3b7}.bench.faults .tbl td{border-top-color:#a8675a}.bench.faults .empty{color:#f7e9e3}
 .empty{font:12.5px/1.4 Consolas,monospace;color:#5d5e4b;padding:10px 0}
 .prose h2{font:900 13.5px/1.2 Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#2f3a22;border-bottom:2px solid #3b3d2e;padding-bottom:6px;margin:22px 0 8px}
 .prose ul{padding-left:20px;margin:6px 0}.prose p{margin:8px 0;max-width:760px}
