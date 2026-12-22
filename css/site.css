@@ -96,6 +96,12 @@ code{font:12.5px/1 Consolas,monospace;background:#161817;color:#fff7d0;padding:3
 .yn{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .tbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}.tbl th{font:10.5px/1 Consolas,monospace;letter-spacing:.1em;color:#6b6c58;text-align:left;padding:6px 8px 5px 0;font-weight:400}
 .tbl td{padding:6px 8px 6px 0;border-top:1px dotted #9c9a84;vertical-align:top}.tbl td:first-child{font:700 12.5px/1.2 Arial,sans-serif}.st.looking{color:#8a5c0b}.st.fixed{color:#2f5a22}
+/* the bench: a blueprint sheet, so it stands out from the paper around it */
+.bench{margin-top:22px;padding:14px 16px 12px;color:#e6f0f2;background-color:#173a4c;border:2px solid #0e2532;outline:1px solid #7fb9cb;outline-offset:-7px;
+ background-image:linear-gradient(rgba(127,185,203,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(127,185,203,.13) 1px,transparent 1px);background-size:16px 16px}
+.bench .plate{margin:0;color:#fff;font-size:15px;border-bottom-color:#7fb9cb}.bench .plate span,.bench .tbl th{color:#a9d0dc}
+.bench .tbl{font-size:14px}.bench .tbl td{padding-top:9px;padding-bottom:9px;border-top-color:#5d93a6}.bench .tbl td:first-child{font-size:13.5px;color:#fff}
+.bench .st.looking{color:#f0c21b}.bench .st.fixed{color:#a6dc8c}.bench .empty{color:#e6f0f2}
 .empty{font:12.5px/1.4 Consolas,monospace;color:#5d5e4b;padding:10px 0}
 .prose h2{font:900 13.5px/1.2 Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#2f3a22;border-bottom:2px solid #3b3d2e;padding-bottom:6px;margin:22px 0 8px}
 .prose ul{padding-left:20px;margin:6px 0}.prose p{margin:8px 0;max-width:760px}
