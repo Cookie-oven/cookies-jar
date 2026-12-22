@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "id": "cookie.lumberer-cremator-flame-effect",
+  "name": "Lumberer Cremator Flame (effect)",
+  "version": "0.2.0",
+  "description": "The EXO-51 Lumberer's flamethrower sprays the Cremator's bigger flame. You do not need to own the Cremator. Not yet tested in the game.",
+  "gameplay": true
+}

@@ -1,0 +1,13 @@
+{
+ "format": 1,
+ "id": "cookie.impaler",
+ "name": "IMP-45 Impaler",
+ "version": "0.1.61",
+ "description": "A shoulder-fired railgun, plugged by cable into its own backpack of tungsten darts. The longer you charge, the harder it hits, up to 2300 damage at 4.5 seconds. Hold it to 6.5 and it blows up. The OVERLOAD round does that on purpose. Everyone in the lobby needs this version.",
+ "gameplay": true,
+ "coop": "shared",
+ "code": {
+  "dll": "impaler.dll",
+  "sdk": 20
+ }
+}

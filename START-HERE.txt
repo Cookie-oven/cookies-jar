@@ -1,0 +1,64 @@
+COOKIE'S JAR  -  start here
+===========================
+
+A pack of Helldivers 2 mods for HellForge that work together.
+Fan project. Not made or endorsed by Arrowhead or Sony.
+
+YOU NEED
+  * HellForge 0.5.0-beta with game build 25480438
+  * Windows 10 or 11
+  The pack does not work on the plain Steam game without HellForge.
+
+INSTALL, IN 4 STEPS
+  1. Unpack this whole zip anywhere (Desktop is fine).
+  2. Double-click  check-setup.cmd
+     It only looks. It tells you whether your HellForge fits. It changes nothing.
+  3. Close the game. Double-click  install.cmd
+     It makes a backup first (your mod list, its order, and every mod it
+     would replace), then adds the mods and builds them.
+     The first time this takes a few minutes. It stops and tells you if anything is wrong.
+  4. Start the game through HellForge as usual.
+
+  If Windows shows a blue "Windows protected your PC" box:
+  click "More info", then "Run anyway". It appears because the scripts are
+  new and unsigned. They are plain text; open them in Notepad to read them.
+
+SOMETHING BROKE?
+  Double-click  collect-logs.cmd
+  It puts one small zip on your Desktop with the text logs of your last play
+  session. Your Windows user name, PC name, Steam account number and network
+  addresses are replaced by placeholders first. Attach that zip to the
+  bug form and say what happened:  https://tally.so/r/bZkM5g
+
+IDEAS AND REQUESTS
+  An idea for a mod:      https://tally.so/r/kbA4d1
+  A mod made for you:     https://tally.so/r/vXBaGv
+
+UPDATE
+  Unpack the new zip and run install.cmd again. It replaces what changed
+  and leaves the rest alone.
+
+YOU ALREADY HAVE MODS?
+  Keep them. Skins, armour, sounds and voices work beside this pack, in any
+  order. The installer checks afterwards that they are all still there, in the
+  same order, with the same switches.
+
+CHANGED YOUR MIND?
+  Double-click  undo.cmd
+  It takes the last install back and asks first. Your backups are in
+  Documents\CookiesJar-backups
+
+REMOVE
+  Double-click  uninstall.cmd
+  It removes only the mods of this pack, after asking. Your other mods stay.
+
+QUESTIONS?
+  Add Cookie on Discord:  cookie_in_the_oven
+  Say which mod it is about, so the request is not taken for spam.
+
+WHAT IS INSIDE
+  MODS.md        every mod with its version
+  README.md      the longer description
+  MANUAL.md      for experienced people: only some mods, by hand, changing them
+  SECURITY.md    what the pack does and does not do on your PC
+  CREDITS.md     who made what this builds on

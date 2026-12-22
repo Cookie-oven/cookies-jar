@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "patches": [
+    {
+      "archives": ["0a4bd8a1833f11b2", "1577e917ad1f287d"],
+      "resources": [
+        { "type": "particles", "copy": "0xA4F17DABA8ECD8E5", "name": "cookie/lumberer_cremator_flame/flame" }
+      ]
+    }
+  ]
+}

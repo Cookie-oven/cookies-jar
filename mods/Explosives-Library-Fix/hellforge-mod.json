@@ -1,0 +1,14 @@
+{
+    "format": 1,
+    "id": "hade.explosives-library",
+    "name": "Explosives Library",
+    "version": "0.3.0-cookie.8",
+    "description": "Lets our other mods add explosions of their own without touching the game's. Does nothing on its own.",
+    "icon": "icon.png",
+    "gameplay": true,
+    "code": {
+        "dll": "explosives_library.dll",
+        "sdk": 17
+    },
+    "url": "https://www.nexusmods.com/helldivers2/mods/18533"
+}

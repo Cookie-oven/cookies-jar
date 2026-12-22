@@ -1,0 +1,17 @@
+{
+ "format": 1,
+ "patches": [
+  {
+   "archives": [
+    "007e093ca718ca1a"
+   ],
+   "resources": [
+    {
+     "icon": "images/ammo_arc.png",
+     "name": "cookie/lightning_pacifier/icons/ammo_arc",
+     "prepare": "image"
+    }
+   ]
+  }
+ ]
+}

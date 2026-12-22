@@ -1,0 +1,69 @@
+{
+ "format": 1,
+ "patches": [
+  {
+   "archives": [
+    "15eb7241c3616351"
+   ],
+   "resources": [
+    {
+     "type": "material",
+     "copy": "0xE4B01A6296F847F4",
+     "name": "cookie/backtalk/m_kit",
+     "replace": [
+      {
+       "from": "0x7CAA20812EB7A3B7",
+       "to": "cookie/backtalk/paint/lut_kit"
+      },
+      {
+       "from": "0x64E08B20158EB627",
+       "to": "cookie/backtalk/paint/mask_kit"
+      },
+      {
+       "from": "0x60475EC90A1E2F4C",
+       "to": "cookie/backtalk/paint/detail_kit"
+      }
+     ]
+    },
+    {
+     "type": "material",
+     "copy": "0xF46F727651D7B80B",
+     "name": "cookie/backtalk/m_glow",
+     "replace": [
+      {
+       "from": "0xBD34E8A4EDEB2115",
+       "to": "cookie/backtalk/paint/glow_nar"
+      },
+      {
+       "from": "0x71B11F360A51ABB3",
+       "to": "cookie/backtalk/paint/glow_emis"
+      },
+      {
+       "from": "0x06936A9EB1E8E70C",
+       "to": "cookie/backtalk/paint/glow_col"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "archives": [
+    "007e093ca718ca1a"
+   ],
+   "resources": [
+    {
+     "icon": "images/turret.png",
+     "name": "cookie/backtalk/icons/turret"
+    },
+    {
+     "icon": "images/ground_pack.png",
+     "name": "cookie/backtalk/icons/ground_pack"
+    },
+    {
+     "icon": "images/worn_pack.png",
+     "name": "cookie/backtalk/icons/worn_pack"
+    }
+   ]
+  }
+ ]
+}

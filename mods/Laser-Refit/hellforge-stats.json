@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "weapons": {
+    "LAS-16 Sickle": { "heat.heat_per_shot": 0.5, "heat.cool_per_second": 20 }
+  }
+}

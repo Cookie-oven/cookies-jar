@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "id": "cookie.laser-refit",
+  "name": "Laser Refit",
+  "version": "1.1.0",
+  "description": "The LAS-16 Sickle runs cooler: about 200 shots before it overheats instead of 87, and it cools more than twice as fast. Damage stays the same.",
+  "gameplay": true
+}

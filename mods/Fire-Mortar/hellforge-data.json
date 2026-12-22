@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "patches": [
+    {
+      "archives": ["8c5a99a9a40d5b8d"],
+      "resources": [
+        {
+          "type": "unit",
+          "copy": "0x51A0812E3BCE2D74",
+          "name": "cookie/fire_mortar/paint/mortar_turret",
+          "replace": [{ "from": "0x98DA00F51004E985", "to": "cookie/fire_mortar/paint/m_body", "at": ["0x4264"] }]
+        },
+        {
+          "type": "material",
+          "copy": "0xCE626C1D90F069CE",
+          "name": "cookie/fire_mortar/paint/m_body",
+          "replace": [
+            { "from": "0xC51F30CCF2287DC5", "to": "cookie/fire_mortar/paint/lut_hotrod", "at": ["0x114"] },
+            { "from": "0xECE57F3B42C481CD", "to": "cookie/fire_mortar/paint/mask_flames", "at": ["0xF4"] }
+          ]
+        }
+      ]
+    },
+    { "archives": ["007e093ca718ca1a"], "resources": [ { "icon": "images/fire_mortar.png", "name": "cookie/fire_mortar/icons/fire_mortar" } ] }
+  ]
+}

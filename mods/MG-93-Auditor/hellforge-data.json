@@ -1,0 +1,261 @@
+{
+ "format": 1,
+ "patches": [
+  {
+   "archives": [
+    "007e093ca718ca1a"
+   ],
+   "resources": [
+    {
+     "icon": "images/auditor.png",
+     "name": "cookie/auditor/icons/auditor"
+    },
+    {
+     "icon": "images/ground_gun.png",
+     "name": "cookie/auditor/icons/ground_gun"
+    },
+    {
+     "texture": "images/hud_strip.png",
+     "name": "cookie/auditor/icons/hud_strip",
+     "format": "bc1"
+    },
+    {
+     "type": "material",
+     "copy": "0x8248984F3ED06DA7",
+     "name": "cookie/auditor/icons/hud_strip",
+     "textures": {
+      "0x3AA8B87E": "cookie/auditor/icons/hud_strip"
+     }
+    }
+   ]
+  },
+  {
+   "archives": [
+    "902c54afb4ed396f"
+   ],
+   "resources": [
+    {
+     "type": "material",
+     "copy": "0x53358F9045138DB2",
+     "name": "cookie/auditor/m_kit",
+     "replace": [
+      {
+       "from": "0x9A0BB5226E356238",
+       "to": "cookie/auditor/paint/lut_kit"
+      },
+      {
+       "from": "0x63966D59984EEF53",
+       "to": "cookie/auditor/paint/mask_kit"
+      },
+      {
+       "from": "0xB5370826F862C96C",
+       "to": "cookie/auditor/paint/detail_kit"
+      }
+     ]
+    },
+    {
+     "type": "material",
+     "copy": "0xF46F727651D7B80B",
+     "name": "cookie/auditor/m_ledger",
+     "replace": [
+      {
+       "from": "0xBD34E8A4EDEB2115",
+       "to": "cookie/auditor/paint/led_nar"
+      },
+      {
+       "from": "0x71B11F360A51ABB3",
+       "to": "cookie/auditor/paint/led_emis"
+      },
+      {
+       "from": "0x06936A9EB1E8E70C",
+       "to": "cookie/auditor/paint/led_col"
+      }
+     ]
+    },
+    {
+     "model": "models/drum_unit.glb",
+     "name": "cookie/auditor/drum_unit",
+     "materials": {
+      "Body": "cookie/auditor/m_kit"
+     }
+    },
+    {
+     "type": "particles",
+     "copy": "0x7F1D4867936C1A2D",
+     "name": "cookie/auditor/blast_fx",
+     "replace": [
+      {
+       "from": "0x0000000040FCFAAD",
+       "to": "0x000000003FFCFAAD",
+       "at": [
+        "0x108"
+       ]
+      },
+      {
+       "from": "0x4100F0073F96F694",
+       "to": "0x4000F0073E96F694",
+       "at": [
+        "0x3B0"
+       ]
+      },
+      {
+       "from": "0x417CFAAD412CFAAD",
+       "to": "0x407CFAAD402CFAAD",
+       "at": [
+        "0x3B8"
+       ]
+      },
+      {
+       "from": "0x417CFAAD417CFAAD",
+       "to": "0x407CFAAD407CFAAD",
+       "at": [
+        "0x3C0"
+       ]
+      },
+      {
+       "from": "0x417CFAAD417CFAAD",
+       "to": "0x407CFAAD407CFAAD",
+       "at": [
+        "0x3C8"
+       ]
+      },
+      {
+       "from": "0x00000000417CFAAD",
+       "to": "0x00000000407CFAAD",
+       "at": [
+        "0x3D0"
+       ]
+      },
+      {
+       "from": "0x4100F0073F96F694",
+       "to": "0x4000F0073E96F694",
+       "at": [
+        "0x400"
+       ]
+      },
+      {
+       "from": "0x417CFAAD412CFAAD",
+       "to": "0x407CFAAD402CFAAD",
+       "at": [
+        "0x408"
+       ]
+      },
+      {
+       "from": "0x417CFAAD417CFAAD",
+       "to": "0x407CFAAD407CFAAD",
+       "at": [
+        "0x410"
+       ]
+      },
+      {
+       "from": "0x417CFAAD417CFAAD",
+       "to": "0x407CFAAD407CFAAD",
+       "at": [
+        "0x418"
+       ]
+      },
+      {
+       "from": "0x00000000417CFAAD",
+       "to": "0x00000000407CFAAD",
+       "at": [
+        "0x420"
+       ]
+      },
+      {
+       "from": "0x00000000411D0CB3",
+       "to": "0x00000000401D0CB3",
+       "at": [
+        "0x728"
+       ]
+      },
+      {
+       "from": "0x411D0CB340C57803",
+       "to": "0x401D0CB33FC57803",
+       "at": [
+        "0xF10"
+       ]
+      },
+      {
+       "from": "0x411D0CB3411D0CB3",
+       "to": "0x401D0CB3401D0CB3",
+       "at": [
+        "0xF18"
+       ]
+      },
+      {
+       "from": "0x411D0CB3411D0CB3",
+       "to": "0x401D0CB3401D0CB3",
+       "at": [
+        "0xF20"
+       ]
+      },
+      {
+       "from": "0x411D0CB3411D0CB3",
+       "to": "0x401D0CB3401D0CB3",
+       "at": [
+        "0xF28"
+       ]
+      },
+      {
+       "from": "0x411D0CB3411D0CB3",
+       "to": "0x401D0CB3401D0CB3",
+       "at": [
+        "0xF30"
+       ]
+      },
+      {
+       "from": "0x411D0CB340C57803",
+       "to": "0x401D0CB33FC57803",
+       "at": [
+        "0xF60"
+       ]
+      },
+      {
+       "from": "0x411D0CB3411D0CB3",
+       "to": "0x401D0CB3401D0CB3",
+       "at": [
+        "0xF68"
+       ]
+      },
+      {
+       "from": "0x411D0CB3411D0CB3",
+       "to": "0x401D0CB3401D0CB3",
+       "at": [
+        "0xF70"
+       ]
+      },
+      {
+       "from": "0x411D0CB3411D0CB3",
+       "to": "0x401D0CB3401D0CB3",
+       "at": [
+        "0xF78"
+       ]
+      },
+      {
+       "from": "0x411D0CB3411D0CB3",
+       "to": "0x401D0CB3401D0CB3",
+       "at": [
+        "0xF80"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": "cookie/auditor/anim",
+   "load": "session",
+   "resources": [
+    {
+     "type": "unit",
+     "copy": "0x4D1C334D294DFA97",
+     "name": "cookie/auditor/rig"
+    },
+    {
+     "animations": "animations/reload.json",
+     "unit": "cookie/auditor/rig"
+    }
+   ]
+  }
+ ]
+}

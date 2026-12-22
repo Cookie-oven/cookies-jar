@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "cookie.speargun-gas-he-code",
+  "name": "S-11 Speargun - GAS / HE (code)",
+  "version": "0.3.1",
+  "description": "Hold reload to pick your spear for the S-11 Speargun. GAS is the one you know. HE sticks, waits and then goes off for 800 damage. Needs Explosives Library for the right blast size.",
+  "gameplay": true,
+  "code": {
+    "dll": "speargun_gas_he.dll",
+    "sdk": 16
+  }
+}

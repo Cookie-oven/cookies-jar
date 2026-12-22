@@ -1,0 +1,249 @@
+{
+  "format": 1,
+  "weapons": {
+    "MG-206 Heavy Machine Gun": {
+      "magazine.starting_magazines": 2,
+      "magazine.magazines_from_supply": 3,
+      "magazine.spare_magazines": 3,
+      "damage.primary.durable_damage": 50
+    },
+    "AR-11 Arbitrator": {
+      "weapon.capacity": 95,
+      "magazine.spare_magazines": 4,
+      "magazine.magazines_from_supply": 4,
+      "magazine.starting_magazines": 3,
+      "weapon.ergonomics": 50
+    },
+    "AR-11 Arbitrator / underbarrel": {
+      "rounds.feed_capacity_1": 8,
+      "rounds.starting_rounds": 30,
+      "rounds.spare_rounds": 40,
+      "rounds.rounds_from_supply": 40,
+      "weapon.fire_rate": 100
+    },
+    "AR-23C Liberator Concussive": {
+      "damage.standard_damage": 90,
+      "damage.durable_damage": 22,
+      "damage.stagger": 15,
+      "damage.push_force": 10,
+      "projectile.velocity": 900
+    },
+    "P-34 Breacher": {
+      "weapon.capacity": 3,
+      "magazine.starting_magazines": 3,
+      "magazine.magazines_from_supply": 3,
+      "magazine.spare_magazines": 3,
+      "weapon.fire_rate": 100
+    },
+    "SG-22 Bushwhacker": {
+      "rounds.starting_rounds": 24,
+      "rounds.rounds_from_supply": 24,
+      "rounds.spare_rounds": 24
+    },
+    "CQC-9 Defoliation Tool": {
+      "damage.primary.ap_direct": 4,
+      "damage.primary.ap_slight": 4,
+      "damage.primary.ap_large": 4,
+      "damage.primary.demolition": 30,
+      "damage.primary.stagger": 20,
+      "damage.primary.durable_damage": 620,
+      "damage.primary.ap_extreme": 4,
+      "damage.primary.standard_damage": 800
+    },
+    "RS-422 Railgun": {
+      "damage.primary.standard_damage": 900,
+      "damage.primary.durable_damage": 600,
+      "damage.primary.stagger": 50,
+      "damage.primary.push_force": 30
+    },
+    "LAS-98 Laser Cannon": {
+      "damage.primary.standard_damage": 450,
+      "damage.primary.durable_damage": 300,
+      "damage.primary.ap_direct": 5,
+      "damage.primary.ap_slight": 5,
+      "damage.primary.ap_large": 5,
+      "heat.heat_per_second": 6
+    },
+    "LAS-13 Trident": {
+      "heat.heat_per_shot": 4
+    },
+    "EXO-45 Patriot Exosuit / right_gun": {
+      "zone.armor": 4,
+      "entity.armor": 4
+    },
+    "EXO-45 Patriot Exosuit / left_gun": {
+      "zone.armor": 4,
+      "entity.armor": 4,
+      "damage.primary.standard_damage": 2200,
+      "damage.primary.durable_damage": 2200
+    },
+    "EXO-49 Emancipator Exosuit / left_gun": {
+      "zone.armor": 4,
+      "entity.armor": 4,
+      "weapon.capacity": 125
+    },
+    "EXO-49 Emancipator Exosuit / right_gun": {
+      "zone.armor": 4,
+      "entity.armor": 4,
+      "weapon.capacity": 125
+    },
+    "EXO-51 Lumberer Exosuit / right_gun": {
+      "zone.armor": 4,
+      "entity.armor": 4
+    },
+    "EXO-51 Lumberer Exosuit / left_gun": {
+      "zone.armor": 4,
+      "entity.armor": 4,
+      "weapon.capacity": 750
+    },
+    "EXO-55 Breakthrough Exosuit / right_gun": {
+      "zone.armor": 4,
+      "entity.armor": 4
+    },
+    "P-19 Redeemer": {
+      "magazine.spare_magazines": 10,
+      "magazine.magazines_from_supply": 10,
+      "magazine.capacity": 100,
+      "magazine.starting_magazines": 7,
+      "damage.durable_damage": 14
+    },
+    "P/40-K Bolt Pistol": {
+      "damage.durable_damage": 200
+    },
+    "M-1000 Maxigun": {
+      "weapon.stationary_while_firing": 0,
+      "damage.primary.durable_damage": 20,
+      "damage.primary.ap_direct": 4,
+      "damage.primary.ap_slight": 4,
+      "damage.primary.ap_large": 4
+    },
+    "SG-20 Halt": {
+      "weapon.fire_rate": 100
+    },
+    "SG-451 Cookout": {
+      "weapon.fire_rate": 100
+    },
+    "SG-8 Punisher": {
+      "weapon.fire_rate": 100
+    },
+    "SG-8S Slugger": {
+      "weapon.fire_rate": 100
+    },
+    "GL-52 De-Escalator": {
+      "arc.primary_impact_arc.range": 12.0,
+      "arc.primary_impact_arc.chain_count": 3,
+      "damage.primary_impact_arc.standard_damage": 150,
+      "damage.primary_impact_arc.durable_damage": 100
+    }
+  },
+  "throwables": {
+    "K-2 Throwing Knife": {
+      "damage.ap_direct": 4,
+      "damage.ap_slight": 4,
+      "damage.ap_large": 4,
+      "damage.ap_extreme": 4,
+      "damage.durable_damage": 220,
+      "damage.standard_damage": 400
+    }
+  },
+  "backpacks": {
+    "LIFT-850 Jump Pack": {
+      "recharge.time": 7.0
+    },
+    "LIFT-182 Warp Pack": {
+      "warp.heat_cooldown_per_second": 10.0
+    }
+  },
+  "projectiles": {
+    "198": {
+      "pellet_count": 15
+    },
+    "270": {
+      "velocity": 600,
+      "drag": 0.3,
+      "gravity": 0.5,
+      "mass": 52,
+      "terminal.impact.explosion": 0,
+      "terminal.expiry.explosion": 0
+    },
+    "310": {
+      "terminal.impact.explosion": 167
+    }
+  },
+  "damage": {
+    "161": {
+      "standard_damage": 70,
+      "durable_damage": 24,
+      "demolition": 10,
+      "stagger": 35,
+      "push_force": 30
+    },
+    "68": {
+      "standard_damage": 600,
+      "durable_damage": 540,
+      "ap_direct": 5,
+      "ap_slight": 5,
+      "ap_large": 5,
+      "stagger": 50,
+      "push_force": 30,
+      "ap_extreme": 5,
+      "demolition": 25
+    },
+    "69": {
+      "standard_damage": 60,
+      "durable_damage": 30,
+      "ap_direct": 3,
+      "ap_slight": 3,
+      "ap_large": 3,
+      "demolition": 10,
+      "stagger": 15,
+      "push_force": 5,
+      "status_1_strength": 0,
+      "status_2_strength": 0,
+      "status_3_strength": 0,
+      "status_4_strength": 0
+    },
+    "519": {
+      "ap_large": 6
+    },
+    "560": {
+      "standard_damage": 400,
+      "durable_damage": 400
+    },
+    "562": {
+      "standard_damage": 2600,
+      "durable_damage": 2600,
+      "ap_direct": 7,
+      "ap_slight": 7,
+      "ap_large": 7
+    },
+    "280": {
+      "status_1_strength": 100
+    }
+  },
+  "raw": [
+    {
+      "component": "ProjectileWeaponComponentData",
+      "resource": "0xE91F569C2AD8AF01",
+      "offset": "0x28",
+      "type": "u32",
+      "expect": 3070060797,
+      "value": 0
+    },
+    {
+      "component": "ProjectileWeaponComponentData",
+      "resource": "0xE91F569C2AD8AF01",
+      "offset": "0x2C",
+      "type": "u32",
+      "expect": 2275975559,
+      "value": 0
+    }
+  ],
+  "explosions": {
+    "P-34 Breacher (impact)": {
+      "explosion.inner_radius": 0.5,
+      "explosion.outer_radius": 1.5,
+      "explosion.shockwave_radius": 2
+    }
+  }
+}

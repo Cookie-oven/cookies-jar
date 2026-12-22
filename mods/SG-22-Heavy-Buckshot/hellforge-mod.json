@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "id": "cookie.sg22-heavy-buckshot",
+  "name": "SG-22 Bushwhacker heavy buckshot",
+  "version": "1.0.1",
+  "description": "The SG-22 Bushwhacker loads twelve heavy-penetrating pellets per barrel and knocks things back. The SG-8 Punisher keeps its own buckshot.",
+  "gameplay": true,
+  "code": { "dll": "sg22_heavy_buckshot.dll", "sdk": 16 }
+}

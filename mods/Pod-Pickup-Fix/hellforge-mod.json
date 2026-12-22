@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "cookie.pod-pickup-fix",
+  "name": "Pod Pickup Fix",
+  "version": "0.1.0",
+  "description": "Blow up a hellpod before anyone opens it, and a modded weapon or backpack inside can still be picked up. Changes nothing else.",
+  "gameplay": true,
+  "code": {
+    "dll": "pod_pickup_fix.dll",
+    "sdk": 16
+  }
+}

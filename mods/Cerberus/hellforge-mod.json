@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "cookie.cerberus",
+  "name": "PLAS-3 Cerberus",
+  "version": "0.7.3",
+  "description": "A three-barrel plasma minigun with its own cell pack: 600 rounds, 600 a minute, and you can walk while firing. 25 hits on one enemy set off a fusion blast. Overheat it for a 3000-damage nova within 9 m; with a teammate inside 11 m it goes off harmless. The fusion blast and the nova are off in someone else's lobby. Everyone in the lobby needs this version.",
+  "gameplay": true,
+  "coop": "shared",
+  "code": {
+    "dll": "cerberus.dll",
+    "sdk": 17
+  }
+}

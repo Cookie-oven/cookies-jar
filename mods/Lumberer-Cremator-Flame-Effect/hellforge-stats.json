@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "raw": [
+    { "component": "SprayWeaponComponentData", "resource": "0x0736BEE2D6328726", "offset": 112, "type": "u32", "expect": 2754110404, "value": 2805047732, "own": true },
+    { "component": "SprayWeaponComponentData", "resource": "0x0736BEE2D6328726", "offset": 116, "type": "u32", "expect": 3822147106, "value": 2461615199, "own": true }
+  ]
+}

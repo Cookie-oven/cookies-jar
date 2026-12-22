@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "cookie.utility-slot",
+  "name": "Utility Slot",
+  "version": "0.3.3",
+  "description": "Carry a Solo Silo remote, a C4 detonator or a Hailstorm pointer beside your support weapon. Key 3 for the weapon, key 6 for the gadget. Die, and the gadget drops with you. Do not run it with Utility Support Slot, MajorXAce's mod that gave us the idea.",
+  "gameplay": true,
+  "code": {
+    "dll": "utility_slot.dll",
+    "sdk": 17,
+    "game": "25480438"
+  }
+}

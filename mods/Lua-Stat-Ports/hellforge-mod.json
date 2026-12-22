@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "id": "cookie.lua-stat-ports",
+  "name": "Old Lua stat mods (native)",
+  "version": "0.2.1",
+  "description": "Our older balance mods, rebuilt as one: the shotguns, the Railgun and the APW-1. Where SSEO Tuning changes the same number, SSEO Tuning wins.",
+  "gameplay": true
+}

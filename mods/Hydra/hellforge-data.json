@@ -1,0 +1,111 @@
+{
+ "format": 1,
+ "patches": [
+  {
+   "archives": [
+    "007e093ca718ca1a"
+   ],
+   "resources": [
+    {
+     "icon": "images/hydra.png",
+     "name": "cookie/hydra/icons/hydra"
+    },
+    {
+     "texture": "images/hud_gun_strip.png",
+     "name": "cookie/hydra/icons/hud_gun",
+     "format": "bc1"
+    },
+    {
+     "type": "material",
+     "copy": "0x8248984F3ED06DA7",
+     "name": "cookie/hydra/icons/hud_gun",
+     "textures": {
+      "0x3AA8B87E": "cookie/hydra/icons/hud_gun"
+     }
+    },
+    {
+     "texture": "images/ammo_single.png",
+     "name": "cookie/hydra/icons/ammo_single",
+     "format": "bc1"
+    },
+    {
+     "type": "material",
+     "copy": "0x3EFFF09CD12FB89A",
+     "name": "cookie/hydra/icons/ammo_single",
+     "textures": {
+      "0x3AA8B87E": "cookie/hydra/icons/ammo_single"
+     }
+    },
+    {
+     "texture": "images/ammo_multi.png",
+     "name": "cookie/hydra/icons/ammo_multi",
+     "format": "bc1"
+    },
+    {
+     "type": "material",
+     "copy": "0x3EFFF09CD12FB89A",
+     "name": "cookie/hydra/icons/ammo_multi",
+     "textures": {
+      "0x3AA8B87E": "cookie/hydra/icons/ammo_multi"
+     }
+    }
+   ]
+  },
+  {
+   "archives": [
+    "c0052e5b38e18c33"
+   ],
+   "resources": [
+    {
+     "type": "material",
+     "copy": "0x43E98D3D1A486FE0",
+     "name": "cookie/hydra/m_kit",
+     "replace": [
+      {
+       "from": "0x6620AD6979C0CC82",
+       "to": "cookie/hydra/paint/lut_kit"
+      },
+      {
+       "from": "0x57428E68DC7B87B5",
+       "to": "cookie/hydra/paint/mask_kit"
+      },
+      {
+       "from": "0x9B81A55C57F890DB",
+       "to": "cookie/hydra/paint/detail_kit"
+      }
+     ]
+    },
+    {
+     "type": "material",
+     "copy": "0x43E98D3D1A486FE0",
+     "name": "cookie/hydra/m_body",
+     "replace": [
+      {
+       "from": "0x6620AD6979C0CC82",
+       "to": "cookie/hydra/paint/lut_body"
+      }
+     ]
+    },
+    {
+     "type": "material",
+     "copy": "0xF46F727651D7B80B",
+     "name": "cookie/hydra/m_glow",
+     "replace": [
+      {
+       "from": "0xBD34E8A4EDEB2115",
+       "to": "cookie/hydra/paint/glow_nar"
+      },
+      {
+       "from": "0x71B11F360A51ABB3",
+       "to": "cookie/hydra/paint/glow_emis"
+      },
+      {
+       "from": "0x06936A9EB1E8E70C",
+       "to": "cookie/hydra/paint/glow_col"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

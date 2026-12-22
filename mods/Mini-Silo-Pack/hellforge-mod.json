@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "cookie.mini-silo",
+  "name": "MS-12 Hailstorm",
+  "version": "1.0.6",
+  "description": "A backpack silo of 12 laser-guided missiles and the pointer that calls them down. Guided follows your laser one missile at a time; Salvo empties the pack on one mark. Each missile: 800 on a hit plus a 600 blast over 8 m, you included. Fires when you host or play alone. Needs Utility Slot. Everyone in the lobby needs this version.",
+  "gameplay": true,
+  "coop": "shared",
+  "code": {
+    "dll": "mini_silo.dll",
+    "sdk": 17
+  }
+}

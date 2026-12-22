@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "id": "cookie.directional-shield-primaries",
+  "name": "Directional Shield with all primaries",
+  "version": "0.2.0",
+  "description": "Carry the SH-51 Directional Shield with any primary, including all 49 that normally need two hands. After codex's Lua mod. Not yet tested in the game.",
+  "gameplay": true,
+  "code": { "dll": "directional_shield_primaries.dll", "sdk": 16 }
+}

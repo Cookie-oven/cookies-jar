@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "cookie.gas-barrage",
+  "name": "Gas Barrage",
+  "version": "2.0.2",
+  "description": "The Orbital 120mm HE Barrage with gas shells: same salvos, same timing, and an Orbital Gas Strike cloud wherever one lands. The normal 120mm is untouched.",
+  "gameplay": true,
+  "code": {
+    "dll": "gas_barrage.dll",
+    "sdk": 16
+  }
+}

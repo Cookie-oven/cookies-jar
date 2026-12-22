@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "id": "cookie.exo-k",
+  "name": "EXO-K Destrier",
+  "version": "1.0.1",
+  "description": "A powered exoskeleton worn as a backpack: a battery-driven run, a jump that goes straight up and a landing that hurts whatever is under it. Folding arm and leg frames, its own model, icon and sounds. Everyone in the lobby needs this version.",
+  "gameplay": true,
+  "coop": "shared",
+  "code": { "dll": "exo_k.dll", "sdk": 16 }
+}

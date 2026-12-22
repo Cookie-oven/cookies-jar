@@ -1,0 +1,161 @@
+{
+  "format": 1,
+  "patches": [
+    {
+      "archives": [
+        "b2c627b3ba7e0c0a"
+      ],
+      "resources": [
+        {
+          "type": "material",
+          "copy": "0xB8F8D0F13850E657",
+          "name": "cookie/cerberus/m_gun_kit",
+          "replace": [
+            {
+              "from": "0x59B90501E2825030",
+              "to": "cookie/cerberus/paint/lut_gun"
+            },
+            {
+              "from": "0x6556B5B6492D4D21",
+              "to": "cookie/cerberus/paint/mask_gun"
+            },
+            {
+              "from": "0x4BFD5B8F1B0091D4",
+              "to": "cookie/cerberus/paint/detail_gun"
+            }
+          ]
+        },
+        {
+          "type": "material",
+          "copy": "0xB8F8D0F13850E657",
+          "name": "cookie/cerberus/m_gun_body",
+          "replace": [
+            {
+              "from": "0x59B90501E2825030",
+              "to": "cookie/cerberus/paint/lutb_gun"
+            }
+          ]
+        },
+        {
+          "type": "material",
+          "copy": "0xFE3812390814A120",
+          "name": "cookie/cerberus/m_pack_kit",
+          "replace": [
+            {
+              "from": "0xA377982709C50EFE",
+              "to": "cookie/cerberus/paint/lut_pack"
+            },
+            {
+              "from": "0xA125A44E8B8FD826",
+              "to": "cookie/cerberus/paint/mask_pack"
+            },
+            {
+              "from": "0x3B995288C1B4642B",
+              "to": "cookie/cerberus/paint/detail_pack"
+            }
+          ]
+        },
+        {
+          "type": "material",
+          "copy": "0xFE3812390814A120",
+          "name": "cookie/cerberus/m_pack_body",
+          "replace": [
+            {
+              "from": "0xA377982709C50EFE",
+              "to": "cookie/cerberus/paint/lutb_pack"
+            }
+          ]
+        },
+        {
+          "type": "material",
+          "copy": "0xA467F8502539BDA4",
+          "name": "cookie/cerberus/m_belt_kit",
+          "replace": [
+            {
+              "from": "0x1D7B3CD32D2329A4",
+              "to": "cookie/cerberus/paint/lut_belt"
+            },
+            {
+              "from": "0xC7A2243F09854097",
+              "to": "cookie/cerberus/paint/mask_belt"
+            },
+            {
+              "from": "0x8ED77D6765B7F34B",
+              "to": "cookie/cerberus/paint/detail_belt"
+            }
+          ]
+        },
+        {
+          "type": "material",
+          "copy": "0xFE3812390814A120",
+          "name": "cookie/cerberus/m_cable_kit",
+          "replace": [
+            {
+              "from": "0xA377982709C50EFE",
+              "to": "cookie/cerberus/paint/lut_belt"
+            },
+            {
+              "from": "0xA125A44E8B8FD826",
+              "to": "cookie/cerberus/paint/mask_belt"
+            },
+            {
+              "from": "0x3B995288C1B4642B",
+              "to": "cookie/cerberus/paint/detail_belt"
+            }
+          ]
+        },
+        {
+          "type": "material",
+          "copy": "0xF46F727651D7B80B",
+          "name": "cookie/cerberus/m_glow",
+          "replace": [
+            {
+              "from": "0xBD34E8A4EDEB2115",
+              "to": "cookie/cerberus/paint/glow_nar"
+            },
+            {
+              "from": "0x71B11F360A51ABB3",
+              "to": "cookie/cerberus/paint/glow_emis"
+            },
+            {
+              "from": "0x06936A9EB1E8E70C",
+              "to": "cookie/cerberus/paint/glow_col"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "archives": [
+        "007e093ca718ca1a"
+      ],
+      "resources": [
+        {
+          "icon": "images/cerberus.png",
+          "name": "cookie/cerberus/icons/cerberus"
+        },
+        {
+          "icon": "images/ground_gun.png",
+          "name": "cookie/cerberus/icons/ground_gun"
+        },
+        {
+          "icon": "images/ground_pack.png",
+          "name": "cookie/cerberus/icons/ground_pack"
+        },
+        {
+          "texture": "images/hud_gun_strip.png",
+          "name": "cookie/cerberus/icons/hud_gun",
+          "format": "bc1"
+        },
+        {
+          "type": "material",
+          "copy": "0x8248984F3ED06DA7",
+          "name": "cookie/cerberus/icons/hud_gun",
+          "textures": {
+            "0x3AA8B87E": "cookie/cerberus/icons/hud_gun"
+          }
+        }
+      ]
+    }
+  ]
+}

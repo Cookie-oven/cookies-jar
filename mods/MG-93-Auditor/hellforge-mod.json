@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "cookie.auditor",
+  "name": "MG-93 Auditor",
+  "version": "0.6.2",
+  "description": "A smart heavy machine gun fired from the hip. It locks onto the enemy nearest your crosshair and sends guided explosive rounds round trees and rocks to reach it. 200-round see-through drum, 300 a minute. It wears down nests but cannot close bug holes or fabricators. Everyone in the lobby needs this version.",
+  "gameplay": true,
+  "coop": "shared",
+  "code": {
+    "dll": "auditor.dll",
+    "sdk": 17
+  }
+}

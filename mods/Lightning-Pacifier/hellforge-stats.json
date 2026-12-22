@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "weapons": {
+    "AR-32 Pacifier": { "rpm": 275 }
+  },
+  "damage": {
+    "116": { "standard": 66, "durable": 12 }
+  }
+}

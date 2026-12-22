@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "id": "cookie.seaf-artillery-loadout",
+  "name": "SEAF Artillery Loadout",
+  "version": "0.1.0",
+  "description": "Shows the shells loaded in the SEAF Artillery at the top of your screen, in firing order, with the next one named. No more guessing which one is the Mini Nuke. Needs Cookie Overlay. A port of chef's mod.",
+  "gameplay": false,
+  "code": { "dll": "seaf_artillery_loadout.dll", "sdk": 16 }
+}

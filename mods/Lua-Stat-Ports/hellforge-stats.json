@@ -1,0 +1,152 @@
+{
+  "format": 1,
+  "weapons": {
+    "SG-225SP Breaker Spray&Pray": {
+      "projectile.drag": 1.5,
+      "projectile.pellet_count": 7,
+      "damage.ap_large": 1,
+      "damage.durable_damage": 9,
+      "damage.standard_damage": 30,
+      "weapon.fire_rate": 600,
+      "weapon.ergonomics": 45,
+      "weapon.recoil_climb_horizontal": 20,
+      "weapon.recoil_climb_vertical": 35,
+      "weapon.recoil_drift_horizontal": 20,
+      "weapon.recoil_drift_vertical": 20,
+      "attachment.magazine.shotgun_12g_drum_light.reload_duration": 5,
+      "attachment.magazine.shotgun_12g_magazine_extended_light.magazine_capacity": 75,
+      "attachment.magazine.shotgun_12g_magazine_extended_light.magazines_from_supply": 4,
+      "attachment.magazine.shotgun_12g_magazine_extended_light.reload_duration": 4,
+      "attachment.magazine.shotgun_12g_magazine_extended_light.spare_magazines": 4,
+      "attachment.magazine.shotgun_12g_magazine_extended_light.starting_magazines": 4,
+      "attachment.magazine.shotgun_12g_magazine_standard_light.magazine_capacity": 50,
+      "attachment.magazine.shotgun_12g_magazine_standard_light.magazines_from_supply": 5,
+      "attachment.magazine.shotgun_12g_magazine_standard_light.reload_duration": 3,
+      "attachment.magazine.shotgun_12g_magazine_standard_light.spare_magazines": 5,
+      "attachment.magazine.shotgun_12g_magazine_standard_light.starting_magazines": 5,
+      "magazine.capacity": 150,
+      "magazine.magazines_from_supply": 2,
+      "magazine.spare_magazines": 2,
+      "magazine.starting_magazines": 2
+    },
+    "SG-8S Slugger": {
+      "projectile.drag": 1,
+      "damage.ap_extreme": 1,
+      "damage.demolition": 20,
+      "rounds.rounds_from_supply": 68,
+      "rounds.spare_rounds": 68
+    },
+    "SG-225IE Breaker Incendiary": {
+      "projectile.pellet_count": 20,
+      "damage.durable_damage": 3,
+      "weapon.fire_rate": 250,
+      "attachment.magazine.shotgun_12g_magazine_extended.magazines_from_supply": 9,
+      "attachment.magazine.shotgun_12g_magazine_extended.spare_magazines": 9
+    },
+    "M90A Shotgun": {
+      "projectile.pellet_count": 15,
+      "damage.ap_direct": 3,
+      "damage.ap_extreme": 2,
+      "damage.ap_large": 3,
+      "damage.ap_slight": 3,
+      "damage.demolition": 20,
+      "damage.durable_damage": 18,
+      "damage.standard_damage": 57,
+      "weapon.ergonomics": 50,
+      "weapon.horizontal_spread": 140,
+      "weapon.recoil_climb_vertical": 300,
+      "weapon.recoil_drift_vertical": 80,
+      "weapon.vertical_spread": 120,
+      "rounds.rounds_from_supply": 55,
+      "rounds.spare_rounds": 55,
+      "rounds.starting_rounds": 35
+    },
+    "SG-97 Sweeper": {
+      "damage.ap_extreme": 1,
+      "weapon.ergonomics": 55,
+      "rounds.rounds_from_supply": 77,
+      "rounds.spare_rounds": 77
+    },
+    "DBS-2 Double Freedom": {
+      "damage.ap_extreme": 2,
+      "damage.demolition": 20,
+      "damage.durable_damage": 40,
+      "weapon.horizontal_spread": 220,
+      "weapon.vertical_spread": 155,
+      "rounds.rounds_from_supply": 50,
+      "rounds.spare_rounds": 50,
+      "rounds.starting_rounds": 33
+    },
+    "SG-8 Punisher": {
+      "damage.ap_direct": 3,
+      "damage.ap_extreme": 1,
+      "damage.ap_large": 3,
+      "damage.ap_slight": 3,
+      "damage.durable_damage": 15,
+      "damage.standard_damage": 50,
+      "rounds.rounds_from_supply": 68,
+      "rounds.spare_rounds": 68,
+      "rounds.starting_rounds": 40
+    },
+    "SG-451 Cookout": {
+      "damage.durable_damage": 4,
+      "rounds.rounds_from_supply": 76,
+      "rounds.spare_rounds": 65
+    },
+    "SG-20 Halt": {
+      "damage.primary.ap_extreme": 1,
+      "damage.primary.standard_damage": 38,
+      "damage.alternate.status_1_strength": 3,
+      "rounds.rounds_from_supply": 68,
+      "rounds.spare_rounds": 68,
+      "rounds.starting_rounds": 40
+    },
+    "SG-225 Breaker": {
+      "damage.ap_direct": 3,
+      "damage.ap_large": 3,
+      "damage.ap_slight": 3,
+      "damage.durable_damage": 9,
+      "damage.stagger": 20,
+      "attachment.magazine.shotgun_12g_drum.ergonomics_modifier": -10,
+      "attachment.magazine.shotgun_12g_drum.magazines_from_supply": 5,
+      "attachment.magazine.shotgun_12g_drum.spare_magazines": 5,
+      "attachment.magazine.shotgun_12g_magazine_standard.magazines_from_supply": 12,
+      "attachment.magazine.shotgun_12g_magazine_standard.spare_magazines": 12
+    },
+    "RS-422 Railgun": {
+      "reload.duration": 0.7,
+      "damage.primary.ap_direct": 7,
+      "damage.primary.ap_extreme": 7,
+      "damage.primary.ap_large": 7,
+      "damage.primary.ap_slight": 7,
+      "damage.primary.demolition": 30,
+      "charge.level_1": 1,
+      "charge.level_2": 2,
+      "charge.level_3": 5,
+      "charge.maximum_seconds": 0.9,
+      "charge.minimum_seconds": 0.1
+    },
+    "APW-1 Anti-Materiel Rifle": {
+      "damage.primary.ap_direct": 5,
+      "damage.primary.ap_slight": 5,
+      "damage.primary.ap_large": 5,
+      "damage.primary.standard_damage": 900,
+      "damage.primary.durable_damage": 900,
+      "weapon.fire_rate": 200,
+      "weapon.capacity": 4,
+      "magazine.starting_magazines": 3,
+      "magazine.spare_magazines": 7
+    },
+    "EXO-45 Patriot Exosuit / left_gun": {
+      "damage.primary.ap_large": 6,
+      "damage.primary.ap_extreme": 3,
+      "damage.primary.stagger": 50
+    }
+  },
+  "projectiles": {
+    "186": {
+      "terminal.impact.explosion": 404,
+      "terminal.expiry.explosion": 404
+    }
+  }
+}

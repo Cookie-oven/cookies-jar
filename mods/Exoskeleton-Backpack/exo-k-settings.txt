@@ -1,0 +1,352 @@
+# EXO-K settings. Save this file while the game runs: the mod rereads it within a second (the log says "settings reloaded").
+# One "name = value" per line. Anything after # is a comment. A value outside its safe range is pulled into it.
+
+# The toggle key: a letter or digit, F1..F12, CAPSLOCK, MOUSE3, MOUSE4, MOUSE5.
+# 0.0.39: 4, your Backpack Function key (your bindings: 4 does only that; grenades are on P). The game sees the press too:
+# if 4 ever makes the pack hop, go back to T.
+key = 4
+
+# How the boost is applied. 1 = the Helldiver's speed fields (the first test showed they apply at once).
+# 2 = (0.0.47) as 1, but jog and sprint go through the game's own bonus lookup for your Helldiver only (the way the
+#     Oxygenator's bonus works) instead of the speed fields every Helldiver shares. Try this one if the boost dies
+#     mid-mission again; the log says "through the game's bonus lookup" when it is in use.
+# 3 = a push along your heading every update. 0 = no boost (battery and bar only).
+route = 2
+
+# Jog and sprint speed while powered (1.33 = +33%; 1.00 leaves that one stock).
+# 0.0.48 play (11-24): at 1.33 the boosted jog (3.2 -> 4.25 m/s) stayed slower than a plain sprint (5.5) and looked like a
+# walk; the user saw no boost. Now the jog alone outruns a stock sprint, and the sprint is about route 1's 8.1 that felt right.
+speed = 1.8
+sprint_speed = 1.5
+# 0.0.29: moving while aiming down the sights, and the slower pace shooting puts you in (also crouched aiming).
+# 0.0.88 (the user, 11-28: "ads speed could be better"): 1.33 -> 1.8, the same as the boosted jog (range 1.0 .. 2.0).
+aim_speed = 1.8
+# 0.0.62: aim_hook = 1 (with route = 2): aiming, walking and crouched aiming get aim_speed the same frame, on your
+# Helldiver only (the game's movement code, after it ran). 0 = the old way: shared speed fields that apply only at the
+# next respawn, to every Helldiver ("boost not activating all the time when aiming", 11-24).
+aim_hook = 1
+# Route 3 only: never push beyond this ground speed, in m/s.
+push_cap = 9.0
+
+# Battery, in % per second. 15 drains a full battery in 6.7 s of moving; refill 15 fills it again in 6.7 s.
+# Switched on but standing still, or in the air, it drains drain_idle: 1.0 is slow, a full battery lasts 100 s (0 = nothing).
+drain = 8          # 0.0.48 play: 15 emptied it in 6.7 s, boosts lasted 1-2 s. 8 = 12.5 s of running on a full battery
+drain_idle = 1.0
+# 0.0.91 (12-03, the user: "more sprint energy consumption 1.8x"): sprinting with the boost on drains x this (1 = as a jog).
+# Sprint = ground speed past halfway between the boosted jog and boosted sprint (about 7.0 m/s now). 8 x 1.8 = 14.4 %/s:
+# a full battery lasts about 7 s of sprinting, still 12.5 s of jogging.
+drain_sprint = 1.8
+# 0.0.92 (12-03, the user: "power on aiming walking and shooting should take up less power"): moving while aiming,
+# shooting or walking (the game's aim / walk / crouched speed bands) drains x this. 0.5 = 4 %/s, 25 s on a full battery.
+drain_aim = 0.5
+refill = 15
+# After it ran EMPTY it refills at this rate instead, until it is full, switched on or a jump is paid: 25 fills it in 4 s
+# (0 = no quick recharge, the plain refill).
+refill_empty = 25
+# After running empty it stays off until it has this much again.
+restart = 15
+# Seconds between the key and the boost (the servo wind-up).
+spin = 0.15
+
+# The jump: multipliers on the Jump Pack's own numbers (the log lists them as "jump stock").
+# They apply to packs called in after the change.
+jump_launch = 1.00
+jump_takeoff = 1.00
+# jump_sustain is the LANDING BRAKE (0.0.27: read in the game's code, it is no second push): 1 = the Jump Pack's soft
+# touchdown at about 4.5 m/s, 0 = none, you come down as fast as you fall (about 13 m/s from a full jump).
+jump_sustain = 0.00
+jump_forward = 0.10
+# jump_cutoff (0.0.45): x the game's 1 m/s 'too slow, end the jump' speed in a jump's first second. 0 keeps the
+# crouched (squat) jump from being cut off on the ground (it paid the battery and stayed down); 1 = the game's own.
+jump_cutoff = 0
+# How hard a held direction steers the flight (1 = the Jump Pack's 4 m/s2; 0.0.27's 2.5 sent jumps 30 to 90 m sideways).
+jump_air = 1.0
+# 0.0.29, the pack's own flight kept to its shape: jump_drift = the most sideways speed (m/s; more fades away, 0 = no
+# limit); jump_fall = the fastest fall (m/s): every landing comes in at this, so each one is the same (0 = no limit).
+jump_drift = 3
+# 0.0.76 tried 7 (a softer landing, for the smoke): "Still smoking", and the user: "i feel like its slow falling".
+# 0.0.79: back to 11.
+jump_fall = 11
+# 0.0.30: how much of your run the flight keeps (1 = all of it: a sprinting jump goes far, a standing one straight up;
+# the drift limit rises to your run speed). 0 = none.
+# 11-24 (the user: "a worse horizontal trajectory for the jump", less forward always): 1.0 -> 0.5, half the run kept.
+jump_carry = 0.5
+
+# The slam (0.0.27): a landing after the pack's own jump at slam_speed m/s or faster sets off a shockwave around you
+# (60 damage, staggers; its own hit on you is taken away), and the landing's own damage is taken away. 0 = off.
+# slam_radius (m) and slam_look (the game's explosion it looks like, its damage kind with it: 175 the G-12 HE grenade,
+# 342 the G-16 Impact grenade, 335 the stun blast, which STUNS AND THROWS YOU as 0.0.29 did) are read when the game
+# starts. Needs Explosives Library; without it you land hard, no wave.
+slam = 1   # 0.0.84: back on (the 0.0.78 smoke test with it off was negative)
+# 0.0.79 (the user: "fall damage reduction doesnt happen when the suit is turned on"): fall_guard = 2 takes away the
+# slow_guard (0.0.87, the user: "enemy slow down and environmental effects ... i dont want that at all"): the game's slows are
+# statuses; these are refused on YOUR Helldiver only (enemies keep the slows your guns put on them).
+# 2 = every slow: Slowed (bile, spit), FlamerSlowed, Sand, Mud, Snow, bushes, Sandstorm, Blizzard, AND Thornbush, Barbwire,
+#     Acid Splash (their small damage goes with them). 1 = the pure slows only (those three still slow and hurt). 0 = off.
+# slow_when: 1 = while the exoskeleton is ON, 2 = whenever the pack is worn. Both read live.
+slow_guard = 2
+slow_when = 1
+# impact damage of ANY fall (a ledge, a drop, not only the pack's jumps) whenever the pack is worn; 1 = only with the
+# exoskeleton ON; 0 = off. It works with slam 0 too (the landing guard was part of the slam before).
+fall_guard = 2
+# 0.0.85 (the user, 11-27, the landing smoke: "before touchdown like i still have thrusters", "Dust cloud on the ground"):
+# jump_brake = 0: the jump's sustain (brake) phase never begins (its thrust was already 0; the phase still ran from 1 s in).
+# fx_ground = 0: the thrusters' second number in our pack's row (10 = the game's; read as the ground-dust range, m).
+# Both only touch our pack. If the smoke goes, put one back at a time (jump_brake 1 / fx_ground 10) to learn which it was.
+# 0.0.85 PLAYED 11-28: the dust before touchdown is GONE ("very well, now its gone").
+jump_brake = 0
+fx_ground = 0
+# 0.0.86 (the user, 11-28: "now i want dust when i land, when my feet impact the ground"): dust = 1: a burst at your feet
+# on a slam landing (zero damage, no push, no shake, no sound). dust_look picks the look, read live (save the file, land again):
+# 1 = Impaler tentacle ground burst, 2 = Rupture Charger dirt spray, 3 = hellpod landing, 4 = Bile Titan crash (big).
+dust = 1
+dust_look = 1
+# 0.0.80 (the user, 0.0.79: "landing squat is back"; 7 m/s falls were "slow falling"): land_soft = 1 keeps the fall at
+# jump_fall but swaps the game's heavy landing crouch (land_medium, picked at 11 m/s) for its light dip (land_light),
+# while worn. 0 = the game's heavy landing. Read while you play.
+# 0.0.83: the game's landing is land_heavy (hips 1.06 -> 0.35 m over 2 s: the landing squat) or land_medium. While worn and
+# in the air (and 1 s after landing) both are pointed at land_light (an 11 cm dip) in the loaded animation data, then put back.
+# 0.0.84: off (the user, 0.0.83: "Landing fine"; the memory scan it needs never finished). 1 = try it again.
+land_soft = 0
+slam_speed = 9      # 0.0.79: back with jump_fall 11
+slam_radius = 6
+# 0.0.35: 78 = a game explosion with no effect, shake, sound or size class at all (and the G-12's other settings), to
+# see whether the blast still seen comes from the explosion or from the invisible shot that sets it off. 175 = before.
+slam_look = 78
+# 0.0.37: slam_ring: the shockwave as this many invisible blasts in a ring round you (3 to 8), so none of them reaches
+# you: no flinch, no hit mark. 0 = one blast at your feet, as before (it flinches you). slam_clear: metres round you
+# no blast reaches (more if you still flinch, less if enemies right next to you are missed). Both read when the game starts.
+slam_ring = 6
+slam_clear = 0.8
+# 0.0.47: slam_drop = 1: the ring's blasts are fired down from 2.5 m and strike the ground (0.0.38; this is what threw
+# up the jet-like dust on landing). 0 = they go off where they are made, 0.4 m over your feet's height, no dust (on a
+# steep uphill a blast may then sit in the ground). Read when the game starts.
+slam_drop = 1      # 11-24 play: with 0 the shockwave stopped working and the landing smoke stayed (it is the game's, not ours)
+# 0.0.31: 1 = the shockwave is unseen: no flash, smoke, dirt or camera shake (it still hits). 0 = the look's full blast.
+slam_quiet = 1
+# 0.0.33: 1 = the field we think is the blast's sound is cleared in our own copy (read when the game starts).
+slam_mute = 1
+# The squat (0.0.28): the Helldiver crouches before the pack's own jump and lands into a crouch. 0 = off.
+# squat_windup: seconds in the crouch before liftoff; the jump starts that much after the key (0 = jump at once, no
+# crouch before it). squat_land: seconds in the crouch after the landing (0 = none there). If a jump ever does not
+# start, or the game crashes when you jump, set squat = 0: the jump is the game's own again.
+squat = 1
+# 0.0.32: what of the game's crouch the squat leaves out, to keep the camera from zooming in: 1 the stance,
+# 2 the state refresh, 4 the animation event, or a sum (3 = 1 + 2 ...); 0 = the full crouch, zoom and all. Read while you play
+# (about a second after you save): if the pose goes with the zoom, try the next one.
+# 8 (0.0.33) = the crouch's animation alone: no crouch at all as far as the game knows (try it if 7 still zooms).
+squat_skip = 1
+squat_windup = 0.30
+# 11-24 (0.0.73 play, the user: "landing animation is followed by a forced crouch which i dont like at all"): 0.45 -> 0.
+squat_land = 0
+# 0.0.36: squat_rise: seconds before liftoff the Helldiver starts standing up, inside squat_windup, so the push-off
+# happens on the ground (0 = up and off in the same moment, as before: the stand-up then played out in the air).
+# More if you still see a squat in the air, less if you see the Helldiver stand still before the jump.
+squat_rise = 0.15
+# 0.0.53: the squat drawn on your bones (your pick from the mock-up, "A: 48 cm"): squat_pose = 1 draws it, 0 = only the
+# game's crouch. squat_dip: how far the hips go under a straight-legged stand, m (more = deeper). squat_lean: how far the
+# back leans forward, degrees. squat_land_dip: the same as squat_dip for the landing. The feet stay where the game has them.
+# 0.0.56: with squat_pose = 1 the game's own crouch is no longer used: no crouch before the jump or after the landing, and
+# no camera zoom. The jump still waits squat_windup. With 0 (or squat_dip 0) the game's crouch is used, as before.
+# 11-24 play (the user: "animation seems to apply to the exosuit model, not the player as well"): the drawn squat moves
+# the bone nodes the frames hang on, but the Helldiver's body mesh does not follow them. OFF until that is solved.
+# 0.0.65: back ON. The armour you see is now moved with the squat (squat_pieces = 2), and the body's own bones are
+# given back every frame, so the limbs can no longer drift off. If the limbs come loose again: squat_pose = 0.
+# 0.0.66: OFF again. 0.0.65 drew the squat on the armour pieces too (16 pieces, all bones), but the game draws the
+# armour from what it worked out before the mod's render step, so only the metal frames dipped ("the whole suit
+# seems to bug out when jumping"). The game's own crouch is used until the squat can go in earlier.
+squat_pose = 0
+# 0.0.61: squat_pieces. The Helldiver you see is made of separate armour pieces (torso, legs, arms, helmet), each a
+# copy of the body's pose, which is why the drawn squat moved only the frames. 1 = a test, nothing visible: EXO-K finds
+# the pieces and logs what they are ("squat pieces:" lines). 2 = also draw the squat on them (needs squat_pose = 1).
+# 0 = off.
+# 0.0.65: 2 = draw the squat on the armour pieces (the game places them from the body's finished bone positions).
+squat_pieces = 0
+# 0.0.68 (RE 11-24): the jump's squat as your Helldiver's OWN landing animation, fired through the game's animation
+# events, so the armour follows (the drawn squats above moved only the frames). 0 = off; 1 = land_medium, the full-body
+# landing crouch, cut by the flight pose at launch; 2 = fall + land_light, the game's own lighter dip added on top.
+# The game's crouch (squat_windup) still holds the jump back meanwhile.
+# 3 (0.0.70, the user: "a smooth animation between running and going into jump") = auto: 2 while you move faster than
+# 2 m/s (the run goes on under the dip, no snap into a standing crouch), 1 from standing still.
+squat_anim = 3
+# 0.0.73 (the user, 11-24, on the running jump: "just looks like im slamming my ass to the ground", "squat is too deep maybe"):
+# with squat_anim = 3, a jump taken faster than squat_run_speed (m/s) gets only the game's light dip over the run: no game
+# crouch, and the jump waits squat_run_windup seconds instead of squat_windup. Standing jumps keep the full squat.
+# squat_run_crouch = 1 puts the game's crouch back under the dip (0.0.70-0.0.72).
+squat_run_speed = 2.0
+# 0.0.77 (11-25, the user on 0.0.76: "squat still isnt done when sprinting and jumping"; strut session: the game's crouch
+# blends in over 0.30 s from every run/sprint state, so a stand-up at 0.16 s pulled it back half-blended): 0.28 -> 0.42 =
+# the full 0.30 s blend down, then up 0.12 s before liftoff. Liftoff comes 0.42 s after the key.
+squat_run_windup = 0.35   # 0.0.81: with squat_run_crouch 4 = the squat is at its lowest right at liftoff (renders 11-25)
+# 0.0.75 (the user, 11-24: "Short half crouch"): squat_run_crouch = 2 = a running jump gets the game's crouch alone (no
+# landing anim), held squat_run_windup - squat_run_rise s, then let go squat_run_rise s before liftoff, so the body only
+# gets partway down. Deeper: raise squat_run_windup (0.20 -> 0.25). Shallower: raise squat_run_rise (0.12 -> 0.15).
+# 0.0.80 (the user, 0.0.79: "jumping squat while sprinting isnt there"): 3 = as 2, but that crouch keeps its stance:
+# without it the game puts the sprint straight back (every 0.0.75-0.0.79 running crouch was unseen). The camera may
+# dip in a little during it. 2 = the stance-less half crouch.
+# 0.0.81 (the user, 0.0.80: "still no jumping animation when boosting and jumping": the stance crouch went through but
+# reads as a run at a boosted sprint): 4 = a running jump gets the standing jump's squat (land_medium), blended in over
+# squat_run_blend s instead of the game's 0.1 s (the "slamming" look), no game crouch, no camera zoom. Shallower: lower
+# squat_run_windup (the jump cuts the squat off sooner). 3 = 0.0.80's stance crouch, 2 = the stance-less one.
+squat_run_crouch = 4
+# 0.0.84: 0.10 = the game's own blend = the look the user approved in 0.0.83 ("animation works"); another value starts the memory scan.
+squat_run_blend = 0.10
+squat_run_rise = 0.12
+squat_dip = 0.48
+squat_lean = 32
+squat_land_dip = 0.22
+# Seconds between jumps. 0.1 = jump whenever the battery has enough (0.0.12). 0 = the Jump Pack's own 15 s.
+recharge = 0.1
+# 0 = take the thruster flame out of the jump (if a jump ever crashes the game, set this to 1). 1 = the Jump Pack's flame.
+# 0.0.12 takes it out of the pack's own data row, found by a search of the game's memory ten seconds after the game
+# has loaded; the log says "flames: PROVEN ... taken out" or why not. Nothing is touched unless the row is proven ours.
+flames = 0
+# 0.0.58: 0 = the Jump Pack's own jet sounds are off on the EXO-K (its start whoosh, the launch roar and the brake before
+# the ground); the mod's own jump and landing sounds (sounds\jump_*.wav, land_*.wav) play as before. 1 = the Jump Pack's.
+# Your buddy hears them gone only with this version too. The Jump Pack itself is never touched.
+jet_sounds = 0
+# FLAME EXPERIMENT (0.0.9). The flames are started by one of nine fields of the pack's jump data that nobody has named.
+# Each digit 1..9 switches one of them off for the EXO-K only (the Jump Pack is untouched); 0 = all as they are.
+# Try in this order, one jump each, and note what changes (flames, thruster sound, the jump itself):
+#   234578   the six ids in a row (my best guess: the pack's jump abilities)
+#   1        the number 59
+#   6        a name hash       9   another name hash
+# If a jump stops working or the game crashes, set it back to 0. If nothing changes on the pack you wear, call in a new one.
+flame_test = 0
+# 0.0.71, the landing smoke hunt (the user: "smoke before landing ... it needs to be fixed"): fx_log = 1 logs every
+# named effect the game starts on your Helldiver and on the EXO-K pack ("fx: START ..." lines, with the flight's time).
+# fx_block = effect names (8-digit hex, up to 8, commas between) never started on those two; nobody else is touched.
+# 0.0.72: the touchdown smoke FOUND (0.0.71's log): at every landing the game switches the pack's two jet effects
+# (D89F5D3C, 85EB23B9) again. fx_land = 1 skips that on the EXO-K only (the launch's jets stay); 0 = the game's way.
+fx_land = 1
+fx_log = 1   # 0.0.84: back to 1 (2 = every entity's named effects round a landing: it found nothing in 0.0.78-0.0.83)
+# 0.0.80 TEST (the user: "landing smoke is still there"): fx_log 2 named no other effect near any touchdown, so the two
+# jet effects are never started on the EXO-K (no launch flame either). Smoke gone = it is the jets; back = 0.
+# 0.0.84: the 0.0.80-0.0.83 jet block test was NEGATIVE (the user, 0.0.83: smoke still there with both jets blocked): flame back.
+fx_block = 0
+
+# Battery % one jump takes (0 = jumps are free).
+jump_cost = 45
+# 0.0.47: jump_needs_on = 1: the pack jumps only while the exo is switched on (switched off, the jump is held, as when
+# the battery is too low). 0 = the battery alone decides, as before 0.0.47.
+jump_needs_on = 1
+# With less battery than that: 2 = the game itself refuses the jump, as it does while a Jump Pack recharges (0.0.19:
+# nothing happens when you ask, and the pack's own cooldown display fills as the battery nears a jump's cost);
+# 1 = the old way: the jump still plays but has no push; 0 = nothing stops it (it empties the battery).
+jump_block = 2
+# 0.0.53: the pack's HUD bar (with jump_block = 2): 2 = it always shows the battery, going up and down with it (an
+# experiment while a jump is ready: if the bar looks full or wrong then, use 1); 1 = the battery while a jump is held
+# back, full when a jump is ready; 0 = as before 0.0.53 (filled toward one jump's cost; empty while the exo is off).
+hud_bar = 2
+# What counts as a jump (for the cost and the jump sound). 3 = the pack's own launch (0.0.12: the firm sign, a blast
+# never sets it off). 2 = a launch that builds up the way the pack's thrust does. 1 = anything that sends you up
+# faster than 5 m/s. If your own jumps stop costing battery, set this to 2 and tell Claude.
+jump_detect = 3
+
+# Harder to knock down (0.0.21): while the pack is on your back, a hit needs this many times the push to throw you to the
+# ground (ragdoll). 1 = as the game, 2 = twice the push, 100 = almost nothing knocks you down. It is the game's own
+# check (the one the Rock-Solid armor eases); falls and being run over are not hits and stay as they are.
+# knockdown_when: 2 = whenever the pack is on your back (0.0.22, your choice), 1 = only while the boost is on.
+knockdown = 2.0
+knockdown_when = 2
+
+# Overload (0.0.39, your rules of 2026-11-18). With overload = 1, running the battery EMPTY while the boost is ON does
+# not switch it off: the pack overloads. The bar turns soft red, pulses and fills up red; the boost keeps running,
+# over_speed times faster. While it fills (over_safe seconds) it is safe. Fully red, the pack degrades; after over_burn
+# more seconds it BURNS OUT: dead, and it sets you on fire (every over_fire seconds, over_flame buildup) until you drop it.
+# Switch off before that and it cools for over_safe + over_burn seconds (no recharge meanwhile), then recharges and
+# switches on again at over_restart %. overload = 0: empty is just empty, as before. Jumps are blocked while overloaded.
+overload = 1
+over_safe = 5
+over_burn = 4
+over_speed = 1.15
+over_restart = 100
+over_fire = 1.0
+over_flame = 100
+# over_pack_fire = 1 (0.0.41): the burnt pack itself is set on fire too, for its flames (worn or on the ground). A burnt pack
+# stays burnt: picked up again it is dead and sets you on fire again. 0 = no fire on the pack.
+over_pack_fire = 1
+# over_lock = 1 (0.0.42): once the burnt pack is off your back it can't be picked up (the game's own pickup switch). 0 = it can.
+over_lock = 1
+
+# attr_log = 1 (0.0.39): logs which of the game's kit bonuses (recoil, melee damage, move speed, noise...) the game asks
+# about for your Helldiver. It changes nothing; it tells the next build which bonuses the pack can give. Read at start.
+attr_log = 1
+
+# hud_icon = 1 (0.0.40): the pack shows the EXO-K icon (the stratagem's) in the HUD and when it lies on the ground.
+# 0 = the Jump Pack's icon, as before. Live.
+hud_icon = 1
+# icon_log = 1 (0.0.43): log which game code asks for the pack's encyclopedia record, to find where the HUD takes its icon
+# (changes nothing in game).
+icon_log = 1
+
+# Sounds (0 = silent): switching on and off, low battery (under 20%), empty, ready again, a refused key, a jump,
+# a landing, and the exoskeleton moving (see steps below).
+# They are the WAV files in this folder's sounds folder: swap any for your own (16-bit PCM, same name).
+# 1.0.0, the set you picked: the frame moves with its walker servos and steps under tank metal (hatches, gears); a diesel
+# starts (on), runs down (off), catches again (ready); the alarms (low, over_warn, over_alarm) and refused are the old ones.
+# Rebuilt by _tools\exo-sound-sketches\glowup; the files of 0.0.92 are in its before-1.0.0 folder.
+# volume is 0 .. 1; the game's own volume sliders do not reach these sounds.
+sounds = 1
+volume = 0.6
+# 0.0.63: the jump's launch sound against the others (1 = as the file is; 1.6 = about 4 dB louder; up to 3).
+launch_volume = 1.6
+# 0.0.67: the overload warning beeps (from a walker hum, played faster): a calm beep every second through the 5 s safe
+# window, then quick triple-beep bursts closing in while it degrades, until it catches fire. 0 = no beeps; up to 3.
+beep_volume = 0.8
+# 0.0.89 (the user, 11-28: "better sounds and sound triggers"): three new moments, from the walker recordings like the rest:
+# windup (the jump held for its squat: the pistons load), slam_1/2 (a landing at slam_speed or faster after the pack's own
+# jump: heavier than land_1/2, which stay for the soft ones), cushion (a fall the frame soaks up: fall_guard took its
+# damage). 0 = as before (land_1/2 for every landing, nothing else). 1.0.0: also unfold and fold, the frames going onto and
+# off your own body. The burn-out has its own sound too (meltdown: the alarm dies), whatever this is set to.
+trigger_sounds = 1
+# The exoskeleton is heard (0.0.18): a servo and a soft step for every stride, both legs firing at a jump, the frame
+# taking a landing. 0 = none of it, 1 = while the boost is on, 2 = whenever the pack is on your back.
+# The steps are timed from your speed, not from the animation: they keep a walking or running pace of their own.
+steps = 1
+# How loud the movement is next to the cues (0 .. 1.5), how much of the mechanism you hear (0 = steps only,
+# 0.45 = as made; 1 = the servo up front; 2 = a lot of servo), and the pace (1 = as made; 0.9 = slower steps,
+# 1.1 = quicker). The files are the "whirr" take (your pick, O-soft-whirr); other takes: _tools\exo-sound-sketches\takes.
+step_volume = 0.8
+step_servo = 0.45
+step_rate = 1.0
+# How much is played for every stride: 3 = all of it (a servo, a second one settling, the step: your pick, 0.0.25),
+# 2 = one short servo and the step, 1 = the step every stride, the servo only every second one.
+# 0.0.26: the step is a short soft knock with a quiet latch (your pick "Y", its thud softened; the first step "felt
+# like walking in snow"). The old files and the other takes: _tools/exo-sound-sketches/takes (steps-snow, -W, -X, -Y).
+step_density = 3
+
+# The battery bar (needs Cookie Overlay). Place and size as fractions of the screen, from the top left.
+# 0.0.12: the stamina bar's own shape (a thin bar between two white brackets), 14 pixels above it at the bottom centre.
+# Measured from a 1920x1080 screenshot. These four numbers are the bar itself; the brackets sit around it. To nudge:
+# at 1920x1080 one pixel is 0.0005 across (bar_x, bar_w) and 0.0009 down (bar_y, bar_h). A bigger bar_y is lower.
+# bar_text = 1 puts "EXO-K 85% ON" above it.
+bar = 1
+bar_x = 0.4010
+bar_y = 0.9120
+bar_w = 0.1979
+bar_h = 0.0037
+bar_text = 0
+
+# The pack's own light bars. The pack has a material of its own for them (0.0.16), so the Jump Pack's are never touched.
+# lights = 1 finds the bars' numbers in the game's memory once the pack is on your back and logs what the game does to them.
+# lights = 2 also writes the battery there: how full the bars are, and their colour (green, yellow, red; grey when empty).
+# lights = 3 (0.0.17) does it the way the game itself does: the bars' colour comes from our pack's own jump record
+# (green, yellow, red; grey when empty), and how full they are is set with the engine's own call on our pack only.
+# light_fill = 0 keeps the colour but leaves the fill to the game (the cooldown, popping at a jump).
+# If the bars look wrong or the game misbehaves: lights = 0 (nothing).
+# light_probe = 1 makes the first five jumps of a session a measuring run: each has a 3 s cooldown, and four of them
+# have one unnamed number of our pack's jump record at 0.5, to see which one the lights follow. 0 = no measuring run.
+lights = 3
+light_fill = 1
+light_probe = 0
+
+# Seconds between measuring lines in the log.
+log_every = 3
+
+# 0.0.51: the run animation keeps up with the boost. anim_boost = 1: while the boost is on, the speed the game gives your
+# run animation (variable #42, m/s) is multiplied by the boost, so the legs run as fast as you move; 0 = the game's own.
+# 0.0.52: 2 (the default): while the boost is on, the run animation is told the speed you really move at (measured);
+# 1: the 0.0.51 way (the game's value x the boost); 0: the game's own.
+anim_boost = 2
+anim_var = 42      # the index of that variable (read in the 11-24 play); change only if a game update moves it

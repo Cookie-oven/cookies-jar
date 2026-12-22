@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "cookie.liberator-explosive",
+  "name": "AR-23E Liberator Explosive - HE / FLAK",
+  "version": "0.2.5",
+  "description": "Hold reload to pick your round. HE bursts on impact; FLAK also bursts 4.5 m from an enemy. Your own blasts never hurt you, and teammates take a quarter. Needs Explosives Library and SSEO Tuning.",
+  "gameplay": true,
+  "code": {
+    "dll": "liberator_explosive.dll",
+    "sdk": 16
+  }
+}

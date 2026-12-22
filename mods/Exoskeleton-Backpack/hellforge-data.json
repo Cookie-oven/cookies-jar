@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "patches": [
+    { "archives": ["007e093ca718ca1a"], "resources": [ { "icon": "images/exo_k.png", "name": "cookie/exo_k/icons/exo_k" }, { "icon": "images/exo_k_ground.png", "name": "cookie/exo_k/icons/exo_k_ground" } ] }
+  ]
+}

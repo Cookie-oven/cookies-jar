@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "cookie.shodan-extras",
+  "name": "SHODAN Extras",
+  "version": "1.1.1",
+  "description": "The balance changes a stats file cannot make: the K-9's fire rate, burn build-up on the Cookout and the Breaker Incendiary, a proper stun on the Defoliation Tool, and the Liberator Concussive's new life as the Liberator Explosive. Load it with SSEO Tuning.",
+  "gameplay": true,
+  "code": {
+    "dll": "shodan_extras.dll",
+    "sdk": 16
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "cookie.sterilizer-acid",
+  "name": "TX-41 Sterilizer + P-35 Re-Educator: acid and numbing gas",
+  "version": "0.16.0",
+  "description": "A full rework of the TX-41 Sterilizer's and P-35 Re-Educator's gas. It eats armour, slows instead of confusing, and doubles the damage a target takes from everything else for 20 seconds. Weakened enemies look the part. The stream never harms Helldivers, but the haze it leaves behind does. Works fully only when you host.",
+  "gameplay": true,
+  "code": {
+    "dll": "sterilizer_acid.dll",
+    "sdk": 16
+  }
+}

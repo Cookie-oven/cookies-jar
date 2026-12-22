@@ -1,0 +1,152 @@
+{
+ "format": 1,
+ "patches": [
+  {
+   "archives": [
+    "007e093ca718ca1a"
+   ],
+   "resources": [
+    {
+     "icon": "images/flak_cannon.png",
+     "name": "cookie/flak_cannon/icons/flak_cannon"
+    },
+    {
+     "icon": "images/ground_gun.png",
+     "name": "cookie/flak_cannon/icons/ground_gun"
+    },
+    {
+     "icon": "images/ground_pack.png",
+     "name": "cookie/flak_cannon/icons/ground_pack"
+    },
+    {
+     "texture": "images/hud_strip.png",
+     "name": "cookie/flak_cannon/icons/hud_gun",
+     "format": "bc1"
+    },
+    {
+     "type": "material",
+     "copy": "0x8248984F3ED06DA7",
+     "name": "cookie/flak_cannon/icons/hud_gun",
+     "textures": {
+      "0x3AA8B87E": "cookie/flak_cannon/icons/hud_gun"
+     }
+    }
+   ]
+  },
+  {
+   "archives": [
+    "f24cfa612428175b"
+   ],
+   "resources": [
+    {
+     "type": "material",
+     "copy": "0xD5EC244A652B5541",
+     "name": "cookie/flak_cannon/m_gun",
+     "replace": [
+      {
+       "from": "0x4FC1047990C74F33",
+       "to": "cookie/flak_cannon/paint/lut_gun"
+      },
+      {
+       "from": "0xDA866298D7E82591",
+       "to": "cookie/flak_cannon/paint/mask_gun"
+      }
+     ]
+    },
+    {
+     "type": "material",
+     "copy": "0x039C6BAE0CF300BE",
+     "name": "cookie/flak_cannon/m_pack",
+     "replace": [
+      {
+       "from": "0x27598A6DF82CEC15",
+       "to": "cookie/flak_cannon/paint/lut_pack"
+      },
+      {
+       "from": "0xA125A44E8B8FD826",
+       "to": "cookie/flak_cannon/paint/mask_pack"
+      }
+     ]
+    },
+    {
+     "type": "material",
+     "copy": "0x6CAABD8C3D88013E",
+     "name": "cookie/flak_cannon/m_belt",
+     "replace": [
+      {
+       "from": "0x2063FC2A59792DE2",
+       "to": "cookie/flak_cannon/paint/lut_belt"
+      },
+      {
+       "from": "0x4687A930432240CD",
+       "to": "cookie/flak_cannon/paint/mask_belt"
+      },
+      {
+       "from": "0x1230F2DA8D4CECFC",
+       "to": "cookie/flak_cannon/paint/detail_belt"
+      }
+     ]
+    },
+    {
+     "type": "material",
+     "copy": "0x6CAABD8C3D88013E",
+     "name": "cookie/flak_cannon/m_kit",
+     "replace": [
+      {
+       "from": "0x2063FC2A59792DE2",
+       "to": "cookie/flak_cannon/paint/lut_belt"
+      },
+      {
+       "from": "0x4687A930432240CD",
+       "to": "cookie/flak_cannon/paint/mask_kit"
+      },
+      {
+       "from": "0x1230F2DA8D4CECFC",
+       "to": "cookie/flak_cannon/paint/detail_kit"
+      }
+     ]
+    },
+    {
+     "type": "material",
+     "copy": "0x6CAABD8C3D88013E",
+     "name": "cookie/flak_cannon/m_feed",
+     "replace": [
+      {
+       "from": "0x2063FC2A59792DE2",
+       "to": "cookie/flak_cannon/paint/lut_feed"
+      },
+      {
+       "from": "0x4687A930432240CD",
+       "to": "cookie/flak_cannon/paint/mask_feed"
+      },
+      {
+       "from": "0x1230F2DA8D4CECFC",
+       "to": "cookie/flak_cannon/paint/detail_feed"
+      }
+     ]
+    },
+    {
+     "type": "particles",
+     "copy": "0xCBA5983612DACE3F",
+     "name": "cookie/flak_cannon/casing_fx",
+     "replace": [
+      {
+       "from": "0xCBA5983612DACE3F",
+       "to": "cookie/flak_cannon/casing",
+       "at": [
+        "0x404"
+       ]
+      },
+      {
+       "from": "0x6CAABD8C3D88013E",
+       "to": "cookie/flak_cannon/m_feed",
+       "at": [
+        "0x414"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

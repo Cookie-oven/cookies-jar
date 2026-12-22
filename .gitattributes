@@ -1,0 +1,7 @@
+* text=auto
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.png binary
+*.wav binary
+*.gpu_resources binary
+*.stream binary

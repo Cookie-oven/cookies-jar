@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "patches": [
+    { "archives": ["007e093ca718ca1a"], "resources": [ { "icon": "images/gas_barrage.png", "name": "cookie/gas_barrage/icons/gas_barrage" } ] }
+  ]
+}

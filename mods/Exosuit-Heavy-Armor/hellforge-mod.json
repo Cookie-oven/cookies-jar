@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "id": "cookie.exosuit-heavy-armor",
+  "name": "Exosuit Heavy Armor",
+  "version": "0.1.1",
+  "description": "The weak leg and arm plates on all four exosuits go from armour 3 to armour 4. Health stays the same. Applies from your next call-in. After recon's Exosuit Heavy Armor.",
+  "gameplay": true,
+  "code": { "dll": "exosuit_heavy_armor.dll", "sdk": 16 }
+}

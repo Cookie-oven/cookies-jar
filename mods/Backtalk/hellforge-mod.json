@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "cookie.backtalk",
+  "name": "BAR-23 Backtalk",
+  "version": "0.4.3",
+  "description": "A backpack with a Liberator on a folding arm that aims and fires by itself, all around you, up to 75 m. 420 rounds; a supply box adds 210. It holds fire when a teammate is near its line. Fires when you host or play alone. Everyone in the lobby needs this version.",
+  "gameplay": true,
+  "coop": "shared",
+  "code": {
+    "dll": "backtalk.dll",
+    "sdk": 17
+  }
+}

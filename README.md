@@ -1,0 +1,78 @@
+# Cookie's Jar
+
+A pack of Helldivers 2 mods for **HellForge** that are built to work together: new support weapons and backpacks with
+their own models and icons, sounds reworked from the game's own, a utility slot, an overlay, and a set of weapon tuning mods.
+
+**Website, with every mod and its call-in code:** https://cookie-oven.github.io/cookies-jar/
+
+> Fan project. Not made or endorsed by Arrowhead Game Studios or Sony Interactive Entertainment.
+
+## What you need
+
+- HellForge **0.5.0-beta** (mod SDK 20) with game build **25480438**. Other versions are not supported.
+- Windows 10 or 11.
+- The pack does **not** work on the live Steam game without HellForge.
+
+## Install
+
+1. Download the newest `CookiesJar-<version>.zip` from the **Releases** page. Do not use "Download source code": it has no game data.
+2. Compare the zip with the SHA-256 checksum listed beside it.
+3. Unpack it anywhere.
+4. Double-click `check-setup.cmd`. It only looks: it tells you whether your HellForge fits and what would be added.
+5. Close the game. Double-click `install.cmd`. It first makes a backup (your mod list, its order, and every mod it would
+   replace) in `Documents\CookiesJar-backups`, then adds the mods and builds them. If HellForge refuses one, nothing is changed.
+
+The mods are source code; HellForge builds them on your PC during the install. Nothing ready-made is run.
+
+**Update:** unpack the new zip and run `install.cmd` again. It replaces what changed and leaves the rest alone.
+
+**Undo:** double-click `undo.cmd`. It takes the last install back: what was added goes, what was replaced returns, and your
+order and switches are as they were.
+
+**Remove:** double-click `uninstall.cmd`. It removes only this pack's mods, after asking. Your other mods stay.
+
+## You already have mods?
+
+Keep them. Skins, armour, capes, sounds and voices work beside this pack in any order: our mods replace none of the game's
+own files. The installer checks afterwards that your other mods are all still there, in the same order, with the same
+switches. Mods that change the *numbers* of the same weapons can overlap with our tuning mods: [MANUAL.md](MANUAL.md) says
+who wins and how to leave our tuning out.
+
+## Do it yourself
+
+Only some of the mods, no scripts, changing the numbers, using our code: [MANUAL.md](MANUAL.md).
+
+## What is inside
+
+See [MODS.md](MODS.md) for every mod with its version and status.
+
+## Feedback: three ways in
+
+| | For | Link |
+|---|---|---|
+| **Bugs / Feedback** | something broke, or you want to tell us what you think | https://tally.so/r/bZkM5g |
+| **Ideas / Concepts** | something you want us to make; pictures and videos welcome | https://tally.so/r/kbA4d1 |
+| **Commissions** | a mod made for you | https://tally.so/r/vXBaGv |
+
+No account is needed for any of them.
+
+### Sending logs with a bug
+
+Double-click `collect-logs.cmd`. It makes one small zip on your Desktop with the text logs of a play session, with your
+Windows user name, PC name, Steam account number and network addresses replaced by placeholders. Attach that zip to the
+bug form. `REPORT.txt` inside lists what it holds.
+
+## Questions
+
+Add Cookie on Discord: `cookie_in_the_oven`. Say which mod it is about, so the request is not taken for spam.
+Bugs are better sent through the form: it takes the log zip.
+
+## Safety
+
+Read [SECURITY.md](SECURITY.md). Short version: download only from this repository's Releases page, check the checksum,
+and remember we never ask you to run a file or to sign in anywhere.
+
+## Licence and credits
+
+- Our code: GPL-3.0. Our art: CC BY-NC-SA 4.0. The sounds are reworked Helldivers 2 audio and stay Arrowhead's; the EXO-K Destrier also uses recordings from the Sonniss GDC audio bundles. Details in [LICENSE-NOTES.md](LICENSE-NOTES.md).
+- Other people's work and who made it: [CREDITS.md](CREDITS.md).

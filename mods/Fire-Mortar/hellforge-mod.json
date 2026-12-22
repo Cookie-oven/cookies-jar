@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "cookie.fire-mortar",
+  "name": "Fire Mortar Sentry",
+  "version": "2.5.1",
+  "description": "A mortar sentry that fires napalm: three shells, six seconds' wait, repeat. Destroy it and it goes out in one last burst of fire. The EMS Mortar it is built on is untouched. Needs Explosives Library.",
+  "gameplay": true,
+  "code": {
+    "dll": "fire_mortar.dll",
+    "sdk": 16
+  }
+}

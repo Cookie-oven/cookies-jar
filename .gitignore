@@ -1,0 +1,21 @@
+# Built game data is large; it ships in the release zip, not in Git.
+mods/*/data/
+# Never in the repository: programs, archives, keys, logs, local settings.
+*.exe
+*.dll
+*.pdb
+*.lib
+*.zip
+*.7z
+*.rar
+*.log
+*.dmp
+*.pem
+*.key
+.env
+.env.*
+HD2-logs-*.zip
+Thumbs.db
+desktop.ini
+# The installer saves your earlier mod list here; never part of the pack.
+backup/

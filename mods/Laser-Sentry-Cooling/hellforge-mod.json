@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "id": "cookie.laser-sentry-cooling",
+  "name": "A/LAS-98 Laser Sentry - faster cooling",
+  "version": "0.1.0",
+  "description": "The A/LAS-98 Laser Sentry is back from full heat in about 17 seconds instead of 50.",
+  "gameplay": true,
+  "code": { "dll": "laser_sentry_cooling.dll", "sdk": 16 }
+}

@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "id": "cookie.flak-cannon",
+  "name": "FLK-28 Mallet",
+  "version": "0.1.5",
+  "description": "A belt-fed flak launcher: 16 heavy-penetrating fragments a shot, at 250 or 340 a minute, from a 150-round backpack belt. Its own gun, pack, belt, casings and icons. The GL-28 it grew out of is untouched. Everyone in the lobby needs this version.",
+  "gameplay": true,
+  "coop": "shared",
+  "code": { "dll": "flak_cannon.dll", "sdk": 16 }
+}

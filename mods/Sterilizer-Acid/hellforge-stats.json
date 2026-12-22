@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "weapons": {
+    "TX-41 Sterilizer": {
+      "damage.primary.status_3_type": 55,
+      "damage.primary.status_3_strength": 2.0,
+      "damage.primary.status_2_type": 67,
+      "damage.primary.status_2_strength": 2.0
+    },
+    "P-35 Re-Educator": {
+      "damage.status_1_type": 43,
+      "damage.status_2_type": 67,
+      "damage.status_3_type": 55,
+      "damage.status_3_strength": 2.0
+    }
+  }
+}

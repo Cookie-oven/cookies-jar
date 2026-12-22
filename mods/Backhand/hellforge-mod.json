@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "cookie.backhand",
+  "name": "BMLS-6 Backhand",
+  "version": "0.3.2",
+  "description": "A backpack with six homing rockets on a folding arm. It locks on by itself, enemies on your screen first, and refills its tubes from 72 rockets in the pack. It leaves heavy armour alone and its rockets never hurt a Helldiver. Everyone in the lobby needs this version.",
+  "gameplay": true,
+  "coop": "shared",
+  "code": {
+    "dll": "backhand.dll",
+    "sdk": 17
+  }
+}

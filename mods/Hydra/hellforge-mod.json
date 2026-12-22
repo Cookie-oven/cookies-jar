@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "cookie.hydra",
+  "name": "MLS-5H Hydra",
+  "version": "0.7.5",
+  "description": "An expendable launcher with five lock-on rockets. SINGLE TARGET: one rocket at 2000 damage for big enemies, aimed at the head. MULTI TARGET: each rocket splits into five at 300 for small and medium ones. 120-second cooldown. Everyone in the lobby needs this version.",
+  "gameplay": true,
+  "coop": "shared",
+  "code": {
+    "dll": "hydra.dll",
+    "sdk": 17
+  }
+}

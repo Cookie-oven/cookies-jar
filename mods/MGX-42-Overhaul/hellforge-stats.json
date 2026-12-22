@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "weapons": {
+    "MGX-42 Bullet Storm": {
+      "weapon.capacity": 200,
+      "weapon.ergonomics": 40,
+      "damage.primary.ap_direct": 3,
+      "damage.primary.ap_slight": 3,
+      "damage.primary.ap_large": 3
+    }
+  },
+  "raw": [
+    {
+      "component": "ProjectileWeaponComponentData",
+      "resource": "0xB16C9D490AA59B77",
+      "offset": 4,
+      "type": "f32",
+      "expect": 1300,
+      "value": 900
+    },
+    {
+      "component": "ProjectileWeaponComponentData",
+      "resource": "0xB16C9D490AA59B77",
+      "offset": 12,
+      "type": "f32",
+      "expect": 1300,
+      "value": 1500
+    },
+    {
+      "component": "WeaponDataComponentData",
+      "resource": "0xB16C9D490AA59B77",
+      "offset": 184,
+      "type": "u32",
+      "expect": 0,
+      "value": 3
+    },
+    {
+      "component": "WeaponDataComponentData",
+      "resource": "0xB16C9D490AA59B77",
+      "offset": 188,
+      "type": "u32",
+      "expect": 0,
+      "value": 2
+    },
+    {
+      "component": "WeaponDataComponentData",
+      "resource": "0xB16C9D490AA59B77",
+      "offset": 60,
+      "type": "f32",
+      "expect": 1,
+      "value": 0.5
+    },
+    {
+      "component": "WeaponDataComponentData",
+      "resource": "0xB16C9D490AA59B77",
+      "offset": 64,
+      "type": "f32",
+      "expect": 1,
+      "value": 0.5
+    },
+    {
+      "component": "ProjectileWeaponComponentData",
+      "resource": "0xB16C9D490AA59B77",
+      "offset": 72,
+      "type": "u32",
+      "expect": 1347033614,
+      "value": 0
+    },
+    {
+      "component": "ProjectileWeaponComponentData",
+      "resource": "0xB16C9D490AA59B77",
+      "offset": 76,
+      "type": "u32",
+      "expect": 3829626942,
+      "value": 0
+    },
+    {
+      "component": "ProjectileWeaponComponentData",
+      "resource": "0xB16C9D490AA59B77",
+      "offset": 80,
+      "type": "u32",
+      "expect": 1347033614,
+      "value": 0
+    },
+    {
+      "component": "ProjectileWeaponComponentData",
+      "resource": "0xB16C9D490AA59B77",
+      "offset": 84,
+      "type": "u32",
+      "expect": 3829626942,
+      "value": 0
+    },
+    {
+      "component": "WeaponDataComponentData",
+      "resource": "0xB16C9D490AA59B77",
+      "offset": 84,
+      "type": "f32",
+      "expect": 5,
+      "value": 20
+    },
+    {
+      "component": "WeaponDataComponentData",
+      "resource": "0xB16C9D490AA59B77",
+      "offset": 88,
+      "type": "f32",
+      "expect": 5,
+      "value": 20
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "id": "cookie.las98-ramp",
+  "name": "LAS-98 Laser Cannon ramp",
+  "version": "0.1.0",
+  "description": "The LAS-98 hits harder the longer you hold the beam: more after 2 seconds, more again after 4, double at the 7-second sweet spot, then it settles. Only your own beam ramps. Idea from ymir's Laser Cannon Ramp.",
+  "gameplay": true,
+  "code": { "dll": "las98_ramp.dll", "sdk": 16 }
+}

@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "id": "cookie.patriot-ap4",
+  "name": "EXO-45 Patriot heavy minigun round (AP4)",
+  "version": "1.0.0",
+  "description": "The EXO-45 Patriot's minigun gets a heavy round of its own: 90 damage and heavy penetration. The MG-43 and the sentries that share its old bullet stay as they were.",
+  "gameplay": true,
+  "code": { "dll": "patriot_ap4.dll", "sdk": 16 }
+}
