@@ -102,6 +102,10 @@ code{font:12.5px/1 Consolas,monospace;background:#161817;color:#fff7d0;padding:3
 .bench .plate{margin:0;color:#fff;font-size:15px;border-bottom-color:#7fb9cb}.bench .plate span,.bench .tbl th{color:#a9d0dc}
 .bench .tbl{font-size:14px}.bench .tbl td{padding-top:9px;padding-bottom:9px;border-top-color:#5d93a6}.bench .tbl td:first-child{font-size:13.5px;color:#fff}
 .bench .st.looking{color:#f0c21b}.bench .st.fixed{color:#a6dc8c}.bench .empty{color:#e6f0f2}
+/* bench only: name and description sit on solid plates, the grid shows around them */
+.bench:not(.faults) .tbl{border-collapse:separate;border-spacing:0 7px;margin-top:3px}
+.bench:not(.faults) .tbl th:nth-child(-n+2),.bench:not(.faults) .tbl td:nth-child(-n+2){background:#0e2532;padding-left:10px;padding-right:10px}
+.bench:not(.faults) .tbl td{border-top:0}.bench:not(.faults) .tbl th:nth-child(3),.bench:not(.faults) .tbl td:nth-child(3){padding-left:10px;padding-right:0}
 /* known problems: the same kind of panel as a warning sign */
 .bench.faults{color:#f7e9e3;background-color:#5e1f18;border-color:#33100c;outline:0;padding-top:24px;
  background-image:repeating-linear-gradient(135deg,#f0c21b 0 12px,#1d1d1b 12px 24px);background-size:100% 10px;background-repeat:no-repeat}
