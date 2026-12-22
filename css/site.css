@@ -83,6 +83,7 @@ h1 br+.count{margin-left:0}
 code{font:12.5px/1 Consolas,monospace;background:#161817;color:#fff7d0;padding:3px 6px;overflow-wrap:anywhere}
 .box{border:2px solid #3b3d2e;background:#f4efe1;padding:12px 14px;margin-top:14px;font-size:13.5px;line-height:1.45}
 .box h2,.form h2{font:900 12px/1 Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;margin:0 0 8px;color:#2f3a22}
+.box p{margin:0 0 8px}.box .chips{margin:0 0 10px}.box pre{margin:0 0 8px;white-space:pre-wrap}.guide{scroll-margin-top:14px}.guide:target{outline:3px solid #b98a1c;outline-offset:2px}
 .box ul{margin:0;padding-left:18px}.box li{margin:2px 0}.box.red{border-left:6px solid #b23a2a}.box.flat{margin-top:0}
 .form{border:2px solid #3b3d2e;background:#fbf8ee;padding:26px 6px 8px 12px;position:relative}
 .form .tab{position:absolute;right:-2px;top:-2px;background:#3b3d2e;color:#f3edd9;font:10.5px/1 Consolas,monospace;padding:5px 8px;letter-spacing:.06em}
