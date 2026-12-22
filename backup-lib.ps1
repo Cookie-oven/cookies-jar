@@ -14,6 +14,11 @@ function Get-BackupRoot([string]$given) {
 function Write-TextFile([string]$path, [string]$text) {
     [IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding($false)))
 }
+function Enter-OnlyOne {
+    # one install, undo or uninstall at a time. False: another window is at it. Windows lets go of it when the window closes.
+    $script:OnlyOne = New-Object Threading.Mutex($false, 'Local\CookiesJar-installer')
+    try { return $script:OnlyOne.WaitOne(0) } catch [Threading.AbandonedMutexException] { return $true }
+}
 function Get-ModPath($m) { if ($m.archive) { return "$($m.archive)" }; return "$($m.folder)" }
 function Get-PathSize([string]$p) {
     if (-not $p -or -not (Test-Path -LiteralPath $p)) { return 0 }
@@ -49,7 +54,7 @@ function Save-Backup {
         $sub = Join-Path 'mods' ('{0:d3}' -f $k); $to = Join-Path $dir $sub; $leaf = Split-Path $src -Leaf
         [void](New-Item -ItemType Directory -Path $to -Force -ErrorAction Stop)
         if (Test-Path -LiteralPath $src -PathType Container) {
-            [void](robocopy $src (Join-Path $to $leaf) /E /R:1 /W:1 /NFL /NDL /NP /NJH /NJS)
+            [void](& (Join-Path $env:SystemRoot 'System32\robocopy.exe') $src (Join-Path $to $leaf) /E /R:1 /W:1 /NFL /NDL /NP /NJH /NJS)
             if ($LASTEXITCODE -ge 8) { throw "could not copy $src" }
             $file = $null
             foreach ($f in 'hellforge-mod.json', 'manifest.json') { if (Test-Path -LiteralPath (Join-Path (Join-Path $to $leaf) $f)) { $file = Join-Path (Join-Path $sub $leaf) $f; break } }

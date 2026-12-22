@@ -3,13 +3,13 @@
 A pack of Helldivers 2 mods for **HellForge** that are built to work together: new support weapons and backpacks with
 their own models and icons, sounds reworked from the game's own, a utility slot, an overlay, and a set of weapon tuning mods.
 
-**Website, with every mod and its call-in code:** https://cookie-oven.github.io/cookies-jar/
+**Just want to play? Go to the website, it takes you through it step by step:** https://cookie-oven.github.io/cookies-jar/
 
 > Fan project. Not made or endorsed by Arrowhead Game Studios or Sony Interactive Entertainment.
 
 ## What you need
 
-- HellForge **0.5.0-beta** (mod SDK 20) with game build **25480438**. Other versions are not supported.
+- [HellForge **0.5.0-beta**](https://github.com/SkyeShade/HellForge/releases/tag/v0.5.0-beta) (mod SDK 20) with game build **25480438**. Other versions are not supported.
 - Windows 10 or 11.
 - The pack does **not** work on the live Steam game without HellForge.
 
@@ -17,9 +17,9 @@ their own models and icons, sounds reworked from the game's own, a utility slot,
 
 1. Download the newest `CookiesJar-<version>.zip` from the **Releases** page. Do not use "Download source code": it has no game data.
 2. Compare the zip with the SHA-256 checksum listed beside it.
-3. Unpack it anywhere.
-4. Double-click `check-setup.cmd`. It only looks: it tells you whether your HellForge fits and what would be added.
-5. Close the game. Double-click `install.cmd`. It first makes a backup (your mod list, its order, and every mod it would
+3. Unpack it: right-click the zip, **Extract All...**. Starting the installer inside the zip does not work.
+4. Optional: double-click `check-setup.cmd`. It only looks: it tells you whether your HellForge fits and what would be added.
+5. Close the game. Double-click `1-INSTALL-DOUBLE-CLICK-ME.cmd` (the same as `install.cmd`). It first makes a backup (your mod list, its order, and every mod it would
    replace) in `Documents\CookiesJar-backups`, then adds the mods and builds them. If HellForge refuses one, nothing is changed.
 
 The mods are source code; HellForge builds them on your PC during the install. Nothing ready-made is run.

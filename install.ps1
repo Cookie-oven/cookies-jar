@@ -29,11 +29,21 @@ param(
     [string]$BackupTo,       # another folder for the backups
     [switch]$Repair,         # add again even where the same version is installed
     [switch]$AnyVersion,     # skip the HellForge version check (not supported)
+    [switch]$AllowChanged,   # you changed files in this folder yourself: do not stop for that
     [switch]$SkipBuild,
     [switch]$NoPause
 )
 $ErrorActionPreference = 'Continue'
+# anything unexpected: say so and keep the window open
+trap {
+    Write-Host ''
+    Write-Host "STOPPED by an unexpected error: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host 'Please send us a picture of this window through the bug form: https://tally.so/r/bZkM5g'
+    if (-not $NoPause) { [void](Read-Host 'Press Enter to close') }
+    exit 1
+}
 $PackHellForge = '0.5.0-beta'
+$PackHellForgeUrl = 'https://github.com/SkyeShade/HellForge/releases/tag/v0.5.0-beta'
 $PackSdk = 20
 $PackGameBuild = '25480438'
 
@@ -71,6 +81,7 @@ if ($withData.Count -eq 0 -and (Test-Path -LiteralPath (Join-Path $here '.gitign
 }
 
 . (Join-Path $here 'backup-lib.ps1')
+if (-not $List -and -not $CheckOnly -and -not (Enter-OnlyOne)) { Stop-WithMessage 'another Cookie''s Jar window is still working. Wait until it is done, then try again. Nothing was changed.' }
 
 # which mods of the pack
 $order = @(Get-Content -LiteralPath $orderFile | ForEach-Object { $_.Trim() } | Where-Object { $_ })
@@ -89,6 +100,36 @@ if ($Only.Count -gt 0) { $order = @($order | Where-Object { $Only -contains $_ }
 if ($Skip.Count -gt 0) { $order = @($order | Where-Object { $Skip -notcontains $_ }) }
 if ($order.Count -eq 0) { Stop-WithMessage 'no mod is left to install.' }
 
+# ---------- 0. are the pack's own files whole? ----------
+# files.sha256 is made with the release zip. A half unpacked zip, a file an antivirus took away, or a damaged download shows here.
+$sumFile = Join-Path $here 'files.sha256'
+if (Test-Path -LiteralPath $sumFile) {
+    Write-Host 'Checking the files of the pack...'
+    $gone = @(); $odd = @(); $known = @{}
+    $sha = [Security.Cryptography.SHA256]::Create()
+    foreach ($line in [IO.File]::ReadAllLines($sumFile)) {
+        if ($line -notmatch '^([0-9a-f]{64})  (.+)$') { continue }
+        $want = $Matches[1]; $rel = $Matches[2]; $known[$rel] = 1
+        if ($rel -match '^mods/([^/]+)/' -and $order -notcontains $Matches[1]) { continue }
+        $file = Join-Path $here $rel.Replace('/', '\')
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { $gone += $rel; continue }
+        try { $s = [IO.File]::OpenRead($file); try { $is = [BitConverter]::ToString($sha.ComputeHash($s)).Replace('-', '').ToLower() } finally { $s.Dispose() } } catch { $is = '' }
+        if ($is -ne $want) { $odd += $rel }
+    }
+    foreach ($name in $order) {
+        $dir = Join-Path $modsDir $name
+        if (Test-Path -LiteralPath $dir) { foreach ($x in (Get-ChildItem -LiteralPath $dir -Recurse -File -Force)) { $rel = $x.FullName.Substring($here.TrimEnd('\').Length + 1).Replace('\', '/'); if (-not $known.ContainsKey($rel)) { $odd += "$rel (not from the pack)" } } }
+    }
+    if ($gone.Count) {
+        $gone | Select-Object -First 5 | ForEach-Object { Write-Host "  missing: $_" }
+        Stop-WithMessage "$($gone.Count) file(s) of the pack are missing. The zip was not unpacked completely, or an antivirus took them away. Delete this folder, unpack the zip again and retry. Nothing was changed."
+    }
+    if ($odd.Count -and -not $AllowChanged) {
+        $odd | Select-Object -First 5 | ForEach-Object { Write-Host "  different: $_" }
+        Stop-WithMessage "$($odd.Count) file(s) are not as we made them. Delete this folder, download the pack again from https://github.com/Cookie-oven/cookies-jar/releases/latest and retry. Changed them yourself? Run install.cmd -AllowChanged. Nothing was changed."
+    }
+}
+
 # ---------- 1. find HellForge ----------
 $candidates = @()
 if ($Install) { $candidates += $Install }
@@ -98,10 +139,12 @@ foreach ($c in $candidates) {
     if ($c -and (Test-Path -LiteralPath (Join-Path $c 'hellforge-install.json'))) { $hf = (Resolve-Path -LiteralPath $c).Path; break }
 }
 if (-not $hf -and -not $NoPause) {
-    $typed = (Read-Host 'HellForge folder not found. Paste its path (the folder with HellForge.exe)').Trim().Trim('"')
+    Write-Host 'HellForge was not found in your Documents folder.' -ForegroundColor Yellow
+    Write-Host "  No HellForge yet? Get it first: $PackHellForgeUrl  Then press Enter here to close, and start this again afterwards."
+    $typed = (Read-Host '  Installed it somewhere else? Paste the path of the folder with HellForge.exe').Trim().Trim('"')
     if ($typed -and (Test-Path -LiteralPath (Join-Path $typed 'hellforge-install.json'))) { $hf = (Resolve-Path -LiteralPath $typed).Path }
 }
-if (-not $hf) { Stop-WithMessage 'no HellForge installation found.' }
+if (-not $hf) { Stop-WithMessage "no HellForge installation found. Get it at $PackHellForgeUrl and run this again. Nothing was changed." }
 $script:CliPath = $Cli
 if (-not $script:CliPath) { $script:CliPath = Join-Path $hf 'app\cli\HellForge.Cli.exe' }
 if (-not (Test-Path -LiteralPath $script:CliPath)) { Stop-WithMessage "HellForge's tool was not found at $($script:CliPath). Reinstall HellForge." }
@@ -111,7 +154,7 @@ $status = Invoke-CliJson @('status', '--install', $hf)
 if (-not $status) { Stop-WithMessage 'HellForge did not answer the status question. Start HellForge once, close it, and try again.' }
 Write-Host "  version $($status.hellforge), mod SDK $($status.modSdk), game build $($status.gameBuild)"
 if (-not $AnyVersion) {
-    if ("$($status.hellforge)" -notlike "$PackHellForge*") { Stop-WithMessage "this pack is made for HellForge $PackHellForge. Yours is $($status.hellforge)." }
+    if ("$($status.hellforge)" -notlike "$PackHellForge*") { Stop-WithMessage "this pack is made for HellForge $PackHellForge. Yours is $($status.hellforge). The right one is at $PackHellForgeUrl. Nothing was changed." }
     if ([int]$status.modSdk -lt $PackSdk) { Stop-WithMessage "this pack needs mod SDK $PackSdk. Yours is $($status.modSdk)." }
     if ("$($status.gameBuild)" -ne $PackGameBuild) { Stop-WithMessage "this pack is made for game build $PackGameBuild. Yours is $($status.gameBuild)." }
 }
@@ -158,7 +201,7 @@ if ($CheckOnly) {
     Write-Host "Your setup fits. You have $($before.mods.Count) mods now. Installing would add $($toAdd.Count), replace $($toReplace.Count) and keep $($toKeep.Count)." -ForegroundColor Green
     if ($othersNow.Count) { Write-Host "Your other $($othersNow.Count) mods (skins, sounds, anything else) are not touched: they keep their place and their switch." }
     Show-Notes
-    Write-Host 'Nothing was changed. Run install.cmd to install.'
+    Write-Host 'Nothing was changed. Double-click 1-INSTALL-DOUBLE-CLICK-ME to install.'
     Finish 0
 }
 

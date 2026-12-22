@@ -8,6 +8,7 @@
   administrator rights and download nothing. `install`, `undo` and `uninstall` make a backup in
   `Documents\CookiesJar-backups` before they change anything. It stays on your PC and is yours to delete.
 - The mods do not open network connections of their own. Co-op features talk only through HellForge's own mod messages.
+- `install` first compares every file of the pack with `files.sha256` and stops if one is missing or different.
 - Every release lists SHA-256 checksums. If your download does not match them, do not install it.
 
 ## Download only from here

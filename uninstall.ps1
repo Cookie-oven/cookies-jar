@@ -18,6 +18,14 @@ param(
     [switch]$NoPause
 )
 $ErrorActionPreference = 'Continue'
+# anything unexpected: say so and keep the window open
+trap {
+    Write-Host ''
+    Write-Host "STOPPED by an unexpected error: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host 'Please send us a picture of this window through the bug form: https://tally.so/r/bZkM5g'
+    if (-not $NoPause) { [void](Read-Host 'Press Enter to close') }
+    exit 1
+}
 
 function Finish([int]$code) {
     if (-not $NoPause) { [void](Read-Host 'Press Enter to close') }
@@ -42,6 +50,7 @@ function Invoke-CliJson([string[]]$a) {
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $modsDir = Join-Path $here 'mods'
 . (Join-Path $here 'backup-lib.ps1')
+if (-not (Enter-OnlyOne)) { Stop-WithMessage 'another Cookie''s Jar window is still working. Wait until it is done, then try again. Nothing was changed.' }
 $orderFile = Join-Path $modsDir 'order.txt'
 if (-not (Test-Path -LiteralPath $orderFile)) { Stop-WithMessage 'mods\order.txt is missing. Run this from inside the unpacked Cookie''s Jar folder.' }
 

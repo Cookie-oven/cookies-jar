@@ -21,7 +21,15 @@ param(
     [switch]$NoPause
 )
 $ErrorActionPreference = 'Stop'
-$ToolVersion = '1.0'
+# anything unexpected: say so and keep the window open
+trap {
+    Write-Host ''
+    Write-Host "STOPPED by an unexpected error: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host 'Please send us a picture of this window through the bug form: https://tally.so/r/bZkM5g'
+    if (-not $NoPause) { [void](Read-Host 'Press Enter to close') }
+    exit 1
+}
+$ToolVersion = '1.1'
 
 function Stop-WithMessage([string]$msg) {
     Write-Host ''
@@ -94,7 +102,15 @@ $generic = @('user','users','admin','administrator','owner','public','default','
 $userName = [Environment]::UserName
 $pcName = [Environment]::MachineName
 $rxUserPath = [regex]'(?i)([A-Z]:(?:\\\\|\\|/)Users(?:\\\\|\\|/))([^\\/"''<>|:*?\r\n]+)'
-$rxSteam = [regex]'(?<!\d)7656119\d{10}(?!\d)'
+# a Steam account number as people see it, and the same number in hex (the game and HellForge write players that way)
+$rxSteam = [regex]'(?i)(?<!\d)7656119\d{10}(?!\d)|(?<![0-9a-f])(?:0x)?0?1100001[0-9a-f]{8}(?![0-9a-f])'
+$players = @{}
+function Get-PlayerTag([string]$s) {
+    # the same player gets the same tag in every file, so co-op logs still make sense
+    if ($s -match '^\d{17}$') { $id = [uint64]$s } else { $id = [Convert]::ToUInt64(($s -replace '(?i)^0x', ''), 16) }
+    if (-not $players.ContainsKey($id)) { $players[$id] = '<player-' + ($players.Count + 1) + '>' }
+    return $players[$id]
+}
 $rxIp = [regex]'(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.])'
 $rxVersionWord = [regex]'(?i)(version|driver|engine|build|sdk|ver|v)\W{0,3}$'
 $rxMail = [regex]'[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
@@ -118,7 +134,7 @@ function Clean-Text([string]$t) {
     if ($rxPc) {
         $t = $rxPc.Replace($t, { param($m) $script:counts['PC name']++; '<pc>' })
     }
-    $t = $rxSteam.Replace($t, { param($m) $script:counts['Steam account number']++; '<steam-id>' })
+    $t = $rxSteam.Replace($t, { param($m) $script:counts['Steam account number']++; Get-PlayerTag $m.Value })
     $t = $rxMail.Replace($t, { param($m) $script:counts['e-mail address']++; '<email>' })
     $t = $rxIp.Replace($t, {
         param($m)
@@ -171,7 +187,7 @@ try {
     $left = 0
     foreach ($f in (Get-ChildItem -LiteralPath $stage -File -Recurse)) {
         $t = [IO.File]::ReadAllText($f.FullName)
-        $left += $rxSteam.Matches($t).Count
+        $left += $rxSteam.Matches($t).Count + $rxMail.Matches($t).Count
         if ($rxPc) { $left += $rxPc.Matches($t).Count }
         if ($rxUserWord) { $left += $rxUserWord.Matches($t).Count }
         foreach ($m in $rxUserPath.Matches($t)) { if ($m.Groups[2].Value -ne '<user>' -and $m.Groups[2].Value -ine 'Public') { $left++ } }
