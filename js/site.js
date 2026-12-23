@@ -34,7 +34,7 @@ document.addEventListener('click', function (ev) {
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-mail-bar]'), function (el) {
       var f = d.forms[el.getAttribute('data-mail-bar')];
-      if (f && whole(f.sent) && whole(f.read)) { el.max = Math.max(1, f.sent); el.value = f.read; }
+      if (f && whole(f.sent) && whole(f.read)) el.classList.toggle('clear', f.sent > 0 && f.read >= f.sent);
     });
   }).catch(function () {});       // offline or blocked: the numbers from the last build stay
 })(document.currentScript);
