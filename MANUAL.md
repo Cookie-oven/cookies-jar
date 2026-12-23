@@ -11,7 +11,7 @@
 | `install`, `check-setup`, `undo`, `uninstall`, `collect-logs` | helper scripts in plain text. Read them in Notepad; you need none of them |
 | `backup-lib.ps1` | the backup part the scripts share |
 
-Every folder in `mods` is a complete HellForge mod. Nothing is packed or locked, and nothing depends on the scripts.
+Every folder in `mods` is a complete HellForge mod, and nothing depends on the scripts. `Helldrivers-Warbond` and `Vanilla-Plus-Megapack` come without their source code, ready-made by their authors.
 
 ## Take only what you want
 
@@ -43,7 +43,7 @@ Some mods use another one:
 
 ## You already have mods
 
-**Skins, armour, capes, sounds, voices: keep them all, in any order.** They still show on everything from the game. Our mods replace none of the game's own files: every model, texture and icon we add has a name of its own. We compared all of them with the game's 72,415 files: no match.
+**Skins, armour, capes, sounds, voices: keep them all, in any order.** They still show on everything from the game. Our mods replace none of the game's own files: every model, texture and icon we add has a name of its own. We compared all of them with the game's 72,415 files: no match. That is about our own mods: Scope of Authority, by BeelzebubSDS, does change some of the game's files, so a skin for the same thing can clash with it. It shares no file with ours.
 
 - HellForge always lists gameplay mods above cosmetic ones, and in that list the top one wins. You do not have to put your skins on top: they do not touch the same files.
 - A skin for a game weapon does not change our new guns, even where ours began as a copy of that weapon. They have their own models.
@@ -55,7 +55,9 @@ Some mods use another one:
 - Mods with code are applied after all number files, so they win over those wherever they stand.
 - Not sure? Leave our tuning out: `install.cmd -Skip SSEO-Tuning,SHODAN-Extras,Lua-Stat-Ports`. The new weapons do not depend on it.
 
-**Do not run both:** our `Utility-Slot` and MajorXAce's Utility Support Slot do the same job. `Explosives-Library-Fix` has the same id as hade's Explosives Library, so it takes its place; `undo.cmd` brings yours back.
+**Helldrivers Warbond and Scope of Authority** are BeelzebubSDS's mods. You already have one of them from Nexus? A newer version than ours stays; an older one is replaced and goes into the backup. Do not want them: `install.cmd -Skip Helldrivers-Warbond,Scope-of-Authority`.
+
+**Do not run both:** the Lua versions of One Truest Flag, Refresh Operations or the Vanilla Plus Megapack beside the ones here; or our `Utility-Slot` and MajorXAce's Utility Support Slot do the same job. `Explosives-Library-Fix` has the same id as hade's Explosives Library, so it takes its place; `undo.cmd` brings yours back.
 
 ## The backup, and going back
 
@@ -92,4 +94,5 @@ Without any script: close the game and HellForge, delete the folders of our mods
 - Code: GPL-3.0. Use it and change it; share your version under the same licence, with its source.
 - Our models, textures and icons, where they are not built from the game's files: CC BY-NC-SA 4.0. Credit "Cookie", not for money, same licence.
 - Sounds are reworked from the game and stay Arrowhead's. Those of the EXO-K Destrier also contain Sonniss recordings, which stay their makers'. We cannot give you rights to either.
+- The two warbond mods are BeelzebubSDS's: ask them, not us. `One-Truest-Flag` and `Refresh-Operations` are our code from fooguwu's and ryanb's mods: ask them too.
 - Parts made by others keep their own licence: see CREDITS.md and LICENSE-NOTES.md.

@@ -1,0 +1,207 @@
+{
+  "format": 1,
+  "warbonds": [
+    {
+      "key": "scope-of-authority",
+      "name": "Scope of Authority",
+      "currency": "medals",
+      "variant": "premium",
+      "season": "Premium Warbond",
+      "showcase": {
+        "weapon": "41F2DEF484634B59",
+        "armor": 2554075843,
+        "helmet": 2687829093,
+        "cape": 2272511873
+      },
+      "pages": [
+        {
+          "items": [
+            {
+              "key": "r40-sightliner",
+              "weapon": "content/fac_helldivers/equipment/primary_weapons/bolt_action_rifle_simo/sniper_rifle_simo",
+              "cost": 35,
+              "position": [
+                0,
+                0
+              ],
+              "size": [
+                2,
+                2
+              ]
+            },
+            {
+              "key": "ss33-armor",
+              "weapon": "giblett/soa/ss33_mimetic_marshal_armor",
+              "cost": 45,
+              "position": [
+                2,
+                0
+              ],
+              "size": [
+                2,
+                2
+              ]
+            },
+            {
+              "key": "mimetic-mesh-card",
+              "weapon": "giblett/soa/mimetic_mesh_card",
+              "cost": 2,
+              "position": [
+                4,
+                0
+              ],
+              "size": [
+                1,
+                2
+              ]
+            },
+            {
+              "key": "ss33-helmet",
+              "weapon": "giblett/soa/ss33_mimetic_marshal_helmet",
+              "cost": 30,
+              "position": [
+                2,
+                2
+              ]
+            },
+            {
+              "key": "mimetic-mesh-cape",
+              "weapon": "giblett/soa/mimetic_mesh_cape",
+              "cost": 8,
+              "position": [
+                3,
+                2
+              ]
+            }
+          ]
+        },
+        {
+          "requirement": 120,
+          "items": [
+            {
+              "key": "ss15-helmet",
+              "weapon": "giblett/soa/ss15_focal_point_helmet",
+              "cost": 45,
+              "position": [
+                0,
+                0
+              ],
+              "size": [
+                2,
+                2
+              ]
+            },
+            {
+              "key": "amw20-apex",
+              "stratagem": "giblett/amw20_apex/apex",
+              "cost": 50,
+              "position": [
+                2,
+                0
+              ],
+              "size": [
+                2,
+                1
+              ]
+            },
+            {
+              "key": "boundary-banner-cape",
+              "weapon": "giblett/soa/boundary_banner_cape",
+              "cost": 25,
+              "position": [
+                4,
+                0
+              ],
+              "size": [
+                1,
+                3
+              ]
+            },
+            {
+              "key": "boundary-banner-card",
+              "weapon": "giblett/soa/boundary_banner_card",
+              "cost": 7,
+              "position": [
+                1,
+                2
+              ]
+            },
+            {
+              "key": "ss15-armor",
+              "weapon": "giblett/soa/ss15_focal_point_armor",
+              "cost": 55,
+              "position": [
+                2,
+                1
+              ],
+              "size": [
+                2,
+                2
+              ]
+            }
+          ]
+        },
+        {
+          "requirement": 145,
+          "items": [
+            {
+              "key": "longshot-title",
+              "weapon": "giblett/soa/longshot_title",
+              "cost": 20,
+              "position": [
+                0,
+                1
+              ],
+              "size": [
+                1,
+                2
+              ]
+            },
+            {
+              "key": "mbpp-emote",
+              "weapon": "giblett/soa/manual_ballistic_projection_protocol",
+              "cost": 20,
+              "position": [
+                1,
+                0
+              ],
+              "size": [
+                2,
+                3
+              ]
+            },
+            {
+              "key": "las44-nova",
+              "stratagem": "giblett/las44_nova/nova",
+              "cost": 110,
+              "position": [
+                3,
+                0
+              ],
+              "size": [
+                2,
+                2
+              ]
+            },
+            {
+              "key": "p44-mist",
+              "weapon": "content/fac_helldivers/equipment/sidearm_weapons/machine_pistol_bull/machine_pistol_bull",
+              "cost": 65,
+              "position": [
+                3,
+                2
+              ],
+              "size": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "art": {
+        "image": "card.png"
+      }
+    }
+  ]
+}

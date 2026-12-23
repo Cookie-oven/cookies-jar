@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "local.hf-shared-dispatcher",
+  "name": "Shared Callback Manager",
+  "version": "0.1.0",
+  "description": "Shared Callback Manager lets compatible HellForge mods share a single game-update slot, leaving more slots available for other mods. Install and enable it once alongside mods that support it. It does not change gameplay by itself or add support to other mods.\n\nRequires Windows x64, HellForge 0.3.0-beta (engine 0.1.41, SDK 15) and game build 25480438. Restart the game after changing the manager. Compatible mods using the included SDK can use their own update slot when the manager is absent. If the manager stays unavailable at startup, features that rely on it may stay inactive. Fix the problem and restart the game.\n\nThe optional Author SDK is for mod creators. Players only need the Shared Callback Manager mod ZIP.\n\nAI disclosure: AI-assisted tools were used during the development and documentation of this mod.",
+  "gameplay": true,
+  "code": {
+    "dll": "hf_shared_dispatcher.dll",
+    "sdk": 15,
+    "prebuilt": true,
+    "game": "25480438"
+  },
+  "icon": "images/icon.png"
+}

@@ -4,9 +4,12 @@ Cookie's Jar is a collection, so not every file is under the same terms.
 
 | Part | Licence |
 |---|---|
-| Our own source code (`mods/*/src`, the scripts in this folder) | GNU General Public License, version 3 (`LICENSE`), with the permission below |
+| Our own source code (`mods/*/src` of our own mods, the scripts in this folder) | GNU General Public License, version 3 (`LICENSE`), with the permission below |
 | Our own models, textures, icons and animations, where they are not built from the game's files | Creative Commons BY-NC-SA 4.0: share and remix with credit, not for sale, same licence for remixes. https://creativecommons.org/licenses/by-nc-sa/4.0/ |
 | `mods/Explosives-Library-Fix` | Its own licences, kept in that folder (GPL-3.0 and MIT). By hade and contributors; we only patched it. |
+| `mods/Helldrivers-Warbond`, `mods/Scope-of-Authority` | By BeelzebubSDS, shared here with their permission. **Not** under our licences: ask them before you use or share either one. What they contain from Helldivers 2 stays Arrowhead's. |
+| `mods/Vanilla-Plus-Megapack` (0BSD, by CowboyBingus), `mods/EXO-Beacon-Launcher` and `mods/Shared-Callback-Manager` (MIT, by enochlophobianumerophobia) | Their own licences, kept in each folder. |
+| `mods/One-Truest-Flag`, `mods/Refresh-Operations` | Our code, rewritten from mods by fooguwu and ryanb. **Not** under our GPL offer, because the originals are theirs: ask them before you share or build on these two. |
 | Dear ImGui and stb (`mods/Cookie-Overlay/src/imgui`) | MIT, licence text in that folder |
 | Anything that comes from Helldivers 2 itself, also when we changed it. **This includes the sounds in the pack**, except the recordings in the next row. | Property of Arrowhead Game Studios and Sony Interactive Entertainment. Not ours to license; see below. |
 | Recordings from the Sonniss GDC audio bundles (`mods/Exoskeleton-Backpack/sounds`) | Property of their makers, under the Sonniss licence (https://sonniss.com/gdc-bundle-license). Not ours to license: do not take them out and share them as sounds. Named in `CREDITS.md`. |

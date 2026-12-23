@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "giblett.scope-of-authority",
+  "name": "Scope of Authority (backport)",
+  "version": "2.27.20",
+  "description": "Brings the Scope of Authority warbond and the SS-500 Pale Prosecutor Superstore set into HellForge.",
+  "icon": "icon.png",
+  "gameplay": true,
+  "premium": [
+    "item:1976285819"
+  ],
+  "code": {
+    "dll": "scope_of_authority.dll",
+    "sdk": 8
+  }
+}

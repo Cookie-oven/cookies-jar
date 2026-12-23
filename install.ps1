@@ -132,8 +132,10 @@ if (Test-Path -LiteralPath $sumFile) {
 
 # ---------- 1. find HellForge ----------
 $candidates = @()
-if ($Install) { $candidates += $Install }
-$candidates += (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'HellForge')
+if ($Install) {      # a folder named by hand is the only one looked at: never fall back to another HellForge
+    if (-not (Test-Path -LiteralPath $Install -PathType Container)) { Stop-WithMessage "there is no folder $Install. Nothing was changed." }
+    $candidates += $Install
+} else { $candidates += (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'HellForge') }
 $hf = $null
 foreach ($c in $candidates) {
     if ($c -and (Test-Path -LiteralPath (Join-Path $c 'hellforge-install.json'))) { $hf = (Resolve-Path -LiteralPath $c).Path; break }
@@ -169,6 +171,8 @@ $before = Invoke-CliJson @('mods', '--install', $hf)      # top of the list firs
 if (-not $before) { Stop-WithMessage 'HellForge could not list your mods.' }
 $have = @{}
 foreach ($m in $before.mods) { $have[$m.id] = $m }
+$BondIds = @('giblett.helldrivers-warbond', 'giblett.scope-of-authority')      # made by BeelzebubSDS
+$GuestIds = $BondIds + @('cowboybingus.vanilla-plus-megapack', 'local.exo-stratagem-launcher', 'local.hf-shared-dispatcher')      # made by others
 $plan = @()
 foreach ($name in $order) {
     if ($name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { Stop-WithMessage "mods\order.txt holds an unexpected line: $name" }
@@ -178,6 +182,10 @@ foreach ($name in $order) {
     if (-not $j -or -not $j.id) { Stop-WithMessage "the pack is damaged: $name\hellforge-mod.json cannot be read. Unpack the release zip again. Nothing was changed." }
     $old = $have[$j.id]; $do = 'add'
     if ($old) { $do = 'replace'; if ("$($old.version)" -eq "$($j.version)" -and -not $Repair) { $do = 'keep' } }
+    if ($do -eq 'replace' -and $GuestIds -contains "$($j.id)") {      # another author's mod: a newer one from their own page stays
+        $vOld = $null; $vNew = $null
+        if ([version]::TryParse(("$($old.version)" -split '-')[0], [ref]$vOld) -and [version]::TryParse(("$($j.version)" -split '-')[0], [ref]$vNew) -and $vOld -gt $vNew) { $do = 'keep' }
+    }
     $plan += [pscustomobject]@{ Name = $name; Id = "$($j.id)"; Version = "$($j.version)"; Manifest = $manifest; Old = $old; Do = $do }
 }
 $ids = @($plan | ForEach-Object { $_.Id })
@@ -185,6 +193,8 @@ $toAdd = @($plan | Where-Object { $_.Do -eq 'add' }); $toReplace = @($plan | Whe
 $othersNow = @($before.mods | Where-Object { $ids -notcontains $_.id })
 
 function Show-Notes {
+    foreach ($p in ($toKeep | Where-Object { $GuestIds -contains $_.Id -and "$($_.Old.version)" -ne $_.Version })) { Write-Host "Note: your $($p.Id) $($p.Old.version) is newer than the one in this pack ($($p.Version)). Yours stays." -ForegroundColor Yellow }
+    if (@($plan | Where-Object { $BondIds -contains $_.Id }).Count) { Write-Host 'Note: the Helldrivers and Scope of Authority warbonds (by BeelzebubSDS) stay locked until you own them in the real game and have synced your account: HellForge, Profile > Account sync.' -ForegroundColor Yellow }
     $lib = $toReplace | Where-Object { $_.Id -eq 'hade.explosives-library' }
     if ($lib -and "$($lib.Old.version)" -notlike '*cookie*') { Write-Host "Note: your Explosives Library $($lib.Old.version) (by hade) is replaced by the copy adapted to this pack. Yours goes into the backup; undo.cmd brings it back." -ForegroundColor Yellow }
     $uss = $have['majorxace.utility-support-slot']
@@ -225,7 +235,7 @@ Show-Notes
 $added = 0; $replaced = 0; $kept = $toKeep.Count
 $go = @($plan | Where-Object { $_.Do -ne 'keep' })
 Write-Host ''
-if ($kept -gt 0) { Write-Host "$kept mod(s) are installed in this version already: left alone." }
+if ($kept -gt 0) { Write-Host "$kept mod(s) are installed already: left alone." }
 if ($go.Count -gt 0) {
     Write-Host "Adding $($go.Count) mod(s):"
     $a = @('mod-add', '--install', $hf); foreach ($p in $go) { $a += @('--file', $p.Manifest) }
@@ -286,18 +296,23 @@ if (-not $SkipBuild) {
     Write-Host 'Building the mods'' code (this can take a few minutes the first time)...'
     $out = Invoke-Cli @('build-source-mods', '--install', $hf)
     if ($script:CliExit -ne 0) { $out | Select-Object -Last 8 | ForEach-Object { Write-Host "    $_" } }
-    $built = Invoke-CliJson @('mods', '--install', $hf)
-    if ($built) {
+    # HellForge does not try a mod again whose build was cut short, so try those once more, one by one
+    foreach ($try in 1, 2) {
+        $failed = @()
+        $built = Invoke-CliJson @('mods', '--install', $hf)
+        if (-not $built) { break }
         foreach ($m in $built.mods) {
             if (($ids -contains $m.id) -and $m.enabled -and $m.build -and $m.build.state -and $m.build.state -ne 'built') {
+                if ($try -eq 1 -and $m.folder) { Write-Host "  once more: $($m.id)"; [void](Invoke-Cli @('build-mod', '--mod', $m.folder)) }
                 $failed += "$($m.id): $($m.build.state) $($m.build.error)"
             }
         }
+        if ($failed.Count -eq 0) { break }
     }
     if ($failed.Count -gt 0) {
         Write-Host "$($failed.Count) mod(s) did not build:" -ForegroundColor Yellow
         $failed | ForEach-Object { Write-Host "  $_" }
-        Write-Host 'HellForge tries again when you start the game. If it still fails, send us the logs (collect-logs.cmd).'
+        Write-Host 'Run install.cmd again to try once more. If it still fails, send us a picture of this window.'
     } else { Write-Host 'All code mods built.' }
 }
 

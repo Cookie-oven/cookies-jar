@@ -1,0 +1,13 @@
+Vanilla Plus Megapack 0.2.1 -> 0.2.1-cookie.1: its prebuilt DLL patched for HellForge 0.5.0-nightly.
+
+  python -I vpm_patch.py <Vanilla Plus Megapack.zip> <empty output folder>
+
+Why: the public source (github.com/CowboyBingus/VanillaPlusMegapack main) is 0.1.0, older than this 0.2.1 build from
+HellForge's mod browser, so it cannot be rebuilt. The DLL adds the game's own entity-records offset 0xF32F18 to the
+EntityManager at 12 places (index * 24 + 0xF32F18). HellForge 0.5.0-nightly moves the records to EntityManager +
+0x8261C78 (read from the game's own instructions in three launches and two memory images, every time the same), so
+Shallow Water Diving, Consistent Vaulting, Controllable Hover Pack and Match Your Colors read stale rows
+("Unsupported avatar resource"). Each of the 12 places is checked to be an add / lea with that 32-bit value, in .text,
+with no relocation on it, and the number occurs nowhere else; then it is replaced by 0x8261C78.
+Limit: the value is fixed. Should HellForge ever put the records elsewhere, the components fail as before (they check
+the avatar resource), they do not misbehave.

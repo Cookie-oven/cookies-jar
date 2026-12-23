@@ -22,7 +22,8 @@ their own models and icons, sounds reworked from the game's own, a utility slot,
 5. Close the game. Double-click `1-INSTALL-DOUBLE-CLICK-ME.cmd` (the same as `install.cmd`). It first makes a backup (your mod list, its order, and every mod it would
    replace) in `Documents\CookiesJar-backups`, then adds the mods and builds them. If HellForge refuses one, nothing is changed.
 
-The mods are source code; HellForge builds them on your PC during the install. Nothing ready-made is run.
+The mods are source code; HellForge builds them on your PC during the install. Three exceptions, all made by others, come
+ready-made: Helldrivers Warbond, Vanilla Plus Megapack and Shared Callback Manager (see [SECURITY.md](SECURITY.md)).
 
 **Update:** unpack the new zip and run `install.cmd` again. It replaces what changed and leaves the rest alone.
 
@@ -33,8 +34,8 @@ order and switches are as they were.
 
 ## You already have mods?
 
-Keep them. Skins, armour, capes, sounds and voices work beside this pack in any order: our mods replace none of the game's
-own files. The installer checks afterwards that your other mods are all still there, in the same order, with the same
+Keep them. Skins, armour, capes, sounds and voices work beside this pack in any order: our own mods replace none of the
+game's files (Scope of Authority does change some, so a skin for the same thing can clash with it). The installer checks afterwards that your other mods are all still there, in the same order, with the same
 switches. Mods that change the *numbers* of the same weapons can overlap with our tuning mods: [MANUAL.md](MANUAL.md) says
 who wins and how to leave our tuning out.
 
@@ -45,6 +46,15 @@ Only some of the mods, no scripts, changing the numbers, using our code: [MANUAL
 ## What is inside
 
 See [MODS.md](MODS.md) for every mod with its version and status.
+
+Not everything is ours. **Helldrivers Warbond** and **Scope of Authority** are made by **BeelzebubSDS** and are here with
+their permission. They bring two paid warbonds to HellForge, so **you need to own the warbond** in the real game: buy it there,
+then sync your account in HellForge (Profile > Account sync). Until then its weapons and gear stay locked. Don't want them?
+`install.cmd -Skip Helldrivers-Warbond,Scope-of-Authority`
+
+**Vanilla Plus Megapack** is by **CowboyBingus**; **EXO Beacon Launcher** and **Shared Callback Manager** are by
+**enochlophobianumerophobia**. All three have an open licence. **One Truest Flag** and **Refresh Operations** are ideas by
+**fooguwu** and **ryanb** that we rewrote for HellForge. Yours, and you want it changed or gone? Tell us, we do it at once.
 
 ## Feedback: three ways in
 
@@ -75,4 +85,5 @@ and remember we never ask you to run a file or to sign in anywhere.
 ## Licence and credits
 
 - Our code: GPL-3.0. Our art: CC BY-NC-SA 4.0. The sounds are reworked Helldivers 2 audio and stay Arrowhead's; the EXO-K Destrier also uses recordings from the Sonniss GDC audio bundles. Details in [LICENSE-NOTES.md](LICENSE-NOTES.md).
+- The mods made by others belong to their makers and are not under our licences.
 - Other people's work and who made it: [CREDITS.md](CREDITS.md).

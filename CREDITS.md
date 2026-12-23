@@ -7,10 +7,31 @@ Cookie's Jar stands on other people's work. Thank you.
 - **HellForge** by SkyeShade and contributors: the mod loader, the mod SDK and the tools all of this is built with.
 - **Helldivers 2** by Arrowhead Game Studios, published by Sony Interactive Entertainment: the game itself.
 
+## Mods by others, included with their permission
+
+| Mod | Made by | Where it comes from |
+|---|---|---|
+| Helldrivers Warbond | **BeelzebubSDS** | https://www.nexusmods.com/helldivers2/mods/19345 |
+| Scope of Authority | **BeelzebubSDS** | https://www.nexusmods.com/helldivers2/mods/19110 |
+
+BeelzebubSDS said yes to having both in this pack (23 December 2026). They made these mods, we did not. If you like them, tell them on their pages. Both bring Arrowhead's own warbonds to HellForge, so parts of them are Arrowhead's work.
+
+## Rewritten by us from another player's mod
+
+| Mod | Original by | What we did |
+|---|---|---|
+| One Truest Flag | **fooguwu** (their v1.1.2) | our own C version for HellForge, same rules and numbers |
+| Refresh Operations | **ryanb** (their v0.2.7 test) | our own C version for HellForge, same behaviour |
+
+The ideas and the originals are theirs. We found no licence with either and could not ask them yet: if one of these is yours and you want it changed or gone, tell us through the bug form or on Discord (`cookie_in_the_oven`) and we do it at once.
+
 ## Included with their own licence
 
 | Work | Author | Licence | Where |
 |---|---|---|---|
+| Vanilla Plus Megapack | **CowboyBingus**, https://github.com/CowboyBingus/VanillaPlusMegapack | 0BSD | `mods/Vanilla-Plus-Megapack` (their 0.2.1 with 12 small changes by us, so it runs on HellForge 0.5) |
+| EXO Beacon Launcher | **enochlophobianumerophobia** | MIT | `mods/EXO-Beacon-Launcher` (adapted by us to HellForge 0.5, with a new icon) |
+| Shared Callback Manager | **enochlophobianumerophobia** | MIT | `mods/Shared-Callback-Manager` (unchanged) |
 | Explosives Library | hade and contributors, https://www.nexusmods.com/helldivers2/mods/18533 | GPL-3.0 and MIT | `mods/Explosives-Library-Fix` (their mod with our fixes for our set) |
 | Dear ImGui | Omar Cornut and contributors | MIT | `mods/Cookie-Overlay/src/imgui` |
 | stb_truetype, stb_rect_pack, stb_textedit | Sean Barrett | public domain / MIT | inside Dear ImGui |

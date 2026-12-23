@@ -1,13 +1,18 @@
+Vanilla-Plus-Megapack
 Utility-Slot
 Throughline
 Sterilizer-Acid
 SSEO-Tuning
 Speargun-Gas-HE
 SHODAN-Extras
+Shared-Callback-Manager
 SG-22-Heavy-Buckshot
 SEAF-Artillery-Loadout
+Scope-of-Authority
+Refresh-Operations
 Pod-Pickup-Fix
 Patriot-AP4
+One-Truest-Flag
 Mini-Silo-Pack
 MGX-42-Overhaul
 MG-93-Auditor
@@ -20,6 +25,7 @@ Laser-Refit
 LAS-98-Ramp
 Impaler
 Hydra
+Helldrivers-Warbond
 Gas-Barrage
 Flak-Cannon
 Fire-Mortar
@@ -27,6 +33,7 @@ Explosives-Library-Fix
 Expendable-Leadwall
 Exosuit-Heavy-Armor
 Exoskeleton-Backpack
+EXO-Beacon-Launcher
 Directional-Shield-Primaries
 Cookie-Overlay
 Cerberus

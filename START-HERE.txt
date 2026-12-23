@@ -26,6 +26,11 @@ INSTALL, IN 4 STEPS
 
   Only want to look first? check-setup.cmd tells you whether your HellForge fits and changes nothing.
 
+TWO WARBONDS IN HERE NEED TO BE YOURS
+  Helldrivers Warbond and Scope of Authority (both made by BeelzebubSDS) stay
+  locked until you own that warbond in the real game. Own it? In HellForge:
+  Profile > Account sync.
+
 SOMETHING BROKE?
   Double-click  collect-logs.cmd
   It puts one small zip on your Desktop with the text logs of your last play

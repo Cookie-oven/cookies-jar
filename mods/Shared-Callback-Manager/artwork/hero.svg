@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-labelledby="title desc">
+  <title id="title">Shared Callback Manager 0.1.0</title>
+  <desc id="desc">A flat technical graphic showing one game-update callback routed through Shared Callback Manager to compatible mods. Players install once for compatible mods; mod authors integrate the portable header.</desc>
+  <rect width="1280" height="720" fill="#12212B"/>
+  <path d="M84 600H1196" stroke="#F2EEE5" stroke-opacity="0.22" stroke-width="1"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#F2EEE5">
+    <text x="84" y="111" font-size="18" font-weight="700" letter-spacing="2">SHARED CALLBACK MANAGER</text>
+    <text x="84" y="259" font-size="64" font-weight="700" letter-spacing="-1.2">Shared Callback</text>
+    <text x="84" y="332" font-size="64" font-weight="700" letter-spacing="-1.2">Manager</text>
+    <text x="86" y="388" font-size="24" fill="#D4D6D2">Shared game-update callback slots</text>
+    <text x="86" y="497" font-size="18" font-weight="700" fill="#C1A66D">For players</text>
+    <text x="86" y="527" font-size="20">Install once for compatible mods.</text>
+    <text x="86" y="638" font-size="18" fill="#D4D6D2">For mod authors</text>
+    <text x="86" y="667" font-size="20">Integrate the portable header.</text>
+  </g>
+  <rect x="1090" y="80" width="106" height="42" rx="6" fill="none" stroke="#C1A66D" stroke-width="1.5"/>
+  <text x="1143" y="108" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" fill="#C1A66D">0.1.0</text>
+  <text x="979" y="196" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" fill="#C1A66D">One callback, multiple mods</text>
+  <g fill="none" stroke="#F2EEE5" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M782 352H862 M954 352H1026 M1026 242V462 M1026 242H1120 M1026 352H1120 M1026 462H1120"/>
+  </g>
+  <circle cx="768" cy="352" r="14" fill="#F2EEE5"/>
+  <rect x="862" y="306" width="92" height="92" rx="16" fill="#C1A66D"/>
+  <rect x="892" y="336" width="32" height="32" rx="5" fill="#12212B"/>
+  <g fill="#12212B" stroke="#F2EEE5" stroke-width="2.5">
+    <rect x="1120" y="218" width="76" height="48" rx="7"/>
+    <rect x="1120" y="328" width="76" height="48" rx="7"/>
+    <rect x="1120" y="438" width="76" height="48" rx="7"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" text-anchor="middle" fill="#F2EEE5" font-size="17">
+    <text x="1158" y="248">Mod A</text>
+    <text x="1158" y="358">Mod B</text>
+    <text x="1158" y="468">Mod C</text>
+    <text x="768" y="403" fill="#D4D6D2">Game update</text>
+    <text x="908" y="436" fill="#D4D6D2">Shared hub</text>
+    <text x="1110" y="535" fill="#D4D6D2">Compatible mods</text>
+  </g>
+</svg>

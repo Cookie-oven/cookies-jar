@@ -55,8 +55,10 @@ $orderFile = Join-Path $modsDir 'order.txt'
 if (-not (Test-Path -LiteralPath $orderFile)) { Stop-WithMessage 'mods\order.txt is missing. Run this from inside the unpacked Cookie''s Jar folder.' }
 
 $candidates = @()
-if ($Install) { $candidates += $Install }
-$candidates += (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'HellForge')
+if ($Install) {      # a folder named by hand is the only one looked at: never fall back to another HellForge
+    if (-not (Test-Path -LiteralPath $Install -PathType Container)) { Stop-WithMessage "there is no folder $Install. Nothing was changed." }
+    $candidates += $Install
+} else { $candidates += (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'HellForge') }
 $hf = $null
 foreach ($c in $candidates) {
     if ($c -and (Test-Path -LiteralPath (Join-Path $c 'hellforge-install.json'))) { $hf = (Resolve-Path -LiteralPath $c).Path; break }

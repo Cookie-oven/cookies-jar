@@ -55,8 +55,10 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $List -and -not (Enter-OnlyOne)) { Stop-WithMessage 'another Cookie''s Jar window is still working. Wait until it is done, then try again. Nothing was changed.' }
 
 $candidates = @()
-if ($Install) { $candidates += $Install }
-$candidates += (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'HellForge')
+if ($Install) {      # a folder named by hand is the only one looked at: never fall back to another HellForge
+    if (-not (Test-Path -LiteralPath $Install -PathType Container)) { Stop-WithMessage "there is no folder $Install. Nothing was changed." }
+    $candidates += $Install
+} else { $candidates += (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'HellForge') }
 $hf = $null
 foreach ($c in $candidates) {
     if ($c -and (Test-Path -LiteralPath (Join-Path $c 'hellforge-install.json'))) { $hf = (Resolve-Path -LiteralPath $c).Path; break }

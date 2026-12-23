@@ -1,0 +1,1 @@
+{"format": 1, "patches": [{"archives": ["007e093ca718ca1a"], "resources": [{"icon": "icons/apex.png", "name": "giblett/amw20_apex/icon", "prepare": "raw"}, {"icon": "icons/nova.png", "name": "giblett/las44_nova/icon", "prepare": "raw"}]}]}

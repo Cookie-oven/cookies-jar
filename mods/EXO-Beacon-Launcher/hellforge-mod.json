@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "local.exo-stratagem-launcher",
+  "name": "EXO Beacon Launcher",
+  "version": "0.2.3-cookie.6",
+  "description": "By enochlophobianumerophobia (MIT licence), adapted to HellForge 0.5. Use stratagems from supported mechs with an animated launcher, coloured beacon trails and a firing sound. Works with the stock mechs and compatible modded ones. Shared Callback Manager is optional.\n\nAI disclosure: AI-assisted tools were used during the development and documentation of this mod.",
+  "icon": "images/icon.png",
+  "gameplay": true,
+  "code": {
+    "dll": "exo_stratagem_launcher.dll",
+    "sdk": 15
+  }
+}

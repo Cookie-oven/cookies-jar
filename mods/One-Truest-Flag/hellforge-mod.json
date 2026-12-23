@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "cookie.one-truest-flag",
+  "name": "One Truest Flag",
+  "version": "1.1.2-cookie.1",
+  "description": "Native port of fooguwu's One Truest Flag v1.1.2 (the Lua pack it replaces: keep that one off). The One True Flag buffs nearby Helldivers who run this mod. Charging (35 m of the bearer, 1.6 s linger): no flinching, +0.5 armor, radar-scan markers, melee +80%, ergonomics +30, throw +30%, primary and sidearm reload +30%, +10% speed and slides, stamina drain -30% / refill +30%. Holding ground (25 m of a planted flag): 50% chance to survive a lethal hit, no chest bleeding, knock-down x0.7, half explosive damage, +0.6 armor, impact -30%, crouch/prone recoil -30%. Builds on other passive mods and puts every passive back when the buffs end, at mission end and when the game closes. Adreno's revive is off by default (src/config.h says why). Untested in game.",
+  "gameplay": true,
+  "code": {
+    "dll": "one_truest_flag.dll",
+    "sdk": 16
+  }
+}

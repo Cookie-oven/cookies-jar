@@ -1,0 +1,153 @@
+{
+  "format": 1,
+  "patches": [
+    {
+      "archives": [
+        "82dcd83d81a385f3"
+      ],
+      "resources": [
+        {
+          "type": "material",
+          "copy": "0xB9A309411C65B8B9",
+          "name": "local/exo_beacon_launcher/trail/red/material",
+          "expect": {
+            "0x18": "0xDED20067E81BFC4F"
+          },
+          "colours": {
+            "0xB4138578": [
+              1.0,
+              0.02,
+              0.0
+            ],
+            "0x5086EEA5": [
+              1.0,
+              0.05,
+              0.02
+            ],
+            "0x13C347CA": [
+              0.45,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "type": "particles",
+          "copy": "0xB75BDEC789DA8C55",
+          "name": "local/exo_beacon_launcher/trail/red/particles",
+          "replace": [
+            {
+              "from": "0xB9A309411C65B8B9",
+              "to": "local/exo_beacon_launcher/trail/red/material"
+            }
+          ],
+          "curves": {
+            "colour": "#FF0800"
+          }
+        },
+        {
+          "type": "material",
+          "copy": "0xB9A309411C65B8B9",
+          "name": "local/exo_beacon_launcher/trail/blue/material",
+          "expect": {
+            "0x18": "0xDED20067E81BFC4F"
+          },
+          "colours": {
+            "0xB4138578": [
+              0.0,
+              0.35,
+              1.0
+            ],
+            "0x5086EEA5": [
+              0.1,
+              0.55,
+              1.0
+            ],
+            "0x13C347CA": [
+              0.0,
+              0.12,
+              0.45
+            ]
+          }
+        },
+        {
+          "type": "particles",
+          "copy": "0xB75BDEC789DA8C55",
+          "name": "local/exo_beacon_launcher/trail/blue/particles",
+          "replace": [
+            {
+              "from": "0xB9A309411C65B8B9",
+              "to": "local/exo_beacon_launcher/trail/blue/material"
+            }
+          ],
+          "curves": {
+            "preset": "warm-to-blue"
+          }
+        },
+        {
+          "type": "material",
+          "copy": "0xB9A309411C65B8B9",
+          "name": "local/exo_beacon_launcher/trail/green/material",
+          "expect": {
+            "0x18": "0xDED20067E81BFC4F"
+          },
+          "colours": {
+            "0xB4138578": [
+              0.02,
+              0.95,
+              0.08
+            ],
+            "0x5086EEA5": [
+              0.08,
+              1.0,
+              0.15
+            ],
+            "0x13C347CA": [
+              0.0,
+              0.4,
+              0.02
+            ]
+          }
+        },
+        {
+          "type": "particles",
+          "copy": "0xB75BDEC789DA8C55",
+          "name": "local/exo_beacon_launcher/trail/green/particles",
+          "replace": [
+            {
+              "from": "0xB9A309411C65B8B9",
+              "to": "local/exo_beacon_launcher/trail/green/material"
+            }
+          ],
+          "curves": {
+            "colour": "#08FF20"
+          }
+        },
+        {
+          "type": "material",
+          "include": [
+            "0xDED20067E81BFC4F",
+            "0x8CFF9D11BDF20744",
+            "0x00DD040EC2EBA9AF",
+            "0xCBBF07642B8FAD38",
+            "0xAAE6D28D0F5FBC03",
+            "0x2EC37E118E381C79",
+            "0xB2418A431E23F7EB",
+            "0xDF5009D6E27405F1"
+          ]
+        },
+        {
+          "type": "texture",
+          "include": [
+            "0xF48B19C0A6BA9889",
+            "0x9663CB9F725507F4",
+            "0x147F4F3D488EDE72",
+            "0xE127474C8344280D",
+            "0x9C5191FB9EEA4BF7",
+            "0x260CFA47ABDA1313"
+          ]
+        }
+      ]
+    }
+  ]
+}

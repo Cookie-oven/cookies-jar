@@ -1,0 +1,68 @@
+Changes in this copy, by Cookie's Jar: reads the entity and stratagem records where HellForge 0.5 puts them, pump animation check
+adapted, new icon. Everything else is the author's.
+
+Original EXO Beacon Launcher C code and authored sound definitions:
+Copyright (c) 2026 enochlophobianumerophobia, MIT License in LICENSE.
+
+HellForge SDK: SkyeShade / HellForge, SDK15, commit
+4a5373b88b8d001b58927edc27aa1b998578fe9f, MIT No Attribution (MIT-0).
+The SDK and HellForge core/tools are not distributed in this package.
+The trail data recipe references the official talon-liberator example (MIT-0).
+https://github.com/SkyeShade/HellForge
+
+EXO Stratagem Launcher reference: 7^6, user's archived original package; no
+licence established. Behavior/layout research only; no Lua, source, loaders,
+models or binaries from that reference are reused or distributed.
+https://ayakamods.com/mods/exo-stratagem-launcher-enabler.4037/
+
+Concept Mech: Killerco (uploaded as Killerco1), with ShellShock credited by the
+author for model recovery. No licence file in the supplied archive; Nexus
+permissions require permission for reuse/modification. No Concept files are
+included or modified by this mod; install the model pack separately.
+https://www.nexusmods.com/helldivers2/mods/7974
+
+HELLDIVERS 2 game artwork, BFGL audio and stock particles: Arrowhead Game
+Studios / Sony Interactive Entertainment. Unofficial, no endorsement. (This copy: the original icon and
+cover, which used a game glyph, are left out; the icon here is drawn new by Cookie's Jar.) Game assets are not MIT licensed. Particle copies
+are built from each player's files through HellForge's data spec. No WEM, WAV,
+game sound bank, game model or animation asset is shipped. The private sound
+bank is original metadata generated in C and references installed BFGL media.
+https://www.playstation.com/en-us/games/helldivers-2/
+
+Format research: xypwn/Filediver (BSD-3-Clause), unit/bones/effect formats;
+AutodeskGames Stingray plugin API samples for conceptual corroboration. No
+Filediver or Autodesk code or binaries are included.
+https://github.com/xypwn/filediver
+https://github.com/AutodeskGames/stingray-plugin-api-samples
+
+CAMO-EX01 native port contributors (MIT, copyright2026): generation-aware
+unit/mesh, particle and audio-access research references from local snapshots.
+No CAMO code, assets, configurations, installers or binaries are reused.
+
+vgmstream contributors, r2168 (ISC-style licence): separate offline BFGL audio
+inspection/reference decoding. No vgmstream code, codebooks or binaries included.
+https://github.com/vgmstream/vgmstream
+wwiser by bnnm, v20260808: external offline bank-format/semantic validator.
+No licence established in the inspected copy. No parser implementation copied
+or distributed. Serialization is independently authored C using format facts.
+https://github.com/bnnm/wwiser
+
+Audiokinetic Wwise: installed game audio engine; native ABI and effect formats
+were checked against that installation. No Wwise SDK implementation, library,
+codebook table or plugin is distributed. Microsoft's Win32 Waveform Audio
+documentation informed the inactive legacy WAV backend retained in source;
+no Microsoft implementation or reference-mod code is copied.
+https://github.com/audiokinetic/WwiseIncludes
+https://learn.microsoft.com/en-us/windows/win32/api/mmeapi/nf-mmeapi-waveoutopen
+
+Native instruction/body-pin comparison data and numeric model observations
+are compatibility checks derived from the supported game. Instruction arrays
+are never executed as mod code and retain their existing ownership; LICENSE
+does not relicense them or third-party/game assets as original MIT code.
+
+Beelzebub's Strat Pack 1.8.3 / EXO-51P Prism: giblett. User-supplied archive
+inspected privately to identify the registered entity name/base and unchanged
+body inheritance. No provider source, binaries, patches or model assets copied
+or distributed. Compatibility uses HellForge's public content metadata and
+checked component lookup, not a fork of the provider. No licence file was
+included in the inspected archive; no reuse permission is inferred.

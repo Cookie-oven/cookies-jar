@@ -39,3 +39,35 @@
 | SSEO Tuning (our SHODAN changes) | 1.1.7 | numbers |  | Beta | `mods/SSEO-Tuning` |
 | TX-41 Sterilizer + P-35 Re-Educator: acid and numbing gas | 0.16.0 | code |  | Beta | `mods/Sterilizer-Acid` |
 | Utility Slot | 0.3.3 | code |  | Beta | `mods/Utility-Slot` |
+
+## Made by others, here with their permission
+
+You need to own the warbond in the real game: until your account shows it, its weapons and gear stay locked.
+
+| Mod | Version | Kind | Co-op | Status | Folder |
+|---|---|---|---|---|---|
+| Helldrivers Warbond | 0.4.53 | warbond | everyone needs it | Beta | `mods/Helldrivers-Warbond` |
+| Scope of Authority | 2.27.20 | warbond | everyone needs it | Beta | `mods/Scope-of-Authority` |
+
+Made by: Helldrivers Warbond by BeelzebubSDS (https://www.nexusmods.com/helldivers2/mods/19345), Scope of Authority by BeelzebubSDS (https://www.nexusmods.com/helldivers2/mods/19110).
+
+## Made by others, open licence
+
+| Mod | Version | Kind | Co-op | Status | Folder |
+|---|---|---|---|---|---|
+| EXO Beacon Launcher | 0.2.3-cookie.6 | code | everyone needs it | Beta | `mods/EXO-Beacon-Launcher` |
+| Shared Callback Manager | 0.1.0 | code | everyone needs it | Beta | `mods/Shared-Callback-Manager` |
+| Vanilla Plus Megapack | 0.2.1-cookie.1 | code | everyone needs it | Beta | `mods/Vanilla-Plus-Megapack` |
+
+Made by: EXO Beacon Launcher by enochlophobianumerophobia, MIT licence, Shared Callback Manager by enochlophobianumerophobia, MIT licence, Vanilla Plus Megapack by CowboyBingus (https://github.com/CowboyBingus/VanillaPlusMegapack), 0BSD licence.
+
+## Rewritten by us from another player's mod
+
+The idea and the original are theirs. The code here is ours: HellForge does not run their Lua version.
+
+| Mod | Version | Kind | Co-op | Status | Folder |
+|---|---|---|---|---|---|
+| One Truest Flag | 1.1.2-cookie.1 | code |  | Beta | `mods/One-Truest-Flag` |
+| Refresh Operations | 0.2.7-cookie.3 | code |  | Beta | `mods/Refresh-Operations` |
+
+Originals: One Truest Flag by fooguwu, Refresh Operations by ryanb.

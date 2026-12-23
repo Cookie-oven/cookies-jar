@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "cookie.refresh-operations",
+  "name": "Refresh Operations",
+  "version": "0.2.7-cookie.3",
+  "description": "Native port of ryanb's Refresh Operations v0.2.7-test (the Lua pack it replaces: keep that one off, or F6 acts twice). Host only. F6 on a planet's operations screen: new operation choices. F6 inside an operation: rerolls its unfinished missions; completed missions, planet, difficulty and modifiers stay. Another operation than the active one is rerolled as a host-local preview (comes back when you reopen it this session); confirm a mission normally to commit it for the lobby. Every reroll comes from the game's own generator and is checked before anything is written; a failed step is rolled back. The red F6 prompt on the galactic map is drawn by the Cookie Overlay mod (keep it on); its text (REFRESH MISSIONS, HOST ONLY, NO MATCH - TRY AGAIN, ...) is also this mod's status on the Mods page. Untested in game.",
+  "gameplay": true,
+  "code": {
+    "dll": "refresh_operations.dll",
+    "sdk": 16
+  }
+}
