@@ -7,7 +7,7 @@
 #define HY_CODE "DRDDUR"     /* must not be (or start with, or be the start of) another code. In use: DRDDRR Flak, DRDDLL
                               * Leadwall, DRDDLR Impaler, DRDDRU / DRDDUL / DRDDLU Optical Arms, DLRLRR Exo, DLDRR Avenger,
                               * LRLRDUL Fire Mortar, LRLRDDR Gas Barrage. Not confirmed by the user yet. */
-#define HY_COOLDOWN 120.0f   /* seconds: the Commando's own (0.7.1, the user: "lower cooldown"; 0.6.5 to 0.7.0 had 150) */
+#define HY_COOLDOWN 150.0f   /* seconds before ship modules: all of them make it x 0.855 = 128 (0.7.6, the user: 120 showed about 1:30, wants 2:00) */
 
 /* The shared "New Stratagems" heading: keep identical in every mod that registers it. */
 #define NEW_HEADING_NAME "cookie:new_stratagems"

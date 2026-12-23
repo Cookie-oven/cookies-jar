@@ -25,7 +25,7 @@
 | MG-93 Auditor | 0.6.2 | model + code | everyone needs it | Stable | `mods/MG-93-Auditor` |
 | MGX-42 Overhaul | 1.1.0 | numbers |  | Beta | `mods/MGX-42-Overhaul` |
 | MLS-4L Expendable Leadwall | 1.4.4-icon.3 | model + code | everyone needs it | Stable | `mods/Expendable-Leadwall` |
-| MLS-5H Hydra | 0.7.5 | model + code | everyone needs it | Stable | `mods/Hydra` |
+| MLS-5H Hydra | 0.7.6 | model + code | everyone needs it | Stable | `mods/Hydra` |
 | MS-12 Hailstorm | 1.0.6 | model + code | everyone needs it | Stable | `mods/Mini-Silo-Pack` |
 | Old Lua stat mods (native) | 0.2.1 | numbers |  | Beta | `mods/Lua-Stat-Ports` |
 | PLAS-3 Cerberus | 0.7.3 | model + code | everyone needs it | Stable | `mods/Cerberus` |
