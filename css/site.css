@@ -40,7 +40,10 @@ h1 br+.count{margin-left:0}
 .what p{margin:3px 0 0;font-size:13px;line-height:1.3;color:#3d3f31}
 .cd{font:13px/1 Consolas,monospace}.cd i{font-size:11px;color:#6b6c58}
 .tile{display:inline-grid;place-items:center;background:#161817;border:2px solid #49adc9;box-shadow:inset 0 0 0 2px #0c0d0d;flex:none}
-.tile img{width:88%;height:88%;object-fit:contain;filter:url(#supply)}
+.tile img{width:88%;height:88%;object-fit:contain;filter:url(#fam-weapon)}
+.tile.sentry{border-color:#679552}.tile.sentry img{filter:url(#fam-sentry)}.tile.orbital{border-color:#de7b6c}.tile.orbital img{filter:url(#fam-orbital)}
+.fams{display:flex;flex-wrap:wrap;gap:6px 18px;font:11.5px/1.3 Consolas,monospace;color:#5d5e4b;margin-top:9px}.fams i{display:inline-block;width:12px;height:12px;border:1px solid #161817;vertical-align:-2px;margin-right:6px}
+.fams .weapon{background:#49adc9}.fams .sentry{background:#679552}.fams .orbital{background:#de7b6c}
 .t34{width:34px;height:34px}.t48{width:48px;height:48px}.t58{width:58px;height:58px}.t64{width:64px;height:64px}.t128{width:128px;height:128px}
 .tile.raw img{filter:none;mix-blend-mode:screen}.tile.wide{width:auto;height:64px;padding:0 6px}.tile.wide img{width:auto;height:80%}
 .code{display:inline-flex;gap:3px;background:#161817;padding:5px 7px;border:1px solid #0c0d0d;vertical-align:middle}.code svg{fill:#fff7d0}
