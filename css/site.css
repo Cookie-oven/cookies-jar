@@ -122,8 +122,8 @@ code{font:12.5px/1 Consolas,monospace;background:#161817;color:#fff7d0;padding:3
 .mail.board{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 28px;align-items:center;border:2px solid #3b3d2e;border-bottom:0;background:#f4efe1;padding:14px 16px;margin-top:10px}
 .mail.board+.three{margin-top:0}.mnums{font:900 13.5px/1 Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#2f3a22;white-space:nowrap}
 .msent .count{font-size:34px;margin:0 6px 0 0;vertical-align:middle}.mread{margin-top:8px}.mread .count{font-size:22px;margin:0 6px 0 0;vertical-align:middle}
-.mside .note{margin-top:8px}.mside p{margin:5px 0 0;font-size:13px;color:#3d3f31}
-.mail.strip{margin:0 0 16px}.mail.strip .stats{margin:0;border-bottom:0}.mline{font:11.5px/1.3 Consolas,monospace;color:#5d5e4b;margin-top:7px}
+.mside p{margin:8px 0 0;font-size:13px;color:#3d3f31}
+.mail.strip{margin:0 0 16px}.mail.strip .stats{margin:0;border-bottom:0;grid-template-columns:1fr 1fr}.mline{font:11.5px/1.3 Consolas,monospace;color:#5d5e4b;margin-top:7px}
 .gap{margin-top:14px}.more{margin-top:14px}
 .foot{margin-top:26px;border-top:3px double #3b3d2e;padding-top:10px;font:11.5px/1.5 Consolas,monospace;color:#5d5e4b}
 @media (max-width:900px){

@@ -28,13 +28,8 @@ document.addEventListener('click', function (ev) {
     if (!d || !d.forms) return;
     Array.prototype.forEach.call(document.querySelectorAll('[data-mail]'), function (el) {
       var k = el.getAttribute('data-mail').split('.'), f = d.forms[k[0]], n;
-      if (k[0] === 'changed') {
-        var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d.changed);
-        if (m) el.textContent = Number(m[3]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m[2] - 1] + ' ' + m[1];
-        return;
-      }
       if (!f) return;
-      n = k[1] === 'waiting' ? f.sent - f.read : f[k[1]];
+      n = f[k[1]];
       if (whole(n)) el.textContent = n;
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-mail-bar]'), function (el) {
