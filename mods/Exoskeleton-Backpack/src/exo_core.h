@@ -736,10 +736,10 @@ enum { EXO_SOUND_ON, EXO_SOUND_OFF, EXO_SOUND_LOW, EXO_SOUND_EMPTY, EXO_SOUND_RE
        EXO_SOUND_LAND = EXO_SOUND_JUMP + EXO_JUMPS, EXO_SOUND_SERVO = EXO_SOUND_LAND + EXO_LANDS, EXO_SOUND_STEP = EXO_SOUND_SERVO + EXO_SERVOS,
        EXO_SOUND_WARN = EXO_SOUND_STEP + EXO_STEPS, EXO_SOUND_ALARM,
        EXO_SOUND_WINDUP, EXO_SOUND_SLAM, EXO_SOUND_CUSHION = EXO_SOUND_SLAM + EXO_LANDS,   /* 0.0.89 */
-       EXO_SOUND_MELTDOWN, EXO_SOUND_UNFOLD, EXO_SOUND_FOLD, EXO_SOUND_COUNT };   /* 1.0.0: the burn-out, and the frames going onto / off your body */
+       EXO_SOUND_MELTDOWN, EXO_SOUND_COUNT };   /* 1.0.0: the burn-out. 1.0.2 (the user): the frames fold and unfold without a sound */
 static const char* const kExoSoundNames[EXO_SOUND_COUNT] = {"on", "off", "low", "empty", "ready", "refused", "jump_1", "jump_2", "land_1", "land_2",
     "servo_1", "servo_2", "servo_3", "servo_4", "servo_5", "servo_6", "servo_7", "servo_8", "step_1", "step_2", "step_3", "step_4", "step_5", "step_6",
-    "over_warn", "over_alarm", "windup", "slam_1", "slam_2", "cushion", "meltdown", "unfold", "fold"};
+    "over_warn", "over_alarm", "windup", "slam_1", "slam_2", "cushion", "meltdown"};
 /* 0.0.67 (the user: "a slow beep noise and some agitated beeps before it sets on fire"): the overload's warning beep due
  * now, or -1. `wait`: seconds to the next one (the mod keeps it). The first comes 0.5 s after the overload's own sound;
  * through the safe window a calm beep every 1.0 s, quickening to 0.6 s; degrading, an alarm burst (0.30 s long) every

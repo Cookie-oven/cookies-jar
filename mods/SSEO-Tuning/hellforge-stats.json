@@ -29,9 +29,9 @@
       "projectile.velocity": 900
     },
     "SG-22 Bushwhacker": {
-      "rounds.starting_rounds": 24,
-      "rounds.rounds_from_supply": 24,
-      "rounds.spare_rounds": 24
+      "rounds.starting_rounds": 45,
+      "rounds.rounds_from_supply": 45,
+      "rounds.spare_rounds": 45
     },
     "CQC-9 Defoliation Tool": {
       "damage.primary.ap_direct": 4,

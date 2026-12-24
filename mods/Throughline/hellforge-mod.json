@@ -2,7 +2,7 @@
  "format": 1,
  "id": "cookie.throughline",
  "name": "PLAS-60 Throughline",
- "version": "0.1.34",
+ "version": "0.1.35",
  "description": "A twin-rail plasma launcher. Charge for 3 seconds and one lance goes through every enemy in its line, 4000 damage each, until it meets a wall. Four batteries, one shot each, and a kneeling reload through a sliding side door. Everyone in the lobby needs this version.",
  "gameplay": true,
  "coop": "shared",

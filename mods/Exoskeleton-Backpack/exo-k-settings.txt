@@ -297,8 +297,8 @@ beep_volume = 0.8
 # 0.0.89 (the user, 11-28: "better sounds and sound triggers"): three new moments, from the walker recordings like the rest:
 # windup (the jump held for its squat: the pistons load), slam_1/2 (a landing at slam_speed or faster after the pack's own
 # jump: heavier than land_1/2, which stay for the soft ones), cushion (a fall the frame soaks up: fall_guard took its
-# damage). 0 = as before (land_1/2 for every landing, nothing else). 1.0.0: also unfold and fold, the frames going onto and
-# off your own body. The burn-out has its own sound too (meltdown: the alarm dies), whatever this is set to.
+# damage). 0 = as before (land_1/2 for every landing, nothing else). The burn-out has its own sound too (meltdown: the alarm
+# dies), whatever this is set to. 1.0.2: the frames fold and unfold without a sound.
 trigger_sounds = 1
 # The exoskeleton is heard (0.0.18): a servo and a soft step for every stride, both legs firing at a jump, the frame
 # taking a landing. 0 = none of it, 1 = while the boost is on, 2 = whenever the pack is on your back.

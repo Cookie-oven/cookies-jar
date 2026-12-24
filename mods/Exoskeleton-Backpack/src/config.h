@@ -2,7 +2,7 @@
  * folder), reread while the game runs; its defaults are ExoDefaults in exo_core.h. */
 #pragma once
 
-#define EXO_VERSION "1.0.1"
+#define EXO_VERSION "1.0.2"
 #define EXO_CODE "DLRLRR"                       /* Down Left Right Left Right Right; checked against every code at mission start */
 #define EXO_NAME "cookie/exo_k/"
 #define EXO_ICON EXO_NAME "icons/exo_k"   /* 0.0.41: the stratagem's icon; the pack shows it too (IconFix) */

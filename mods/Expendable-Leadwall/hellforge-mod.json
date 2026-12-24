@@ -2,7 +2,7 @@
   "format": 1,
   "id": "cookie.expendable-leadwall",
   "name": "MLS-4L Expendable Leadwall",
-  "version": "1.4.4-icon.3",
+  "version": "1.4.5",
   "description": "A throwaway launcher with twelve shots of the EXO-55 Breakthrough's flak at 180 a minute. No backblast, no laser. The MLS-4X Commando stays as it was. Everyone in the lobby needs this version.",
   "gameplay": true,
   "coop": "shared",

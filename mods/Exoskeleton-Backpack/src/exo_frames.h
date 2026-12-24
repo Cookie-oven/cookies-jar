@@ -69,7 +69,6 @@ static int g_frChecked, g_frOff, g_frHooked, g_frKeyWas;
 static volatile LONG g_frFollow = 1;  /* 1 the frames follow you while you wear the pack; 0 (Insert) folded on it */
 static volatile LONG g_frBusy;        /* one pose job at a time */
 static volatile LONG g_frLive;        /* in a mission and the game code fits */
-static volatile LONG g_frMove;        /* 1.0.0, for exo_k.c's sounds: your own pack's frames just began 1 unfolding, 2 folding; 0 nothing new */
 static volatile LONG64 g_frWho;       /* your Helldiver's entity << 32 | its backpack slot's entity: written as one pair */
 static ApDescFn g_frDesc;
 static ApHasNodeFn g_frHasNode;
@@ -475,8 +474,7 @@ static void FrDriveAt(float dt)
         uint64_t o = (uint64_t)InterlockedCompareExchange64(&g_frOthers[k], 0, 0);
         oAv[k] = (uint32_t)(o >> 32); oPack[k] = oAv[k] ? (uint32_t)o : 0;
     }
-    static uint32_t mine;             /* the pack last on your back: another player's dropped one folds without a sound */
-    if (onYou) { FrTrack(onYou); mine = onYou; }
+    if (onYou) FrTrack(onYou);
     for (int k = 0; k < FR_OTHERS; k++) if (oPack[k] && oPack[k] != onYou) FrTrack(oPack[k]);
     for (int i = 0; i < AP_PACKS && !g_frOff; i++)
     {
@@ -486,13 +484,7 @@ static void FrDriveAt(float dt)
         uint32_t wearer = avatar;
         for (int k = 0; k < FR_OTHERS && !onBack; k++)
             if (oPack[k] && s->ent == oPack[k]) { onBack = 1; wearer = oAv[k]; local = 0; }
-        int was = s->d.state, keep = FrDrivePack(s, wearer, onBack, onBack && (follow || !local), local, dt);
-        if (!local && s->ent == mine) mine = 0;   /* another player picked yours up: no longer yours */
-        if (avatar && s->ent == mine)     /* not when your Helldiver is gone */
-        {
-            if (was == EXO_STOWED && s->d.state == EXO_UNFOLD) InterlockedExchange(&g_frMove, 1);
-            else if ((was == EXO_DEPLOYED || was == EXO_UNFOLD) && s->d.state == EXO_FOLD) InterlockedExchange(&g_frMove, 2);
-        }
+        int keep = FrDrivePack(s, wearer, onBack, onBack && (follow || !local), local, dt);
         if (!keep) memset(s, 0, sizeof *s);
     }
 }
@@ -575,7 +567,6 @@ static void FramesOut(void)
     if (g_frLive) { FrReport(); InterlockedExchange(&g_frLive, 0); }
     InterlockedExchange64(&g_frWho, 0);
     for (int k = 0; k < FR_OTHERS; k++) InterlockedExchange64(&g_frOthers[k], 0);
-    InterlockedExchange(&g_frMove, 0);
     g_frKeyWas = 0;
 }
 /* 0.0.54: each game-thread frame in a mission, before FramesTick: the other players' Helldivers and the EXO-K on each

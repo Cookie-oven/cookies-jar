@@ -11,7 +11,7 @@
 | Cookie Overlay | 1.1.0-cookie.1 | code |  | Stable | `mods/Cookie-Overlay` |
 | Directional Shield with all primaries | 0.2.0 | code |  | Beta | `mods/Directional-Shield-Primaries` |
 | EXO-45 Patriot heavy minigun round (AP4) | 1.0.0 | code |  | Beta | `mods/Patriot-AP4` |
-| EXO-K Destrier | 1.0.1 | model + code | everyone needs it | Stable | `mods/Exoskeleton-Backpack` |
+| EXO-K Destrier | 1.0.2 | model + code | everyone needs it | Stable | `mods/Exoskeleton-Backpack` |
 | Exosuit Heavy Armor | 0.1.1 | code |  | Beta | `mods/Exosuit-Heavy-Armor` |
 | Explosives Library | 0.3.0-cookie.8 | code |  | Beta | `mods/Explosives-Library-Fix` |
 | Fire Mortar Sentry | 2.5.1 | model + code |  | Beta | `mods/Fire-Mortar` |
@@ -24,19 +24,19 @@
 | Lumberer Cremator Flame (effect) | 0.2.0 | numbers |  | Beta | `mods/Lumberer-Cremator-Flame-Effect` |
 | MG-93 Auditor | 0.6.2 | model + code | everyone needs it | Stable | `mods/MG-93-Auditor` |
 | MGX-42 Overhaul | 1.1.0 | numbers |  | Beta | `mods/MGX-42-Overhaul` |
-| MLS-4L Expendable Leadwall | 1.4.4-icon.3 | model + code | everyone needs it | Stable | `mods/Expendable-Leadwall` |
+| MLS-4L Expendable Leadwall | 1.4.5 | model + code | everyone needs it | Stable | `mods/Expendable-Leadwall` |
 | MLS-5H Hydra | 0.7.6 | model + code | everyone needs it | Stable | `mods/Hydra` |
 | MS-12 Hailstorm | 1.0.6 | model + code | everyone needs it | Stable | `mods/Mini-Silo-Pack` |
 | Old Lua stat mods (native) | 0.2.1 | numbers |  | Beta | `mods/Lua-Stat-Ports` |
 | PLAS-3 Cerberus | 0.7.3 | model + code | everyone needs it | Stable | `mods/Cerberus` |
-| PLAS-60 Throughline | 0.1.34 | model + code | everyone needs it | Stable | `mods/Throughline` |
+| PLAS-60 Throughline | 0.1.35 | model + code | everyone needs it | Stable | `mods/Throughline` |
 | Pod Pickup Fix | 0.1.0 | code |  | Beta | `mods/Pod-Pickup-Fix` |
 | S-11 Speargun - GAS / HE (code) | 0.3.1 | code |  | Beta | `mods/Speargun-Gas-HE` |
 | SEAF Artillery Loadout | 0.1.0 | code |  | Beta | `mods/SEAF-Artillery-Loadout` |
-| SG-22 Bushwhacker heavy buckshot | 1.0.1 | code |  | Beta | `mods/SG-22-Heavy-Buckshot` |
+| SG-22 Bushwhacker medium buckshot | 1.1.0 | code |  | Beta | `mods/SG-22-Heavy-Buckshot` |
 | SG-22D BoomStick | 0.3.2 | model + code |  | Stable | `mods/BoomStick` |
 | SHODAN Extras | 1.1.1 | code |  | Beta | `mods/SHODAN-Extras` |
-| SSEO Tuning (our SHODAN changes) | 1.1.7 | numbers |  | Beta | `mods/SSEO-Tuning` |
+| SSEO Tuning (our SHODAN changes) | 1.1.8 | numbers |  | Beta | `mods/SSEO-Tuning` |
 | TX-41 Sterilizer + P-35 Re-Educator: acid and numbing gas | 0.16.0 | code |  | Beta | `mods/Sterilizer-Acid` |
 | Utility Slot | 0.3.3 | code |  | Beta | `mods/Utility-Slot` |
 

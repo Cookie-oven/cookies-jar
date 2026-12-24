@@ -56,7 +56,7 @@ These mods play Helldivers 2's own recordings, cut and mixed again by us. The re
 
 ## Recordings from the Sonniss GDC audio bundles
 
-The **EXO-K Destrier** also uses real recordings from the **Sonniss.com GDC Game Audio Bundles** (2016, 2017 and 2020): its power, folding and meltdown sounds, and a layer under its steps, jumps and servos. We cut them and mixed them again. Thank you to Sonniss and to the people who recorded them:
+The **EXO-K Destrier** also uses real recordings from the **Sonniss.com GDC Game Audio Bundles** (2016, 2017 and 2020): its power and meltdown sounds, and a layer under its steps, jumps and servos. We cut them and mixed them again. Thank you to Sonniss and to the people who recorded them:
 
 | Recorded by | Library |
 |---|---|

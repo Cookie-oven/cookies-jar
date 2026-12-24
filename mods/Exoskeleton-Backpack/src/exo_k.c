@@ -3697,10 +3697,6 @@ static void Tick(HfMod* mod, float dt, void* user)
         else if (worn && g_state.dead && pack != g_burntPack) g_state.dead = 0;   /* 0.0.43: another pack: its battery recharges */
     }
     FramesTick(avatar, g_worn ? g_packEntity : 0);   /* 0.0.48: the frames follow you while the EXO-K is on your back */
-    {   /* 1.0.0: heard as they go onto / off your body */
-        LONG move = InterlockedExchange(&g_frMove, 0);
-        if (move && g_set.trigger_sounds) Sound(move == 1 ? EXO_SOUND_UNFOLD : EXO_SOUND_FOLD);
-    }
     AnimTick(avatar, g_worn);   /* 0.0.51 */
 
     int down = g_worn && Focused() && KeyDown(g_set.key);

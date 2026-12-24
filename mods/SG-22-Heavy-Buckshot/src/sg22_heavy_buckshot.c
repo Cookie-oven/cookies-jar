@@ -1,8 +1,8 @@
-/* SG-22 Bushwhacker heavy buckshot (cookie.sg22-heavy-buckshot), a HellForge rewrite of the Lua mod v4.1.
+/* SG-22 Bushwhacker buckshot (cookie.sg22-heavy-buckshot; the id is from its heavy days, up to 1.0.1).
  *
  * The Bushwhacker and the SG-8 Punisher fire the same stock pellet (260) and damage row (163), so the pellet itself
  * cannot change without changing the Punisher. Instead the Bushwhacker gets rows of its own:
- *   damage   a copy of row 163 (no statuses, demolition 10), set to config.h's numbers;
+ *   damage   a copy of row 163 (no statuses, demolition 10) with config.h's penetration; the rest stays the game's;
  *   pellet   a copy of the SG-225 Breaker's pellet (179) dealing that damage, flying like 260. Base 179, not 260:
  *            HellForge accepts a projectile reference only for types in its reference catalogue (references.json
  *            lists 179, with the Breaker's package, which HellForge then loads; 260 is fired through ammunition);
@@ -37,13 +37,11 @@ static void ProjectilesReady(HfMod* mod, HfEvent event, void* user)
     p->drag = BUCK_DRAG;
     p->gravity = BUCK_GRAVITY;
     p->penetration_slowdown = BUCK_PEN_SLOWDOWN;
-    d->standard_damage = BUCK_DAMAGE;
-    d->durable_damage = BUCK_DURABLE;
     for (int lane = 0; lane < 3; lane++) d->armor_penetration[lane] = BUCK_AP;
-    d->stagger = BUCK_STAGGER;
-    d->push_force = BUCK_PUSH;
-    hf->log(mod, "heavy buckshot %u: %u pellets x %d / %d durable, AP %u, %.0f m/s, drag %.2f; damage id %u", g_pellet,
-        p->pellet_count, d->standard_damage, d->durable_damage, d->armor_penetration[0], (double)p->velocity, (double)p->drag, g_damage);
+    hf->log(mod, "buckshot %u: %u pellets x %d / %d durable, AP %u / %u / %u / %u, stagger %d, push %d, %.0f m/s, drag %.2f; damage id %u", g_pellet,
+        p->pellet_count, d->standard_damage, d->durable_damage, (unsigned)d->armor_penetration[0], (unsigned)d->armor_penetration[1],
+        (unsigned)d->armor_penetration[2], (unsigned)d->armor_penetration[3], (int)d->stagger, (int)d->push_force,
+        (double)p->velocity, (double)p->drag, g_damage);
 }
 
 /* 1.0.1: the Bushwhacker's round waits for its package; say at each mission start whether it fires our pellet. */
@@ -56,7 +54,7 @@ static void MissionStart(HfMod* mod, const HfEventInfo* e, void* user)
     memset(&v, 0, sizeof v);
     if (!hf->get_live(mod, HF_ENTITY_SG22_BUSHWHACKER, &round, &v)) { hf->log(mod, "mission: the Bushwhacker's round is not readable"); return; }
     hf->log(mod, "mission: the Bushwhacker fires projectile %u (%s)", (uint32_t)v.now.number,
-        (uint32_t)v.now.number == g_pellet ? "the heavy buckshot" : "NOT the heavy buckshot yet: its package is not in");
+        (uint32_t)v.now.number == g_pellet ? "our buckshot" : "NOT our buckshot yet: its package is not in");
 }
 
 HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
@@ -74,14 +72,14 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
     g_pellet = g_damage != 0 ? hf->add_projectile(mod, &pellet) : 0;
     if (g_pellet == 0)
     {
-        hf->log(mod, "the heavy buckshot was not added (damage %u): the Bushwhacker stays stock", g_damage);
+        hf->log(mod, "the buckshot was not added (damage %u): the Bushwhacker stays stock", g_damage);
         return 1;
     }
 
     int refused = hf_set(mod, HF_ENTITY_SG22_BUSHWHACKER, WeaponRounds, primary_projectile, HF_U32(g_pellet));
     hf->on(mod, HF_EVENT_PROJECTILES_READY, ProjectilesReady, NULL);
     hf->subscribe(mod, HF_ON_MISSION_START, MissionStart, NULL, 0);
-    hf->log(mod, "SG-22 heavy buckshot: pellet type %u (a copy of 179), damage id %u (a copy of 163); the Bushwhacker's round %s",
+    hf->log(mod, "SG-22 buckshot: pellet type %u (a copy of 179), damage id %u (a copy of 163); the Bushwhacker's round %s",
         g_pellet, g_damage, refused ? "was REFUSED (it keeps the stock pellet)" : "points at it");
     return 0;
 }
