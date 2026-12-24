@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "cookie.heavy-revolver",
+  "name": "P-3 Triumvir",
+  "version": "0.3.8",
+  "description": "A three-round secondary built on the P-4 Senator, with its own model, animations and heavy tungsten round. Rounds are loaded by hand, one at a time. It has its own shot sound. The Senator itself is untouched.",
+  "gameplay": true,
+  "code": {
+    "dll": "heavy_revolver.dll",
+    "sdk": 17
+  }
+}

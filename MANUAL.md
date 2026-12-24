@@ -96,6 +96,6 @@ Without any script: close the game and HellForge, delete the folders of our mods
 
 - Code: GPL-3.0. Use it and change it; share your version under the same licence, with its source.
 - Our models, textures and icons, where they are not built from the game's files: CC BY-NC-SA 4.0. Credit "Cookie", not for money, same licence.
-- Sounds are reworked from the game and stay Arrowhead's. Those of the EXO-K Destrier also contain Sonniss recordings, which stay their makers'. We cannot give you rights to either.
+- Sounds are reworked from the game and stay Arrowhead's. Those of the EXO-K Destrier also contain Sonniss recordings, and those of the P-3 Triumvir are made of them; they stay their makers'. We cannot give you rights to either.
 - The two warbond mods are BeelzebubSDS's and More Plasma Stratagems is HadePasianax's: ask them, not us. `One-Truest-Flag` and `Refresh-Operations` are our code from fooguwu's and ryanb's mods: ask them too.
 - Parts made by others keep their own licence: see CREDITS.md and LICENSE-NOTES.md.

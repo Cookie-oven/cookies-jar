@@ -27,6 +27,7 @@ LAS-98-Ramp
 Impaler
 Hydra
 Helldrivers-Warbond
+Heavy-Revolver
 Gas-Barrage
 Flak-Cannon
 Fire-Mortar

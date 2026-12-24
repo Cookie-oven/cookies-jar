@@ -1,0 +1,189 @@
+{
+ "format": 1,
+ "patches": [
+  {
+   "archives": [
+    "94b554570b12c088"
+   ],
+   "resources": [
+    {
+     "type": "material",
+     "copy": "0x2F7CDD46F9F90E09",
+     "name": "cookie/heavy-revolver/m_kit",
+     "replace": [
+      {
+       "from": "0xE2C92B4349B954F5",
+       "to": "cookie/heavy-revolver/tex/lut_kit"
+      },
+      {
+       "from": "0xD6640516527CC380",
+       "to": "cookie/heavy-revolver/tex/mask_gun"
+      },
+      {
+       "from": "0x9C3192058F28BA7A",
+       "to": "cookie/heavy-revolver/tex/detail_gun"
+      }
+     ]
+    },
+    {
+     "type": "material",
+     "copy": "0x2F7CDD46F9F90E09",
+     "name": "cookie/heavy-revolver/m_round",
+     "replace": [
+      {
+       "from": "0xE2C92B4349B954F5",
+       "to": "cookie/heavy-revolver/tex/lut_round"
+      },
+      {
+       "from": "0xD6640516527CC380",
+       "to": "cookie/heavy-revolver/tex/mask_gun"
+      },
+      {
+       "from": "0x9C3192058F28BA7A",
+       "to": "cookie/heavy-revolver/tex/detail_gun"
+      }
+     ]
+    },
+    {
+     "type": "material",
+     "copy": "0x2F7CDD46F9F90E09",
+     "name": "cookie/heavy-revolver/m_hammer",
+     "replace": [
+      {
+       "from": "0xE2C92B4349B954F5",
+       "to": "cookie/heavy-revolver/tex/lut_kit"
+      },
+      {
+       "from": "0xD6640516527CC380",
+       "to": "cookie/heavy-revolver/tex/mask_hammer"
+      },
+      {
+       "from": "0x9C3192058F28BA7A",
+       "to": "cookie/heavy-revolver/tex/detail_hammer"
+      }
+     ]
+    },
+    {
+     "type": "material",
+     "copy": "0x2F7CDD46F9F90E09",
+     "name": "cookie/heavy-revolver/m_scope",
+     "replace": [
+      {
+       "from": "0xE2C92B4349B954F5",
+       "to": "cookie/heavy-revolver/tex/lut_kit"
+      },
+      {
+       "from": "0xD6640516527CC380",
+       "to": "cookie/heavy-revolver/tex/mask_scope"
+      },
+      {
+       "from": "0x9C3192058F28BA7A",
+       "to": "cookie/heavy-revolver/tex/detail_scope"
+      }
+     ]
+    },
+    {
+     "type": "material",
+     "copy": "0x2F7CDD46F9F90E09",
+     "name": "cookie/heavy-revolver/m_iron",
+     "replace": [
+      {
+       "from": "0xE2C92B4349B954F5",
+       "to": "cookie/heavy-revolver/tex/lut_kit"
+      },
+      {
+       "from": "0xD6640516527CC380",
+       "to": "cookie/heavy-revolver/tex/mask_iron"
+      },
+      {
+       "from": "0x9C3192058F28BA7A",
+       "to": "cookie/heavy-revolver/tex/detail_iron"
+      }
+     ]
+    },
+    {
+     "type": "material",
+     "copy": "0xF46F727651D7B80B",
+     "name": "cookie/heavy-revolver/m_glow",
+     "replace": [
+      {
+       "from": "0xBD34E8A4EDEB2115",
+       "to": "cookie/heavy-revolver/tex/glow_na"
+      },
+      {
+       "from": "0x71B11F360A51ABB3",
+       "to": "cookie/heavy-revolver/tex/glow_em"
+      },
+      {
+       "from": "0x06936A9EB1E8E70C",
+       "to": "cookie/heavy-revolver/tex/glow_co"
+      }
+     ]
+    },
+    {
+     "type": "material",
+     "copy": "0xDD2C2C74B2AFB1F3",
+     "name": "cookie/heavy-revolver/m_lens",
+     "colours": {
+      "0xC92C1AF4": [
+       0.2,
+       0.18,
+       0.15
+      ]
+     },
+     "replace": [
+      {
+       "from": "0xF37A4E756300AB32",
+       "to": "cookie/heavy-revolver/tex/lens_film"
+      },
+      {
+       "from": "0x0F1825345E9DB2D0",
+       "to": "0xF37A4E756300AB32"
+      },
+      {
+       "from": "0x000000003ECCCCCD",
+       "to": "0x3F8000003DCCCCCD",
+       "at": [
+        "0x278"
+       ]
+      },
+      {
+       "from": "0x3F8000003F800000",
+       "to": "0x000000003F800000",
+       "at": [
+        "0x298"
+       ]
+      },
+      {
+       "from": "0x3F2147AE4174CCCD",
+       "to": "0x0000000000000000",
+       "at": [
+        "0x2A4"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "archives": [
+    "007e093ca718ca1a"
+   ],
+   "resources": [
+    {
+     "texture": "images/hud_strip.png",
+     "name": "cookie/heavy-revolver/icons/hud_gun",
+     "format": "bc1"
+    },
+    {
+     "type": "material",
+     "copy": "0x8248984F3ED06DA7",
+     "name": "cookie/heavy-revolver/icons/hud_gun",
+     "textures": {
+      "0x3AA8B87E": "cookie/heavy-revolver/icons/hud_gun"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -69,11 +69,23 @@ The **EXO-K Destrier** also uses real recordings from the **Sonniss.com GDC Game
 | Bluezone Corporation | War Zone (Designed Explosions) |
 | Articulated Sounds | Boeing 737 Airplane Cockpit |
 
+The **P-3 Triumvir** is made of real recordings only, none of the game's own: its shot, its reload and its hammer. Thank you to:
+
+| Recorded by | Library | Used for |
+|---|---|---|
+| Pole Position Production | Barrett M98B .338 Lapua, Smith & Wesson M29 .44 Magnum, Remington 700 | shot |
+| Pole Position Production | Various Gun Foley & Handling, Colt M1911A1, Mauser K98k, Tokarev PPSh-41 | reload, hammer |
+| TS Sound | 12 Gauge Shotgun | shot, reload |
+| Gamemaster Audio | Gun Sound Pack | shot |
+| Fascinated Sound | The Gun Locker SFX Pack | shot |
+| FLYSOUND | Mosin Nagant | shot |
+| SculpTunes | Cartridges & Casings Shell | reload |
+
 The bundles: https://sonniss.com/gameaudiogdc
 
-These recordings stay the property of their makers and come under the Sonniss licence. They are here as part of this mod only: do not take them out and use or share them as sounds. Get the bundles from Sonniss instead.
+These recordings stay the property of their makers and come under the Sonniss licence. They are here as part of these mods only: do not take them out and use or share them as sounds. Get the bundles from Sonniss instead.
 
-The meltdown also uses a generator recording from the USC sound effect archive (CC0): https://archive.org/details/usc-sound-effect-archive
+The EXO-K's meltdown also uses a generator recording, and the Triumvir's hammer a few revolver clicks, from the USC sound effect archive (CC0): https://archive.org/details/usc-sound-effect-archive
 
 ## Numbers and ideas taken from other mods
 
@@ -85,9 +97,8 @@ The meltdown also uses a generator recording from the USC sound effect archive (
 
 ## Works with, not included
 
-These mods are not in the pack. Get them from their authors:
+Not in the pack. Get it from its author:
 
-- Vanilla Plus Megapack by CowboyBingus
 - Utility Support Slot by MajorXAce (our Utility Slot replaces it in this set)
 
 ## Made by

@@ -87,6 +87,6 @@ and remember we never ask you to run a file or to sign in anywhere.
 
 ## Licence and credits
 
-- Our code: GPL-3.0. Our art: CC BY-NC-SA 4.0. The sounds are reworked Helldivers 2 audio and stay Arrowhead's; the EXO-K Destrier also uses recordings from the Sonniss GDC audio bundles. Details in [LICENSE-NOTES.md](LICENSE-NOTES.md).
+- Our code: GPL-3.0. Our art: CC BY-NC-SA 4.0. The sounds are reworked Helldivers 2 audio and stay Arrowhead's; the EXO-K Destrier and the P-3 Triumvir also use recordings from the Sonniss GDC audio bundles. Details in [LICENSE-NOTES.md](LICENSE-NOTES.md).
 - The mods made by others belong to their makers and are not under our licences.
 - Other people's work and who made it: [CREDITS.md](CREDITS.md).

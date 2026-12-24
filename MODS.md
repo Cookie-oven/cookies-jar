@@ -28,6 +28,7 @@
 | MLS-5H Hydra | 0.7.6 | model + code | everyone needs it | Stable | `mods/Hydra` |
 | MS-12 Hailstorm | 1.0.6 | model + code | everyone needs it | Stable | `mods/Mini-Silo-Pack` |
 | Old Lua stat mods (native) | 0.2.1 | numbers |  | Beta | `mods/Lua-Stat-Ports` |
+| P-3 Triumvir | 0.3.8 | model + code |  | Stable | `mods/Heavy-Revolver` |
 | PLAS-3 Cerberus | 0.7.3 | model + code | everyone needs it | Stable | `mods/Cerberus` |
 | PLAS-60 Throughline | 0.1.35 | model + code | everyone needs it | Stable | `mods/Throughline` |
 | Pod Pickup Fix | 0.1.0 | code |  | Beta | `mods/Pod-Pickup-Fix` |
