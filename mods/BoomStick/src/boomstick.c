@@ -17,12 +17,14 @@
  *   shells   0.3.0: the six shells on its sides vanish one by one with the last six spare shells (side_shells.h).
  *   feel     0.2.0: its OWN handling record: recoil, spread and ergonomics scaled from the Bushwhacker's (config.h), a
  *            volley of 2. Its OWN firing record: the shot sound (config.h BS_SOUND).
+ *   picture  0.3.3: its own gun picture in the weapon panel (hd2_ground_icon.h writes it into the BoomStick's own record only).
  * Nothing vanilla is edited: no hf_set / edit_entity call on any game entity. */
 #include <string.h>
 #include "hellforge_mod.h"
 #include "config.h"
 #include "hellforge_functions.h"
 #include "side_shells.h"
+#include "hd2_ground_icon.h" /* the icon session's helper, a copy of icons\shared */
 
 #define BUCKSHOT_DAMAGE_10G 163u /* DamageInfo row of the stock 10g buckshot (SG-22 and SG-8) */
 #define BUSHWHACKER_BARRELS 3u
@@ -79,7 +81,15 @@ static void ReloadTable(HfMod* mod, const HfWeaponReload* reload)
 
 static HfRef g_gun;      /* our weapon's entity resource, once the entities are in */
 static void Spawned(HfMod* mod, const HfSpawnEvent* e, void* user) { (void)user; if (BS_SIDE_SHELLS_LIVE && g_gun != 0 && e->resource == g_gun) SsTrack(mod, e->entity); }
-static void Tick(HfMod* mod, float dt, void* user) { (void)dt; (void)user; SsUpdate(mod); }
+static HgiSlot g_hudGun = HGI_SLOT("cookie/boomstick/icons/hud_gun", HF_ENTITY_SG22_BUSHWHACKER);
+static double g_iconClock;
+static void Tick(HfMod* mod, float dt, void* user)
+{
+    (void)user;
+    g_iconClock += dt;
+    if (g_gun != 0) hgi_hud_set(mod, &g_hudGun, (uint64_t)g_gun, g_iconClock);
+    SsUpdate(mod);
+}
 
 /* The BoomStick's own records (own_all copies of the Bushwhacker's): two barrels, its pellet, its shell counts, its
  * reloads, its handling, its shot. Values are taken from the record as first read, so a second run changes nothing. */
@@ -202,9 +212,9 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
     }
     hf->on(mod, HF_EVENT_ENTITIES_READY, EntitiesReady, NULL);
     if (g_pellet != 0) hf->on(mod, HF_EVENT_PROJECTILES_READY, ProjectilesReady, NULL);
-    if (BS_SIDE_SHELLS_LIVE && (hf_on_spawn(mod, Spawned, NULL, 0) != 0 || hf_on_game_thread(mod, Tick, NULL) != 0))
-        hf->log(mod, "side shells: no spawn or tick event: all six stay on the gun");
-    hf->log(mod, "%s %s 0.3.2 is loadout item %08x: pellet type %u (a copy of 179), damage id %u (a copy of 163)", BS_DESIGNATION, BS_NAME,
+    if (BS_SIDE_SHELLS_LIVE && hf_on_spawn(mod, Spawned, NULL, 0) != 0) hf->log(mod, "side shells: no spawn event: all six stay on the gun");
+    if (hf_on_game_thread(mod, Tick, NULL) != 0) hf->log(mod, "no tick event: the side shells stay and the panel shows the Bushwhacker's picture");
+    hf->log(mod, "%s %s 0.3.3 is loadout item %08x: pellet type %u (a copy of 179), damage id %u (a copy of 163)", BS_DESIGNATION, BS_NAME,
         g_item, g_pellet, g_damage);
     return 0;
 }

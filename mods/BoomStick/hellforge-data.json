@@ -79,6 +79,26 @@
      ]
     }
    ]
+  },
+  {
+   "archives": [
+    "007e093ca718ca1a"
+   ],
+   "resources": [
+    {
+     "texture": "images/hud_strip.png",
+     "name": "cookie/boomstick/icons/hud_gun",
+     "format": "bc1"
+    },
+    {
+     "type": "material",
+     "copy": "0x8248984F3ED06DA7",
+     "name": "cookie/boomstick/icons/hud_gun",
+     "textures": {
+      "0x3AA8B87E": "cookie/boomstick/icons/hud_gun"
+     }
+    }
+   ]
   }
  ]
 }

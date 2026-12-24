@@ -34,7 +34,7 @@
 | S-11 Speargun - GAS / HE (code) | 0.3.1 | code |  | Beta | `mods/Speargun-Gas-HE` |
 | SEAF Artillery Loadout | 0.1.0 | code |  | Beta | `mods/SEAF-Artillery-Loadout` |
 | SG-22 Bushwhacker medium buckshot | 1.1.0 | code |  | Beta | `mods/SG-22-Heavy-Buckshot` |
-| SG-22D BoomStick | 0.3.2 | model + code |  | Stable | `mods/BoomStick` |
+| SG-22D BoomStick | 0.3.3 | model + code |  | Stable | `mods/BoomStick` |
 | SHODAN Extras | 1.1.1 | code |  | Beta | `mods/SHODAN-Extras` |
 | SSEO Tuning (our SHODAN changes) | 1.1.8 | numbers |  | Beta | `mods/SSEO-Tuning` |
 | TX-41 Sterilizer + P-35 Re-Educator: acid and numbing gas | 0.16.0 | code |  | Beta | `mods/Sterilizer-Acid` |
