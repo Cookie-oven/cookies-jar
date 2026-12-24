@@ -13,6 +13,7 @@ Refresh-Operations
 Pod-Pickup-Fix
 Patriot-AP4
 One-Truest-Flag
+More-Plasma-Stratagems
 Mini-Silo-Pack
 MGX-42-Overhaul
 MG-93-Auditor

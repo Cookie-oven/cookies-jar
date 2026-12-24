@@ -13,8 +13,11 @@ Cookie's Jar stands on other people's work. Thank you.
 |---|---|---|
 | Helldrivers Warbond | **BeelzebubSDS** | https://www.nexusmods.com/helldivers2/mods/19345 |
 | Scope of Authority | **BeelzebubSDS** | https://www.nexusmods.com/helldivers2/mods/19110 |
+| More Plasma Stratagems | **HadePasianax** | https://www.nexusmods.com/helldivers2/mods/18532 |
 
 BeelzebubSDS said yes to having both in this pack (23 December 2026). They made these mods, we did not. If you like them, tell them on their pages. Both bring Arrowhead's own warbonds to HellForge, so parts of them are Arrowhead's work.
+
+HadePasianax said yes to More Plasma Stratagems (24 December 2026). Its models and textures are by **Flash**, **TalismanH** and **Crusader555** and are exactly as they made them; the Orbital Plasma Barrage in it is by **BeelzebubSDS**. We changed one thing: the Edict grenade now closes bug holes and fabricators like the game's own impact grenade. Please do not upload this copy to Nexus: the author asked for that. The original lives on their page.
 
 ## Rewritten by us from another player's mod
 

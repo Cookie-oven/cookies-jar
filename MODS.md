@@ -51,6 +51,14 @@ You need to own the warbond in the real game: until your account shows it, its w
 
 Made by: Helldrivers Warbond by BeelzebubSDS (https://www.nexusmods.com/helldivers2/mods/19345), Scope of Authority by BeelzebubSDS (https://www.nexusmods.com/helldivers2/mods/19110).
 
+No warbond needed for:
+
+| Mod | Version | Kind | Co-op | Status | Folder |
+|---|---|---|---|---|---|
+| More Plasma Stratagems | 2.3.0-cookie.2 | model + code | everyone needs it | Beta | `mods/More-Plasma-Stratagems` |
+
+Made by: More Plasma Stratagems by HadePasianax (https://www.nexusmods.com/helldivers2/mods/18532).
+
 ## Made by others, open licence
 
 | Mod | Version | Kind | Co-op | Status | Folder |

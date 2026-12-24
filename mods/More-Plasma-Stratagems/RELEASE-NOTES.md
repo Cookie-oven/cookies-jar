@@ -1,0 +1,6 @@
+- Added EXO/P-1 Paragon Exosuit: fully automatic native Scorcher arm with 850 rounds, and a chargeable native Epoch arm with 20 rounds and safe charge holding.
+- Included Paragon models, plasma paint, stratagem/ammunition icons, private collision changes, and the current Prism-based ADS blocker.
+- Added G/P-35 Edict: an impact plasma battery grenade with three starting grenades and six capacity. Its private overcharge blast has demolition force 10.
+- Preserved the seven existing stratagems, their balance, names, mod options, and stable resource identities.
+- Includes the 2.2.8 fix preventing delayed damage initialization from overwriting rebalance mods.
+- Disable standalone Edict/Sear/Scald and Plasma Exosuit/Paragon experiments before enabling this combined package. Explosives Library remains a separate requirement.

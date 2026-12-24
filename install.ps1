@@ -172,7 +172,7 @@ if (-not $before) { Stop-WithMessage 'HellForge could not list your mods.' }
 $have = @{}
 foreach ($m in $before.mods) { $have[$m.id] = $m }
 $BondIds = @('giblett.helldrivers-warbond', 'giblett.scope-of-authority')      # made by BeelzebubSDS
-$GuestIds = $BondIds + @('cowboybingus.vanilla-plus-megapack', 'local.exo-stratagem-launcher', 'local.hf-shared-dispatcher')      # made by others
+$GuestIds = $BondIds + @('hade.plasma-stratagems', 'cowboybingus.vanilla-plus-megapack', 'local.exo-stratagem-launcher', 'local.hf-shared-dispatcher')      # made by others
 $plan = @()
 foreach ($name in $order) {
     if ($name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { Stop-WithMessage "mods\order.txt holds an unexpected line: $name" }
@@ -199,7 +199,7 @@ function Show-Notes {
     if ($lib -and "$($lib.Old.version)" -notlike '*cookie*') { Write-Host "Note: your Explosives Library $($lib.Old.version) (by hade) is replaced by the copy adapted to this pack. Yours goes into the backup; undo.cmd brings it back." -ForegroundColor Yellow }
     $uss = $have['majorxace.utility-support-slot']
     if ($uss -and $uss.enabled -and ($ids -contains 'cookie.utility-slot')) { Write-Host 'Note: you also have Utility Support Slot switched on. It does the same job as our Utility Slot: switch one of the two off in HellForge.' -ForegroundColor Yellow }
-    $needLib = @('Fire-Mortar', 'Liberator-Explosive', 'Lightning-Pacifier', 'Speargun-Gas-HE', 'Sterilizer-Acid', 'Expendable-Leadwall', 'Exoskeleton-Backpack' | Where-Object { $order -contains $_ })
+    $needLib = @('Fire-Mortar', 'Liberator-Explosive', 'Lightning-Pacifier', 'Speargun-Gas-HE', 'Sterilizer-Acid', 'Expendable-Leadwall', 'Exoskeleton-Backpack', 'More-Plasma-Stratagems' | Where-Object { $order -contains $_ })
     if ($needLib.Count -gt 0 -and $order -notcontains 'Explosives-Library-Fix' -and -not $have['hade.explosives-library']) { Write-Host "Note: $($needLib -join ', ') use Explosives-Library-Fix for some blasts. Without it those effects are missing or plainer." -ForegroundColor Yellow }
     if ($order -contains 'Mini-Silo-Pack' -and $order -notcontains 'Utility-Slot' -and -not $have['cookie.utility-slot']) { Write-Host 'Note: Mini-Silo-Pack (MS-12 Hailstorm) keeps its pointer in our Utility-Slot. Add that mod too.' -ForegroundColor Yellow }
     if ($order -contains 'SEAF-Artillery-Loadout' -and $order -notcontains 'Cookie-Overlay' -and -not $have['cookie.overlay']) { Write-Host 'Note: SEAF-Artillery-Loadout draws through Cookie-Overlay. Without it nothing shows on screen.' -ForegroundColor Yellow }
@@ -284,6 +284,11 @@ if ($cmp.Gone.Count -eq 0 -and $cmp.Switched.Count -eq 0 -and $cmp.OrderSame) {
 }
 $otherTrouble = ($cmp.Gone.Count -gt 0 -or $cmp.Switched.Count -gt 0 -or -not $cmp.OrderSame)
 $problems = @($after.problems)
+$menuOnly = @($problems | Where-Object { "$_" -match '^More Plasma Stratagems needs Bingus Shared Loader' })      # harmless: only its two menu settings are Lua
+if ($menuOnly.Count) {
+    $problems = @($problems | Where-Object { $menuOnly -notcontains $_ })
+    Write-Host 'Note: HellForge will say that More Plasma Stratagems needs Bingus Shared Loader. That is only for two extra settings in the MODS menu. All its stratagems work without it.'
+}
 if ($problems.Count -gt 0) {
     Write-Host "HellForge reports $($problems.Count) problem(s) in the mod list:" -ForegroundColor Yellow
     $problems | Select-Object -First 10 | ForEach-Object { Write-Host "  $_" }

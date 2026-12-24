@@ -1,0 +1,685 @@
+{
+  "format": 1,
+  "patches": [
+    {
+      "archives": [
+        "007e093ca718ca1a"
+      ],
+      "resources": [
+        {
+          "icon": "images/orbital_plasma_strike.png",
+          "name": "hade/plasma_stratagems/icons/orbital_plasma_strike",
+          "prepare": "raw"
+        },
+        {
+          "icon": "images/eagle_plasma_airstrike.png",
+          "name": "hade/plasma_stratagems/icons/eagle_plasma_airstrike",
+          "prepare": "raw"
+        },
+        {
+          "icon": "images/plasma_mortar_sentry.png",
+          "name": "hade/plasma_stratagems/icons/plasma_mortar_sentry",
+          "prepare": "raw"
+        },
+        {
+          "icon": "images/scorcher_sentry.png",
+          "name": "hade/plasma_stratagems/icons/scorcher_sentry",
+          "prepare": "raw"
+        },
+        {
+          "icon": "images/sun_dog.png",
+          "name": "hade/sun_dog/icons/sun_dog",
+          "prepare": "raw"
+        },
+        {
+          "icon": "images/orbital_plasma_pulse_barrage.png",
+          "name": "hade/plasma_stratagems/icons/orbital_plasma_barrage",
+          "prepare": "raw"
+        },
+        {
+          "icon": "images/beel_orbital_plasma_barrage.png",
+          "name": "hade/plasma_stratagems/beel_plasma_barrage/icons/orbital_plasma_barrage",
+          "prepare": "raw"
+        }
+      ]
+    },
+    {
+      "archives": [
+        "9ba626afa44a3aa3"
+      ],
+      "resources": [
+        {
+          "type": "physics",
+          "copy": "0x0736BEE2D6328726",
+          "name": "hade/plasma_exosuit/models/scorcher_arm",
+          "replace": [
+            {
+              "from": "0x0736BEE2D6328726",
+              "to": "hade/plasma_exosuit/models/scorcher_arm"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "archives": [
+        "007e093ca718ca1a"
+      ],
+      "resources": [
+        {
+          "icon": "images/plas exosuit.png",
+          "name": "hade/plasma_exosuit/icons/stratagem",
+          "prepare": "raw"
+        },
+        {
+          "icon": "images/scorcher_ammo.png",
+          "name": "hade/plasma_exosuit/icons/scorcher_ammo",
+          "prepare": "raw"
+        },
+        {
+          "icon": "images/epoch_ammo.png",
+          "name": "hade/plasma_exosuit/icons/epoch_ammo",
+          "prepare": "raw"
+        }
+      ]
+    },
+    {
+      "archives": [
+        "9ba626afa44a3aa3"
+      ],
+      "resources": [
+        {
+          "type": "texture",
+          "copy": "0x3130640AE112BB7B",
+          "name": "hade/plasma_exosuit/paint/body",
+          "lut": {
+            "rows": {
+              "0": {
+                "0": [
+                  0.64,
+                  0.67,
+                  0.66
+                ],
+                "2": [
+                  0.512,
+                  0.536,
+                  0.528
+                ]
+              },
+              "1": {
+                "0": [
+                  0.2,
+                  0.23,
+                  0.24
+                ],
+                "2": [
+                  0.16,
+                  0.184,
+                  0.192
+                ]
+              },
+              "2": {
+                "0": [
+                  0.045,
+                  0.055,
+                  0.061
+                ],
+                "2": [
+                  0.036,
+                  0.044,
+                  0.0488
+                ]
+              },
+              "3": {
+                "0": [
+                  0.045,
+                  0.055,
+                  0.061
+                ],
+                "2": [
+                  0.036,
+                  0.044,
+                  0.0488
+                ]
+              },
+              "4": {
+                "0": [
+                  0.025,
+                  0.48,
+                  0.57
+                ],
+                "2": [
+                  0.02,
+                  0.384,
+                  0.456
+                ]
+              },
+              "5": {
+                "0": [
+                  0.2,
+                  0.23,
+                  0.24
+                ],
+                "2": [
+                  0.16,
+                  0.184,
+                  0.192
+                ]
+              },
+              "6": {
+                "0": [
+                  0.2,
+                  0.23,
+                  0.24
+                ],
+                "2": [
+                  0.16,
+                  0.184,
+                  0.192
+                ]
+              },
+              "7": {
+                "0": [
+                  0.045,
+                  0.055,
+                  0.061
+                ],
+                "2": [
+                  0.036,
+                  0.044,
+                  0.0488
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "material",
+          "copy": "0x23A41CBE0203470F",
+          "name": "hade/plasma_exosuit/paint/materials/body",
+          "replace": [
+            {
+              "from": "0x3130640AE112BB7B",
+              "to": "hade/plasma_exosuit/paint/body"
+            }
+          ]
+        },
+        {
+          "type": "texture",
+          "copy": "0x5001B458DF944019",
+          "name": "hade/plasma_exosuit/paint/body_details",
+          "lut": {
+            "rows": {
+              "0": {
+                "0": [
+                  0.64,
+                  0.67,
+                  0.66
+                ],
+                "2": [
+                  0.512,
+                  0.536,
+                  0.528
+                ]
+              },
+              "1": {
+                "0": [
+                  0.2,
+                  0.23,
+                  0.24
+                ],
+                "2": [
+                  0.16,
+                  0.184,
+                  0.192
+                ]
+              },
+              "2": {
+                "0": [
+                  0.045,
+                  0.055,
+                  0.061
+                ],
+                "2": [
+                  0.036,
+                  0.044,
+                  0.0488
+                ]
+              },
+              "3": {
+                "0": [
+                  0.025,
+                  0.48,
+                  0.57
+                ],
+                "2": [
+                  0.02,
+                  0.384,
+                  0.456
+                ]
+              },
+              "4": {
+                "0": [
+                  0.42,
+                  0.27,
+                  0.09
+                ],
+                "2": [
+                  0.336,
+                  0.216,
+                  0.072
+                ]
+              },
+              "5": {
+                "0": [
+                  0.045,
+                  0.055,
+                  0.061
+                ],
+                "2": [
+                  0.036,
+                  0.044,
+                  0.0488
+                ]
+              },
+              "6": {
+                "0": [
+                  0.2,
+                  0.23,
+                  0.24
+                ],
+                "2": [
+                  0.16,
+                  0.184,
+                  0.192
+                ]
+              },
+              "7": {
+                "0": [
+                  0.045,
+                  0.055,
+                  0.061
+                ],
+                "2": [
+                  0.036,
+                  0.044,
+                  0.0488
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "material",
+          "copy": "0x4B396CF7F4B7C6BF",
+          "name": "hade/plasma_exosuit/paint/materials/body_details",
+          "replace": [
+            {
+              "from": "0x5001B458DF944019",
+              "to": "hade/plasma_exosuit/paint/body_details"
+            }
+          ]
+        },
+        {
+          "type": "texture",
+          "copy": "0x372C036AF0A985D1",
+          "name": "hade/plasma_exosuit/paint/scorcher_housing",
+          "lut": {
+            "rows": {
+              "0": {
+                "0": [
+                  0.64,
+                  0.67,
+                  0.66
+                ],
+                "2": [
+                  0.512,
+                  0.536,
+                  0.528
+                ]
+              },
+              "1": {
+                "0": [
+                  0.2,
+                  0.23,
+                  0.24
+                ],
+                "2": [
+                  0.16,
+                  0.184,
+                  0.192
+                ]
+              },
+              "2": {
+                "0": [
+                  0.045,
+                  0.055,
+                  0.061
+                ],
+                "2": [
+                  0.036,
+                  0.044,
+                  0.0488
+                ]
+              },
+              "3": {
+                "0": [
+                  0.045,
+                  0.055,
+                  0.061
+                ],
+                "2": [
+                  0.036,
+                  0.044,
+                  0.0488
+                ]
+              },
+              "4": {
+                "0": [
+                  0.045,
+                  0.055,
+                  0.061
+                ],
+                "2": [
+                  0.036,
+                  0.044,
+                  0.0488
+                ]
+              },
+              "5": {
+                "0": [
+                  0.2,
+                  0.23,
+                  0.24
+                ],
+                "2": [
+                  0.16,
+                  0.184,
+                  0.192
+                ]
+              },
+              "6": {
+                "0": [
+                  0.64,
+                  0.67,
+                  0.66
+                ],
+                "2": [
+                  0.512,
+                  0.536,
+                  0.528
+                ]
+              },
+              "7": {
+                "0": [
+                  0.2,
+                  0.23,
+                  0.24
+                ],
+                "2": [
+                  0.16,
+                  0.184,
+                  0.192
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "material",
+          "copy": "0x528B3C63F904D8E5",
+          "name": "hade/plasma_exosuit/paint/materials/scorcher_housing",
+          "replace": [
+            {
+              "from": "0x372C036AF0A985D1",
+              "to": "hade/plasma_exosuit/paint/scorcher_housing"
+            }
+          ]
+        },
+        {
+          "type": "texture",
+          "copy": "0xFE7DAD15D7A329E8",
+          "name": "hade/plasma_exosuit/paint/scorcher_details",
+          "lut": {
+            "rows": {
+              "0": {
+                "0": [
+                  0.64,
+                  0.67,
+                  0.66
+                ],
+                "2": [
+                  0.512,
+                  0.536,
+                  0.528
+                ]
+              },
+              "1": {
+                "0": [
+                  0.2,
+                  0.23,
+                  0.24
+                ],
+                "2": [
+                  0.16,
+                  0.184,
+                  0.192
+                ]
+              },
+              "2": {
+                "0": [
+                  0.045,
+                  0.055,
+                  0.061
+                ],
+                "2": [
+                  0.036,
+                  0.044,
+                  0.0488
+                ]
+              },
+              "3": {
+                "0": [
+                  0.64,
+                  0.67,
+                  0.66
+                ],
+                "2": [
+                  0.512,
+                  0.536,
+                  0.528
+                ]
+              },
+              "4": {
+                "0": [
+                  0.025,
+                  0.48,
+                  0.57
+                ],
+                "2": [
+                  0.02,
+                  0.384,
+                  0.456
+                ]
+              },
+              "5": {
+                "0": [
+                  0.045,
+                  0.055,
+                  0.061
+                ],
+                "2": [
+                  0.036,
+                  0.044,
+                  0.0488
+                ]
+              },
+              "6": {
+                "0": [
+                  0.2,
+                  0.23,
+                  0.24
+                ],
+                "2": [
+                  0.16,
+                  0.184,
+                  0.192
+                ]
+              },
+              "7": {
+                "0": [
+                  0.42,
+                  0.27,
+                  0.09
+                ],
+                "2": [
+                  0.336,
+                  0.216,
+                  0.072
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "material",
+          "copy": "0xED4E7475BF5EF413",
+          "name": "hade/plasma_exosuit/paint/materials/scorcher_details",
+          "replace": [
+            {
+              "from": "0xFE7DAD15D7A329E8",
+              "to": "hade/plasma_exosuit/paint/scorcher_details"
+            }
+          ]
+        },
+        {
+          "type": "texture",
+          "copy": "0xEF309EF8AEF4B862",
+          "name": "hade/plasma_exosuit/paint/epoch_housing",
+          "lut": {
+            "rows": {
+              "0": {
+                "0": [
+                  0.64,
+                  0.67,
+                  0.66
+                ],
+                "2": [
+                  0.512,
+                  0.536,
+                  0.528
+                ]
+              },
+              "1": {
+                "0": [
+                  0.2,
+                  0.23,
+                  0.24
+                ],
+                "2": [
+                  0.16,
+                  0.184,
+                  0.192
+                ]
+              },
+              "2": {
+                "0": [
+                  0.045,
+                  0.055,
+                  0.061
+                ],
+                "2": [
+                  0.036,
+                  0.044,
+                  0.0488
+                ]
+              },
+              "3": {
+                "0": [
+                  0.045,
+                  0.055,
+                  0.061
+                ],
+                "2": [
+                  0.036,
+                  0.044,
+                  0.0488
+                ]
+              },
+              "4": {
+                "0": [
+                  0.045,
+                  0.055,
+                  0.061
+                ],
+                "2": [
+                  0.036,
+                  0.044,
+                  0.0488
+                ]
+              },
+              "5": {
+                "0": [
+                  0.64,
+                  0.67,
+                  0.66
+                ],
+                "2": [
+                  0.512,
+                  0.536,
+                  0.528
+                ]
+              },
+              "6": {
+                "0": [
+                  0.2,
+                  0.23,
+                  0.24
+                ],
+                "2": [
+                  0.16,
+                  0.184,
+                  0.192
+                ]
+              },
+              "7": {
+                "0": [
+                  0.42,
+                  0.27,
+                  0.09
+                ],
+                "2": [
+                  0.336,
+                  0.216,
+                  0.072
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "material",
+          "copy": "0x9319EB852DE87C90",
+          "name": "hade/plasma_exosuit/paint/materials/epoch_housing",
+          "replace": [
+            {
+              "from": "0xEF309EF8AEF4B862",
+              "to": "hade/plasma_exosuit/paint/epoch_housing"
+            }
+          ]
+        },
+        {
+          "type": "unit",
+          "copy": "0x79E4B3D2DA5E45E3",
+          "name": "hade/plasma_exosuit/models/paragon_body",
+          "replace": [
+            {
+              "from": "0x23A41CBE0203470F",
+              "to": "hade/plasma_exosuit/paint/materials/body"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

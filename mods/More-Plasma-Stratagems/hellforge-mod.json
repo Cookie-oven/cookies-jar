@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "hade.plasma-stratagems",
+  "name": "More Plasma Stratagems",
+  "version": "2.3.0-cookie.2",
+  "description": "Eight plasma stratagems and the G/P-35 Edict impact grenade. Requires HellForge SDK 16 and Explosives Library 0.3.0 or newer.",
+  "icon": "icon.png",
+  "gameplay": true,
+  "code": {
+    "dll": "plasma_stratagems.dll",
+    "sdk": 16
+  }
+}

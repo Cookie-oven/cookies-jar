@@ -35,7 +35,7 @@ order and switches are as they were.
 ## You already have mods?
 
 Keep them. Skins, armour, capes, sounds and voices work beside this pack in any order: our own mods replace none of the
-game's files (Scope of Authority does change some, so a skin for the same thing can clash with it). The installer checks afterwards that your other mods are all still there, in the same order, with the same
+game's files (Scope of Authority and More Plasma Stratagems do change some, so a skin for the same thing can clash with them). The installer checks afterwards that your other mods are all still there, in the same order, with the same
 switches. Mods that change the *numbers* of the same weapons can overlap with our tuning mods: [MANUAL.md](MANUAL.md) says
 who wins and how to leave our tuning out.
 
@@ -51,6 +51,9 @@ Not everything is ours. **Helldrivers Warbond** and **Scope of Authority** are m
 their permission. They bring two paid warbonds to HellForge, so **you need to own the warbond** in the real game: buy it there,
 then sync your account in HellForge (Profile > Account sync). Until then its weapons and gear stay locked. Don't want them?
 `install.cmd -Skip Helldrivers-Warbond,Scope-of-Authority`
+
+**[More Plasma Stratagems](https://www.nexusmods.com/helldivers2/mods/18532)** is made by **HadePasianax** and is here with their permission, with
+models and textures by **Flash**, **TalismanH** and **Crusader555**. It needs no warbond.
 
 **Vanilla Plus Megapack** is by **CowboyBingus**; **EXO Beacon Launcher** and **Shared Callback Manager** are by
 **enochlophobianumerophobia**. All three have an open licence. **One Truest Flag** and **Refresh Operations** are ideas by
