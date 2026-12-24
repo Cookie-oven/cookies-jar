@@ -200,7 +200,7 @@ function Show-Notes {
     $uss = $have['majorxace.utility-support-slot']
     if ($uss -and $uss.enabled -and ($ids -contains 'cookie.utility-slot')) { Write-Host 'Note: you also have Utility Support Slot switched on. It does the same job as our Utility Slot: switch one of the two off in HellForge.' -ForegroundColor Yellow }
     $needLib = @('Fire-Mortar', 'Liberator-Explosive', 'Lightning-Pacifier', 'Speargun-Gas-HE', 'Sterilizer-Acid', 'Expendable-Leadwall', 'Exoskeleton-Backpack', 'More-Plasma-Stratagems' | Where-Object { $order -contains $_ })
-    if ($needLib.Count -gt 0 -and $order -notcontains 'Explosives-Library-Fix' -and -not $have['hade.explosives-library']) { Write-Host "Note: $($needLib -join ', ') use Explosives-Library-Fix for some blasts. Without it those effects are missing or plainer." -ForegroundColor Yellow }
+    if ($needLib.Count -gt 0 -and $order -notcontains 'Explosives-Library-Fix' -and -not $have['hade.explosives-library']) { Write-Host "Note: $($needLib -join ', ') use Explosives-Library-Fix. Without it some blasts are missing or plainer, and the plasma stratagems cannot be picked." -ForegroundColor Yellow }
     if ($order -contains 'Mini-Silo-Pack' -and $order -notcontains 'Utility-Slot' -and -not $have['cookie.utility-slot']) { Write-Host 'Note: Mini-Silo-Pack (MS-12 Hailstorm) keeps its pointer in our Utility-Slot. Add that mod too.' -ForegroundColor Yellow }
     if ($order -contains 'SEAF-Artillery-Loadout' -and $order -notcontains 'Cookie-Overlay' -and -not $have['cookie.overlay']) { Write-Host 'Note: SEAF-Artillery-Loadout draws through Cookie-Overlay. Without it nothing shows on screen.' -ForegroundColor Yellow }
 }

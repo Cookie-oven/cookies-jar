@@ -32,10 +32,17 @@ order and switches are as they were.
 
 **Remove:** double-click `uninstall.cmd`. It removes only this pack's mods, after asking. Your other mods stay.
 
+## Playing together
+
+Everyone in the lobby needs the same HellForge and the same mods in the same versions: the easy way is that all of you install
+the same issue of this pack. That also means: with the pack switched on you cannot join players who do not have it, and they
+cannot join you. Tuning that is only numbers, skins and HUD tools may differ. [MODS.md](MODS.md) says it for every mod.
+
 ## You already have mods?
 
 Keep them. Skins, armour, capes, sounds and voices work beside this pack in any order: our own mods replace none of the
-game's files (Scope of Authority and More Plasma Stratagems do change some, so a skin for the same thing can clash with them). The installer checks afterwards that your other mods are all still there, in the same order, with the same
+game's files (Scope of Authority and More Plasma Stratagems do
+change some, so a skin for the same thing can clash with them). The installer checks afterwards that your other mods are all still there, in the same order, with the same
 switches. Mods that change the *numbers* of the same weapons can overlap with our tuning mods: [MANUAL.md](MANUAL.md) says
 who wins and how to leave our tuning out.
 
@@ -87,6 +94,6 @@ and remember we never ask you to run a file or to sign in anywhere.
 
 ## Licence and credits
 
-- Our code: GPL-3.0. Our art: CC BY-NC-SA 4.0. The sounds are reworked Helldivers 2 audio and stay Arrowhead's; the EXO-K Destrier and the P-3 Triumvir also use recordings from the Sonniss GDC audio bundles. Details in [LICENSE-NOTES.md](LICENSE-NOTES.md).
+- Our code: GPL-3.0. Our art: CC BY-NC-SA 4.0. The sounds are reworked Helldivers 2 audio and stay Arrowhead's, but for recordings from the Sonniss GDC audio bundles in the EXO-K Destrier and the P-3 Triumvir. Details in [LICENSE-NOTES.md](LICENSE-NOTES.md).
 - The mods made by others belong to their makers and are not under our licences.
 - Other people's work and who made it: [CREDITS.md](CREDITS.md).

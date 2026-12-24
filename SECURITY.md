@@ -34,5 +34,5 @@ and what was replaced. Look inside before you send it.
 
 ## Reporting a security problem
 
-Use the Bugs / Feedback form linked in the README and tick "security problem". Please do not post details in public
+Use the Bugs / Feedback form linked in the README and choose "A security problem". Please do not post details in public
 before we had a chance to fix it. We never ask you to run a file, to sign in anywhere, or to send a password.

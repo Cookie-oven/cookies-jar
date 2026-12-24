@@ -95,14 +95,41 @@ The EXO-K's meltdown also uses a generator recording, and the Triumvir's hammer 
   - APW-1 Overwatch, our own earlier mod.
 - **SSEO Tuning** and **SHODAN Extras** are our own values, first set up with the SHODAN Stat Editor tool.
 
-## Works with, not included
+## Ideas from other players' mods
 
-Not in the pack. Get it from its author:
+We wrote these mods ourselves for HellForge, but the idea was somebody else's first:
 
-- Utility Support Slot by MajorXAce (our Utility Slot replaces it in this set)
+| Our mod | The idea | By |
+|---|---|---|
+| Utility Slot | Utility Support Slot; its game addresses and its way to keep a second item too (MIT, text below) | **MajorXAce** |
+| SEAF Artillery Loadout | SEAF Artillery Loadout 1.0.0, also how it reads the shells | **chef** |
+| LAS-98 Laser Cannon ramp | Laser Cannon Ramp 0.4.0 | **ymir** |
+| Exosuit Heavy Armor | Exosuit Heavy Armor v1.0, same rules | **recon** |
+| TX-41 Sterilizer + P-35 Re-Educator | Sterilizer with acid rain 1.0.0 | **JDawg** |
+| Directional Shield with all primaries | Directional Shield with All Primaries 0.1.0 | its files name no person, only "codex" |
+| MGX-42 Overhaul | began as our copy of Bullet Storm Overhaul v1.1 | we no longer have the author's name |
+| Fire Mortar Sentry, Gas Barrage | how BeelzebubSDS builds a new sentry and barrage; we read theirs, no code taken | **BeelzebubSDS** |
+
+Is one of these yours, and you want another name here, or it changed or gone? Tell us through the bug form or on Discord (`cookie_in_the_oven`).
+
+## Works beside, not included
+
+Utility Support Slot by MajorXAce is not in the pack: our Utility Slot does the same job here, so run only one of the two.
 
 ## Made by
 
 Cookie-oven: design, direction and testing. Built with Claude (Anthropic) as the coding partner.
 
 If your work is here and you are not credited correctly, tell us through the feedback form and it gets fixed first.
+
+## Licence text of Utility Support Slot
+
+MIT License
+
+Copyright (c) 2026 MajorXAce
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

@@ -53,6 +53,10 @@ YOU ALREADY HAVE MODS?
   order. The installer checks afterwards that they are all still there, in the
   same order, with the same switches.
 
+PLAYING TOGETHER?
+  Everyone in the lobby needs the same HellForge and the same issue of this pack.
+  With the pack switched on you cannot join players who do not have it.
+
 CHANGED YOUR MIND?
   Double-click  undo.cmd
   It takes the last install back and asks first. Your backups are in
