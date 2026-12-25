@@ -25,7 +25,7 @@ Co-op: *everyone needs it* = everyone in the lobby needs the same version. *your
 | Lumberer Cremator Flame (effect) | 0.2.0 | numbers | everyone needs it | Beta | `mods/Lumberer-Cremator-Flame-Effect` |
 | MG-93 Auditor | 0.6.2 | model + code | everyone needs it | Stable | `mods/MG-93-Auditor` |
 | MGX-42 Overhaul | 1.1.0 | numbers | your own numbers | Beta | `mods/MGX-42-Overhaul` |
-| MLS-4L Expendable Leadwall | 1.4.5 | model + code | everyone needs it | Stable | `mods/Expendable-Leadwall` |
+| MLS-4L Expendable Leadwall | 1.4.6 | model + code | everyone needs it | Stable | `mods/Expendable-Leadwall` |
 | MLS-5H Hydra | 0.7.6 | model + code | everyone needs it | Stable | `mods/Hydra` |
 | MS-12 Hailstorm | 1.0.6 | model + code | everyone needs it | Stable | `mods/Mini-Silo-Pack` |
 | Old Lua stat mods (native) | 0.2.1 | numbers | your own numbers | Beta | `mods/Lua-Stat-Ports` |
@@ -36,7 +36,7 @@ Co-op: *everyone needs it* = everyone in the lobby needs the same version. *your
 | S-11 Speargun - GAS / HE (code) | 0.3.1 | code | everyone needs it | Beta | `mods/Speargun-Gas-HE` |
 | SEAF Artillery Loadout | 0.1.0 | code | your own (HUD only) | Beta | `mods/SEAF-Artillery-Loadout` |
 | SG-22 Bushwhacker medium buckshot | 1.1.0 | code | everyone needs it | Beta | `mods/SG-22-Heavy-Buckshot` |
-| SG-22D BoomStick | 0.3.3 | model + code | everyone needs it | Stable | `mods/BoomStick` |
+| SG-22D BoomStick | 0.3.6 | model + code | everyone needs it | Stable | `mods/BoomStick` |
 | SHODAN Extras | 1.1.1 | code | everyone needs it | Beta | `mods/SHODAN-Extras` |
 | SSEO Tuning (our SHODAN changes) | 1.1.8 | numbers | your own numbers | Beta | `mods/SSEO-Tuning` |
 | TX-41 Sterilizer + P-35 Re-Educator: acid and numbing gas | 0.16.0 | code | everyone needs it | Beta | `mods/Sterilizer-Acid` |

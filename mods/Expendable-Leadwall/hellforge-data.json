@@ -47,7 +47,15 @@
      "replace": [
       {
        "from": "0x6620AD6979C0CC82",
-       "to": "cookie/leadwall/paint/lut_body"
+       "to": "cookie/leadwall/paint/lut_kit"
+      },
+      {
+       "from": "0x57428E68DC7B87B5",
+       "to": "cookie/leadwall/paint/mask_body"
+      },
+      {
+       "from": "0x9B81A55C57F890DB",
+       "to": "cookie/leadwall/paint/detail_body"
       }
      ]
     },

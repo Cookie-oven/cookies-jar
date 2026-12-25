@@ -214,7 +214,7 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
     if (g_pellet != 0) hf->on(mod, HF_EVENT_PROJECTILES_READY, ProjectilesReady, NULL);
     if (BS_SIDE_SHELLS_LIVE && hf_on_spawn(mod, Spawned, NULL, 0) != 0) hf->log(mod, "side shells: no spawn event: all six stay on the gun");
     if (hf_on_game_thread(mod, Tick, NULL) != 0) hf->log(mod, "no tick event: the side shells stay and the panel shows the Bushwhacker's picture");
-    hf->log(mod, "%s %s 0.3.3 is loadout item %08x: pellet type %u (a copy of 179), damage id %u (a copy of 163)", BS_DESIGNATION, BS_NAME,
+    hf->log(mod, "%s %s 0.3.6 is loadout item %08x: pellet type %u (a copy of 179), damage id %u (a copy of 163)", BS_DESIGNATION, BS_NAME,
         g_item, g_pellet, g_damage);
     return 0;
 }

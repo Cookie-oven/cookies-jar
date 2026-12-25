@@ -2,7 +2,7 @@
   "format": 1,
   "id": "cookie.boomstick",
   "name": "SG-22D BoomStick",
-  "version": "0.3.3",
+  "version": "0.3.6",
   "description": "A double-barrel secondary built on the SG-22 Bushwhacker. Two shells of twelve heavy pellets, 24 spares, and its own model, reloads and side shells that disappear as you run out. The Bushwhacker itself is untouched.",
   "gameplay": true,
   "code": {
