@@ -38,3 +38,12 @@ document.addEventListener('click', function (ev) {
     });
   }).catch(function () {});       // offline or blocked: the numbers from the last build stay
 })(document.currentScript);
+
+// 4. a link to one gun on the Nerd page opens that gun
+(function () {
+  function show() {
+    var el = document.getElementById(location.hash.slice(1));
+    if (el && el.tagName === 'DETAILS') { el.open = true; el.scrollIntoView(); }
+  }
+  window.addEventListener('hashchange', show); show();
+})();
