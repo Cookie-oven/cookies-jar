@@ -66,7 +66,7 @@ $candidates = @()
 if ($Install) {      # a folder named by hand is the only one looked at: never fall back to another HellForge
     if (-not (Test-Path -LiteralPath $Install -PathType Container)) { Stop-WithMessage "there is no folder $Install. Nothing was changed." }
     $candidates += $Install
-} else { $candidates += (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'HellForge') }
+} else { $candidates += @(Get-HellForgePlaces) }
 $hf = $null
 foreach ($c in $candidates) {
     if ($c -and (Test-Path -LiteralPath (Join-Path $c 'hellforge-install.json'))) { $hf = (Resolve-Path -LiteralPath $c).Path; break }
@@ -90,10 +90,12 @@ $have = @{}
 foreach ($m in $before.mods) { $have[$m.id] = $m }
 
 # ---------- which backup ----------
-$root = Get-BackupRoot $BackupTo
+$places = @(Get-BackupPlaces $BackupTo)
+$roots = @($places | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
+$root = $places[0]; if ($roots.Count) { $root = $roots -join ' and ' }
 $all = @()
-if (Test-Path -LiteralPath $root) {
-    foreach ($d in (Get-ChildItem -LiteralPath $root -Directory | Sort-Object { if ($_.Name -match '^(25\d\d)(.*)$') { "$([int]$Matches[1] - 543)$($Matches[2])" } else { $_.Name } } -Descending)) {      # before 0.2.8, Thai Windows wrote the Thai year
+if ($roots.Count) {
+    foreach ($d in (Get-ChildItem -LiteralPath $roots -Directory | Sort-Object { if ($_.Name -match '^(25\d\d)(.*)$') { "$([int]$Matches[1] - 543)$($Matches[2])" } else { $_.Name } } -Descending)) {      # before 0.2.8, Thai Windows wrote the Thai year
         $f = Join-Path $d.FullName 'backup.json'
         if (-not (Test-Path -LiteralPath $f)) { continue }
         try { $b = Get-Content -LiteralPath $f -Raw -Encoding UTF8 | ConvertFrom-Json } catch { continue }
@@ -138,7 +140,7 @@ if (-not $Yes) {
     if ($ans -cne 'YES') { Write-Host 'Nothing was changed.'; Finish 0 }
 }
 foreach ($s in $back) { if (-not (Test-Path -LiteralPath (Join-Path $pick.Path $s.file))) { Stop-WithMessage "the copy of $($s.id) is missing from the backup. Nothing was changed." } }
-try { $safe = Save-Backup -Root $root -Install $hf -List $before -Kind 'undo' -Copy @() -Adds @() }
+try { $safe = Save-Backup -Root (Get-BackupRoot $BackupTo) -Install $hf -List $before -Kind 'undo' -Copy @() -Adds @() }
 catch { Stop-WithMessage "could not save your present list first: $($_.Exception.Message). Nothing was changed." }
 Write-Host "Your list as it is now was saved too: $($safe.Path)"
 
@@ -184,7 +186,8 @@ if ($gone.Count -or $c.Switched.Count -or -not $c.OrderSame -or $left.Count -or 
     if ($wrong.Count) { Write-Host "  another version: $((@($wrong | ForEach-Object { $_.id })) -join ', ')" }
     Finish 2
 }
-Write-TextFile (Join-Path $pick.Path 'taken-back.txt') "Taken back on $(Get-Date -Format 's')`r`n"
+try { Write-TextFile (Join-Path $pick.Path 'taken-back.txt') "Taken back on $(Get-Date -Format 's')`r`n" }
+catch { Write-Host "Note: Windows did not let us mark the backup $($pick.Name) as taken back, so undo.cmd would offer the same one again." -ForegroundColor Yellow }
 if ($end.mods.Count) { Write-Host "Done. Your $($end.mods.Count) mods are as they were: same mods, same order, same switches." -ForegroundColor Green }
 else { Write-Host 'Done. Your mod list is empty again, as it was.' -ForegroundColor Green }
 Write-Host "The backup stays in $($pick.Path). Delete that folder when you no longer need it."

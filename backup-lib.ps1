@@ -7,9 +7,53 @@
     mods\                 copies of the mods that were about to be replaced or removed
     backup.json           what was done, so undo can take it back
 #>
+function Get-HomePlaces {
+    # Documents first. Then the user folder: HellForge's setup goes there itself when Documents is in OneDrive, and Windows' ransomware protection does not guard it
+    $p = @([Environment]::GetFolderPath('MyDocuments'), [Environment]::GetFolderPath('UserProfile'), $env:USERPROFILE)
+    return @($p | Where-Object { $_ } | Select-Object -Unique)
+}
+function Get-HellForgePlaces { return @(Get-HomePlaces | ForEach-Object { Join-Path $_ 'HellForge' -ErrorAction SilentlyContinue } | Where-Object { $_ }) }
+function Get-BackupPlaces([string]$given) {
+    # every folder that can hold backups, the usual one first
+    if ($given) { return @($given) }
+    $p = @(Get-HomePlaces) + @([Environment]::GetFolderPath('LocalApplicationData'))
+    return @($p | Where-Object { $_ } | ForEach-Object { Join-Path $_ 'CookiesJar-backups' -ErrorAction SilentlyContinue } | Where-Object { $_ } | Select-Object -Unique)
+}
+function Get-BackupAdvice([string]$why, [string]$script) {
+    # what to do about it, by what went wrong; -BackupTo with a colon, so the line cannot break in two when it is pasted
+    if ($why -match "files were not found") { return ' Open the Mods page in HellForge: remove or repair that mod, then try again.' }
+    if ($why -match 'MB is free') { return " Make room there and try again, or use a folder on another drive, for example D:`n`n    .\$script -BackupTo:D:\CookiesJar-backups`n" }
+    return " Most likely Windows or your virus scanner blocks this script there. Make a folder yourself, for example C:\CookiesJar-backups, then run this in here:`n`n    .\$script -BackupTo:C:\CookiesJar-backups`n"
+}
+function New-RealFolder([string]$path) {
+    # New-Item -Force says nothing when Windows refuses the folder (Windows PowerShell 5.1), so look whether it is there
+    if (Test-Path -LiteralPath $path -PathType Container) { return }
+    if (Test-Path -LiteralPath $path) { throw "a file is in the way: $path" }
+    [void](New-Item -ItemType Directory -Path $path -Force -ErrorAction Stop)
+    if (-not (Test-Path -LiteralPath $path -PathType Container)) { throw "Windows did not let us make the folder $path" }
+}
+function Test-BackupPlace([string]$path) {
+    # can we make a folder with a file in it there? Leaves nothing behind
+    $new = -not (Test-Path -LiteralPath $path); $ok = $false; $try = $null
+    try {
+        $try = Join-Path $path ('write-test-' + [Guid]::NewGuid().ToString('N'))
+        New-RealFolder $path; New-RealFolder $try
+        $f = Join-Path $try 'test.txt'; Write-TextFile $f 'ok'; $ok = ([IO.File]::ReadAllText($f) -eq 'ok')
+    } catch { $ok = $false }
+    if ($try -and (Test-Path -LiteralPath $try)) { Remove-Item -LiteralPath $try -Recurse -Force -ErrorAction SilentlyContinue }
+    if ($new -and -not $ok -and (Test-Path -LiteralPath $path -PathType Container)) { try { [IO.Directory]::Delete((Resolve-Path -LiteralPath $path).ProviderPath) } catch {} }      # only when empty
+    return $ok
+}
 function Get-BackupRoot([string]$given) {
+    # where a new backup goes: the first place Windows lets us write to
     if ($given) { return $given }
-    return (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'CookiesJar-backups')
+    $all = @(Get-BackupPlaces)
+    foreach ($p in $all) {
+        if (-not (Test-BackupPlace $p)) { continue }
+        if ($p -ne $all[0]) { Write-Host "Note: Windows does not let this script write to $(Split-Path $all[0] -Parent) (ransomware protection or OneDrive, most likely). The backup goes to $p instead. undo.cmd looks there too." -ForegroundColor Yellow }
+        return $p
+    }
+    return $all[0]      # nowhere: Save-Backup stops and says why
 }
 function Write-TextFile([string]$path, [string]$text) {
     [IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding($false)))
@@ -34,12 +78,12 @@ function Save-Backup {
     param([string]$Root, [string]$Install, $List, [string]$Kind, $Copy, [string[]]$Adds, [switch]$Full)
     $Copy = @($Copy | Where-Object { $_ })
     $need = 0; foreach ($m in $Copy) { $need += Get-PathSize (Get-ModPath $m) }
-    if (-not (Test-Path -LiteralPath $Root)) { [void](New-Item -ItemType Directory -Path $Root -Force -ErrorAction Stop) }
+    New-RealFolder $Root
     $free = Get-FreeSpace $Root
     if ($free -ge 0 -and $free -lt ($need + 200MB)) { throw ("the backup needs {0:N0} MB, but only {1:N0} MB is free where it goes ({2})" -f (($need + 200MB) / 1MB), ($free / 1MB), $Root) }
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'; $dir = Join-Path $Root "$stamp-$Kind"; $n = 1
     while (Test-Path -LiteralPath $dir) { $n++; $dir = Join-Path $Root "$stamp-$Kind-$n" }
-    [void](New-Item -ItemType Directory -Path $dir -ErrorAction Stop)
+    New-RealFolder $dir
     if ($List.settings -and (Test-Path -LiteralPath $List.settings)) {
         Copy-Item -LiteralPath $List.settings -Destination (Join-Path $dir 'hellforge-mods.json') -ErrorAction Stop
     }

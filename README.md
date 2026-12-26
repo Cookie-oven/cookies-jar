@@ -20,7 +20,7 @@ their own models and icons, sounds reworked from the game's own, a utility slot,
 3. Unpack it: right-click the zip, **Extract All...**. Starting the installer inside the zip does not work.
 4. Optional: double-click `check-setup.cmd`. It only looks: it tells you whether your HellForge fits and what would be added.
 5. Close the game. Double-click `1-INSTALL-DOUBLE-CLICK-ME.cmd` (the same as `install.cmd`). It first makes a backup (your mod list, its order, and every mod it would
-   replace) in `Documents\CookiesJar-backups`, then adds the mods and builds them. If HellForge refuses one, nothing is changed.
+   replace) in `Documents\CookiesJar-backups` (or in your user folder, when Windows blocks Documents), then adds the mods and builds them. If HellForge refuses one, nothing is changed.
 
 The mods are source code; HellForge builds them on your PC during the install. Three exceptions, all made by others, come
 ready-made: Helldrivers Warbond, Vanilla Plus Megapack and Shared Callback Manager (see [SECURITY.md](SECURITY.md)).

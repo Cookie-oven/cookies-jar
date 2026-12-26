@@ -89,7 +89,7 @@ function Get-NewestSession([string]$dir) {
     if ($n) { return $n.LastWriteTime }
     return [DateTime]::MinValue
 }
-$hf = $null
+$hf = $null; $hfOthers = @()
 if ($Install) {                # a folder named by hand is the only one looked at
     if (-not (Test-HellForge $Install)) { Stop-WithMessage "there is no HellForge in $Install" }
     $hf = (Resolve-Path -LiteralPath $Install).ProviderPath
@@ -127,6 +127,7 @@ if ($Install) {                # a folder named by hand is the only one looked a
     $all = @($found.Values | Sort-Object { Get-NewestSession $_ } -Descending)
     if ($all.Count -gt 0) { $hf = $all[0] }
     if ($all.Count -gt 1) {
+        $hfOthers = @($all | Select-Object -Skip 1)
         Write-Host "$($all.Count) HellForge folders found; using the one you played last:" -ForegroundColor Yellow
         foreach ($a in $all) { Write-Host "  $a" }
     }
@@ -500,6 +501,10 @@ $extra = New-Object Collections.ArrayList         # more small texts that go int
 if ($hf) {
     Add-Head 'HELLFORGE'
     Add-Fact 'folder' $hf
+    foreach ($o in $hfOthers) {      # the wrong one of two gets sent easily
+        $t = Get-NewestSession $o; $when = 'never played'; if ($t -gt [DateTime]::MinValue) { $when = 'last played ' + $t.ToString('yyyy-MM-dd HH:mm') }
+        Add-Fact 'another HellForge' "$o ($when)"
+    }
     if ($hf -match '(?i)\\OneDrive') { Add-Look 'HellForge lies in a OneDrive folder: OneDrive can lock or remove its files' }
     if ($hf -match '(?i)\\Program Files') { Add-Look 'HellForge lies in Program Files: Windows can refuse it to write there' }
     if ($hf -match '[^\x20-\x7E]') { Add-Look 'the path of HellForge has letters outside plain English' }
@@ -562,7 +567,7 @@ if ($hf) {
     # is the pack in HellForge as we made it? co-op needs every file the same
     Invoke-Part 'Cookie''s Jar' {
         Add-Head "COOKIE'S JAR"
-        $bk = @(Get-ChildItem -LiteralPath (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'CookiesJar-backups') -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 5)
+        $bk = @('MyDocuments', 'UserProfile', 'LocalApplicationData' | ForEach-Object { [Environment]::GetFolderPath($_) } | Where-Object { $_ } | ForEach-Object { Get-ChildItem -LiteralPath (Join-Path $_ 'CookiesJar-backups') -Directory -ErrorAction SilentlyContinue } | Sort-Object Name -Descending | Select-Object -First 5)
         if ($bk.Count) { Add-Fact 'installer was used' (($bk | ForEach-Object { $_.Name }) -join ', ') }
         $sums = Join-Path $here 'files.sha256'
         if (-not (Test-Path -LiteralPath $sums)) { Add-Fact 'this pack folder' 'not whole or not the release (no files.sha256): the mods were not compared'; return }
@@ -819,6 +824,12 @@ foreach ($c in $consoles) {
     if ($head.Length -gt 6000) { $head = $head.Substring($head.Length - 6000) }
     foreach ($l in @($head -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 8)) { if ($l.Length -gt 220) { $l = $l.Substring(0, 220) + ' ...' }; [void]$sum.Add('    ' + $l) }
 }
+# an error in a Lua script that nothing caught: 0xe24c4a02 is LuaJIT's own number for it
+if (@($consoles | Where-Object { $_.Text -match '(?i)\[Engine Error\][^\r\n]*0xe24c4a02' }).Count) {
+    $luaMods = @()
+    try { $luaMods = @(@((@($texts | Where-Object { $_.Rel -ieq 'session-mods.json' })[0].Text | ConvertFrom-Json).mods) | ForEach-Object { Get-Match (("$($_.folder)" -split '[\\/]')[-1]) '(?i)^((?:Chef|Bingus)[ _-]Shared[ _-]Loader)' } | Where-Object { $_ } | ForEach-Object { $_ -replace '[_-]', ' ' } | Select-Object -Unique) } catch {}
+    Add-Look "the game stopped on an error in a Lua script (0xe24c4a02), not on a graphics fault$(if ($luaMods.Count) { ". Switched on: $($luaMods -join ' and '). Try once with that off, nothing in Cookie's Jar needs it" } else { ': try once without your Lua mods' })"
+}
 # a processor with graphics of its own (Ryzen 7000 and later, most Intel) next to a real card: did the game take the right one?
 $small = '(?i)Radeon\(TM\)( Vega \d+)?( \d+M)? Graphics|UHD Graphics|HD Graphics|Iris'
 $cards = @()
@@ -925,18 +936,19 @@ try {
         [IO.Compression.ZipFile]::CreateFromDirectory($stage, $tempZip, [IO.Compression.CompressionLevel]::Optimal, $false)
         if ((Get-Item -LiteralPath $tempZip).Length -le $ZipLimit) { break }
     }
-    # to the Desktop; if Windows does not let us write there, next to this script or in Documents
+    # to the Desktop; if Windows does not let us write there, next to this script, in Documents or in the user folder
     $name = 'HD2-logs-{0:yyyyMMdd-HHmmss}.zip' -f (Get-Date)
     $targets = @()
     if ($Out) { $targets += $Out } else {
-        $targets += [Environment]::GetFolderPath('Desktop'), $here, [Environment]::GetFolderPath('MyDocuments')
+        $targets += [Environment]::GetFolderPath('Desktop'), $here, [Environment]::GetFolderPath('MyDocuments'), [Environment]::GetFolderPath('UserProfile')
     }
     foreach ($target in $targets) {
         if (-not $target) { continue }
         try {
             if (-not (Test-Path -LiteralPath $target)) { [void](New-Item -ItemType Directory -Path $target -Force) }
             $zip = Join-Path $target $name
-            Copy-Item -LiteralPath $tempZip -Destination $zip -Force
+            Copy-Item -LiteralPath $tempZip -Destination $zip -Force -ErrorAction Stop
+            if (-not (Test-Path -LiteralPath $zip)) { throw 'not there' }
             break
         } catch { Write-Host "Could not write to $target" -ForegroundColor Yellow; $zip = $null }
     }

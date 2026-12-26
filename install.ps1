@@ -7,7 +7,8 @@
   What it does, in this order:
     1. finds HellForge and checks its version, mod SDK and game build,
     2. checks that the game is closed,
-    3. makes a backup in Documents\CookiesJar-backups: your mod list, a readable copy of its order,
+    3. makes a backup in Documents\CookiesJar-backups, or in your user folder when Windows
+       guards Documents: your mod list, a readable copy of its order,
        and a copy of every mod of yours that this install would replace,
     4. adds the mods with HellForge's own tool (mod-add), all in one go: HellForge checks every one
        first, and if it refuses one, nothing is changed. A mod you already have in the same version
@@ -19,7 +20,7 @@
   HellForge may fetch its own compiler the first time it builds a mod.
 #>
 param(
-    [string]$Install,        # HellForge folder (default: Documents\HellForge)
+    [string]$Install,        # HellForge folder (default: Documents\HellForge, or HellForge in your user folder)
     [string]$Cli,            # HellForge.Cli.exe, if it is not inside that folder
     [switch]$CheckOnly,      # only look: says whether your setup fits and what would be added; changes nothing
     [string[]]$Only,         # only these mods, by folder name: -Only Hydra,Cerberus   (-List shows the names)
@@ -143,13 +144,13 @@ $candidates = @()
 if ($Install) {      # a folder named by hand is the only one looked at: never fall back to another HellForge
     if (-not (Test-Path -LiteralPath $Install -PathType Container)) { Stop-WithMessage "there is no folder $Install. Nothing was changed." }
     $candidates += $Install
-} else { $candidates += (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'HellForge') }
+} else { $candidates += @(Get-HellForgePlaces) }
 $hf = $null
 foreach ($c in $candidates) {
     if ($c -and (Test-Path -LiteralPath (Join-Path $c 'hellforge-install.json'))) { $hf = (Resolve-Path -LiteralPath $c).Path; break }
 }
 if (-not $hf -and -not $NoPause) {
-    Write-Host 'HellForge was not found in your Documents folder.' -ForegroundColor Yellow
+    Write-Host 'HellForge was not found in your Documents folder or your user folder.' -ForegroundColor Yellow
     Write-Host "  No HellForge yet? Get it first: $PackHellForgeUrl  Then press Enter here to close, and start this again afterwards."
     $typed = (Read-Host '  Installed it somewhere else? Paste the path of the folder with HellForge.exe').Trim().Trim('"')
     if ($typed -and (Test-Path -LiteralPath (Join-Path $typed 'hellforge-install.json'))) { $hf = (Resolve-Path -LiteralPath $typed).Path }
@@ -199,6 +200,14 @@ foreach ($name in $order) {
 $ids = @($plan | ForEach-Object { $_.Id })
 $toAdd = @($plan | Where-Object { $_.Do -eq 'add' }); $toReplace = @($plan | Where-Object { $_.Do -eq 'replace' }); $toKeep = @($plan | Where-Object { $_.Do -eq 'keep' })
 $othersNow = @($before.mods | Where-Object { $ids -notcontains $_.id })
+# one player's game crashed on selecting an operation until these were off (error 0xe24c4a02, a Lua error). Nothing in the pack needs them.
+$loadersOn = @($before.mods | Where-Object { $_.enabled -and ("$($_.name)" -match '(?i)^(Chef|Bingus) Shared Loader' -or @('pack.2d6f0b8e-91c4-4a37-b5e2-7c0a94f13d58', 'pack.612eaf70-d682-43c7-9efd-16dcc695f977') -contains "$($_.id)") } | ForEach-Object { if ("$($_.name)" -match '(?i)^(Chef|Bingus) Shared Loader') { $Matches[0] } else { "$($_.name)" } } | Select-Object -Unique)
+function Show-LoaderNote {
+    if (-not $loadersOn.Count) { return }
+    $is = 'is'; $it = 'it'; if ($loadersOn.Count -gt 1) { $is = 'are'; $it = 'them' }
+    Write-Host "Note: $($loadersOn -join ' and ') $is switched on. If the game crashes when you select an operation, switch $it off on HellForge's Mods page." -ForegroundColor Yellow
+    Write-Host "  Nothing in this pack needs $it. Your own Lua mods may: those stop working while $(if ($loadersOn.Count -gt 1) { 'they are' } else { 'it is' }) off." -ForegroundColor Yellow
+}
 
 function Show-Notes {
     foreach ($p in ($toKeep | Where-Object { $GuestIds -contains $_.Id -and "$($_.Old.version)" -ne $_.Version })) { Write-Host "Note: your $($p.Id) $($p.Old.version) is newer than the one in this pack ($($p.Version)). Yours stays." -ForegroundColor Yellow }
@@ -210,6 +219,7 @@ function Show-Notes {
     $needLib = @('Fire-Mortar', 'Liberator-Explosive', 'Lightning-Pacifier', 'Speargun-Gas-HE', 'Sterilizer-Acid', 'Expendable-Leadwall', 'Exoskeleton-Backpack', 'More-Plasma-Stratagems' | Where-Object { $order -contains $_ })
     if ($needLib.Count -gt 0 -and $order -notcontains 'Explosives-Library-Fix' -and -not $have['hade.explosives-library']) { Write-Host "Note: $($needLib -join ', ') use Explosives-Library-Fix. Without it some blasts are missing or plainer, and the plasma stratagems cannot be picked." -ForegroundColor Yellow }
     if ($order -contains 'Mini-Silo-Pack' -and $order -notcontains 'Utility-Slot' -and -not $have['cookie.utility-slot']) { Write-Host 'Note: Mini-Silo-Pack (MS-12 Hailstorm) keeps its pointer in our Utility-Slot. Add that mod too.' -ForegroundColor Yellow }
+    if ($CheckOnly) { Show-LoaderNote }      # an install says it at the end, where it is seen
     if ($order -contains 'SEAF-Artillery-Loadout' -and $order -notcontains 'Cookie-Overlay' -and -not $have['cookie.overlay']) { Write-Host 'Note: SEAF-Artillery-Loadout draws through Cookie-Overlay. Without it nothing shows on screen.' -ForegroundColor Yellow }
 }
 
@@ -232,7 +242,7 @@ if ($toAdd.Count + $toReplace.Count -gt 0 -or $FullBackup) {
     $copy = @($toReplace | ForEach-Object { $_.Old })
     if ($FullBackup) { $copy = @($before.mods | Where-Object { $_.removable }); Write-Host "Backing up all $($copy.Count) of your mods. This can take a while..." }
     try { $bk = Save-Backup -Root (Get-BackupRoot $BackupTo) -Install $hf -List $before -Kind 'install' -Copy $copy -Adds @($toAdd | ForEach-Object { $_.Id }) -Full:$FullBackup }
-    catch { Stop-WithMessage "the backup could not be made: $($_.Exception.Message.TrimEnd('.')). Nothing was changed." }
+    catch { Stop-WithMessage "the backup could not be made: $($_.Exception.Message.TrimEnd('.')). Nothing was changed.$(Get-BackupAdvice $_.Exception.Message 'install.cmd')" }
     $backupPath = $bk.Path
     Write-Host ("Backup made: {0}" -f $bk.Path) -ForegroundColor Green
     Write-Host ("  your mod list and its order ({0} mods), and copies of {1} mod(s) ({2:N0} MB)" -f $before.mods.Count, $bk.Copies, ($bk.Bytes / 1MB))
@@ -292,10 +302,10 @@ if ($cmp.Gone.Count -eq 0 -and $cmp.Switched.Count -eq 0 -and $cmp.OrderSame) {
 }
 $otherTrouble = ($cmp.Gone.Count -gt 0 -or $cmp.Switched.Count -gt 0 -or -not $cmp.OrderSame)
 $problems = @($after.problems)
-$menuOnly = @($problems | Where-Object { "$_" -match '^More Plasma Stratagems needs Bingus Shared Loader' })      # harmless: only its two menu settings are Lua
+$menuOnly = @($problems | Where-Object { "$_" -match '^More Plasma Stratagems(, Chef Shared Loader[^,]*)? needs? Bingus Shared Loader' })      # harmless: only its two menu settings are Lua
 if ($menuOnly.Count) {
     $problems = @($problems | Where-Object { $menuOnly -notcontains $_ })
-    Write-Host 'Note: HellForge will say that More Plasma Stratagems needs Bingus Shared Loader. That is only for two extra settings in the MODS menu. All its stratagems work without it.'
+    Write-Host 'Note: HellForge will say that More Plasma Stratagems needs Bingus Shared Loader. That is only for two extra settings in the MODS menu. All its stratagems work without it, so do not add it just for that.'
 }
 if ($problems.Count -gt 0) {
     Write-Host "HellForge reports $($problems.Count) problem(s) in the mod list:" -ForegroundColor Yellow
@@ -330,6 +340,7 @@ if (-not $SkipBuild) {
 }
 
 Write-Host ''
+Show-LoaderNote
 if ($go.Count) { Write-Host "To take this back: undo.cmd   (backup: $backupPath)" }
 if ($problems.Count -eq 0 -and $failed.Count -eq 0 -and -not $otherTrouble) { Write-Host "Done. Cookie's Jar is installed. Start the game through HellForge." -ForegroundColor Green; Finish 0 }
 Write-Host 'Installed, with the notes above.' -ForegroundColor Yellow

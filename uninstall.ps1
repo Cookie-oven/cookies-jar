@@ -66,7 +66,7 @@ $candidates = @()
 if ($Install) {      # a folder named by hand is the only one looked at: never fall back to another HellForge
     if (-not (Test-Path -LiteralPath $Install -PathType Container)) { Stop-WithMessage "there is no folder $Install. Nothing was changed." }
     $candidates += $Install
-} else { $candidates += (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'HellForge') }
+} else { $candidates += @(Get-HellForgePlaces) }
 $hf = $null
 foreach ($c in $candidates) {
     if ($c -and (Test-Path -LiteralPath (Join-Path $c 'hellforge-install.json'))) { $hf = (Resolve-Path -LiteralPath $c).Path; break }
@@ -119,7 +119,7 @@ if (-not $Yes) {
 # backup first
 $copy = @($before.mods | Where-Object { $targets -contains $_.id }); if ($NoCopies) { $copy = @() }
 try { $bk = Save-Backup -Root (Get-BackupRoot $BackupTo) -Install $hf -List $before -Kind 'uninstall' -Copy $copy -Adds @() }
-catch { Stop-WithMessage "the backup could not be made: $($_.Exception.Message). Nothing was removed." }
+catch { Stop-WithMessage "the backup could not be made: $($_.Exception.Message.TrimEnd('.')). Nothing was removed.$(Get-BackupAdvice $_.Exception.Message 'uninstall.cmd')" }
 Write-Host ("Backup made: {0}  ({1} copies, {2:N0} MB)" -f $bk.Path, $bk.Copies, ($bk.Bytes / 1MB))
 
 $out = Invoke-Cli @('mod-remove', '--install', $hf, '--ids', ($targets -join ','))

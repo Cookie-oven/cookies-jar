@@ -60,11 +60,13 @@ Some mods use another one:
 
 **More Plasma Stratagems** is HadePasianax's mod. A newer version than ours stays; an older one is replaced and goes into the backup. Its two extra settings (mortar charge, barrage grouping) only show in the MODS menu if you also have Bingus Shared Loader; everything else works without it. Do not want it: `install.cmd -Skip More-Plasma-Stratagems`.
 
+**The game crashes when you select an operation?** Switch off Chef Shared Loader and Bingus Shared Loader if you have them. One player's crash went away with both of them and HellForge's own Vanilla Plus off; which of them causes it is not known yet. Nothing in this pack needs the two loaders, but your own Lua mods may.
+
 **Do not run both:** the Lua versions of One Truest Flag, Refresh Operations or the Vanilla Plus Megapack beside the ones here; or our `Utility-Slot` and MajorXAce's Utility Support Slot do the same job. `Explosives-Library-Fix` has the same id as hade's Explosives Library, so it takes its place; `undo.cmd` brings yours back.
 
 ## The backup, and going back
 
-Before it changes anything, `install.cmd` makes a folder in `Documents\CookiesJar-backups`:
+Before it changes anything, `install.cmd` makes a folder in `Documents\CookiesJar-backups` (when Windows does not let it write to Documents: `CookiesJar-backups` in your user folder, and it says so):
 
 - `hellforge-mods.json`: your list exactly as HellForge keeps it: order, switches, the options picked in your packs
 - `MOD-ORDER.txt`: the same list to read
@@ -80,7 +82,7 @@ undo.cmd -Backup 20261224-180000-install
 
 `undo.cmd` shows what it will do and asks first. It removes what the install added, puts back what it replaced, and sets your order and switches as they were. Mods you added yourself since then stay. Run it again to go one step further back. It works after `uninstall.cmd` too.
 
-Want everything copied, skins and all? `install.cmd -FullBackup` (this can take many GB). Another place for the backups: `-BackupTo "<your folder>"`, and the same again for `undo.cmd`.
+Want everything copied, skins and all? `install.cmd -FullBackup` (this can take many GB). Another place for the backups: `install.cmd -BackupTo:C:\CookiesJar-backups` (with the colon, so the line cannot break in two when you paste it), and the same again for `undo.cmd`. A path with spaces needs quotes around it.
 
 Without any script: close the game and HellForge, delete the folders of our mods from `Documents\HellForge\mods`, copy the ones from the backup's `mods` folder back in (each sits in a numbered folder), and put the saved `hellforge-mods.json` back.
 
