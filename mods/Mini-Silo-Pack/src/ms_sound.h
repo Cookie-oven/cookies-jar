@@ -5,6 +5,7 @@
 #ifndef MS_SOUND_H
 #define MS_SOUND_H
 #include <mmsystem.h>
+#include "hd2_volume.h"      /* the game's own volume sliders */
 #include <stdlib.h>
 #include <wchar.h>
 #define MSS_CLIPS 6
@@ -114,7 +115,7 @@ static DWORD WINAPI MsSoundThread(void* unused)
         WaitForMultipleObjects(2, events, FALSE, INFINITE);
         for (LONG tail = g_msPlayTail; tail != g_msPlayHead;) { MsVoiceStart(voices, &g_msPlays[tail]); active = 1; tail = (tail + 1) % MSS_MIX_QUEUE; InterlockedExchange(&g_msPlayTail, tail); }
         for (int i = 0; active && i < MSS_MIX_BUFFERS; i++)
-            if (!(heads[i].dwFlags & WHDR_INQUEUE)) { active = MsMix(voices, block[i], MS_SOUND_VOLUME) > 0; write(out, &heads[i], sizeof heads[i]); }
+            if (!(heads[i].dwFlags & WHDR_INQUEUE)) { active = MsMix(voices, block[i], MS_SOUND_VOLUME * Hd2Volume()) > 0; write(out, &heads[i], sizeof heads[i]); }
     }
 }
 /* Once a session, from Ready(): the files are read before the first launch needs them. */

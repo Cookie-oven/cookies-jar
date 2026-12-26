@@ -84,6 +84,7 @@ static uint32_t BtRefOf(uint32_t entity)
     uintptr_t d = (uintptr_t)g_bt.desc(entity);
     return d != 0 && BtRd(d + 0x8u, &check, 4) && check == entity && BtRd(d + 0xCu, &ref, 4) ? ref : 0;
 }
+#include "bt_key.h"
 #include "bt_eyes.h"
 #include "bt_fire.h"
 /* 1: this unit carries all our nodes, each where the table says */
@@ -222,7 +223,7 @@ static int BtReady(HfMod* mod, int buildOk)
         g_bt.pose = (BtPoseFn)(exe + X_SET_POSE); g_bt.update = (BtUpdateFn)(exe + X_UPDATE); g_bt.world = (BtWorldFn)(exe + X_WORLD);
         QueryPerformanceFrequency(&g_bt.qpf);
         if (hf->hook_ex(mod, exe + X_RENDER_STEP, (void*)BtRenderStep, (void**)&g_bt.step, 0) != 0) why = "the render step could not be hooked";
-        else g_bt.state = 1;
+        else { g_bt.state = 1; BtKeySetUp(mod, game); }
     }
     hf->log(mod, "arm: %s%s", why == NULL ? "ready (render step hooked)" : "OFF this session, the pack stays folded: ", why == NULL ? "" : why);
     return g_bt.state > 0;

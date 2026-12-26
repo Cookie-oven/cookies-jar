@@ -8,30 +8,30 @@ Co-op: *everyone needs it* = everyone in the lobby needs the same version. *your
 |---|---|---|---|---|---|
 | A/LAS-98 Laser Sentry - faster cooling | 0.1.0 | code | everyone needs it | Beta | `mods/Laser-Sentry-Cooling` |
 | AR-23E Liberator Explosive - HE / FLAK | 0.2.5 | code | everyone needs it | Beta | `mods/Liberator-Explosive` |
-| B/AR-23 Backtalk | 0.4.3 | model + code | everyone needs it | Stable | `mods/Backtalk` |
-| B/MLS-6 Backhand | 0.3.2 | model + code | everyone needs it | Stable | `mods/Backhand` |
+| B/AR-23 Backtalk | 0.4.5 | model + code | everyone needs it | Stable | `mods/Backtalk` |
+| B/MLS-6 Backhand | 0.3.3 | model + code | everyone needs it | Stable | `mods/Backhand` |
 | Cookie Overlay | 1.1.0-cookie.1 | code | your own (HUD only) | Stable | `mods/Cookie-Overlay` |
 | Directional Shield with all primaries | 0.2.0 | code | everyone needs it | Beta | `mods/Directional-Shield-Primaries` |
 | EXO-45 Patriot heavy minigun round (AP4) | 1.0.0 | code | everyone needs it | Beta | `mods/Patriot-AP4` |
-| EXO-K Destrier | 1.0.2 | model + code | everyone needs it | Stable | `mods/Exoskeleton-Backpack` |
+| EXO-K Destrier | 1.0.4 | model + code | everyone needs it | Stable | `mods/Exoskeleton-Backpack` |
 | Exosuit Heavy Armor | 0.1.1 | code | everyone needs it | Beta | `mods/Exosuit-Heavy-Armor` |
 | Fire Mortar Sentry | 2.5.1 | model + code | everyone needs it | Beta | `mods/Fire-Mortar` |
 | FLK-28 Mallet | 0.1.5 | model + code | everyone needs it | Stable | `mods/Flak-Cannon` |
 | Gas Barrage | 2.0.2 | code | everyone needs it | Beta | `mods/Gas-Barrage` |
-| IMP-45 Impaler | 0.1.61 | model + code | everyone needs it | Stable | `mods/Impaler` |
+| IMP-45 Impaler | 0.1.62 | model + code | everyone needs it | Stable | `mods/Impaler` |
 | LAS-98 Laser Cannon ramp | 0.1.0 | code | everyone needs it | Beta | `mods/LAS-98-Ramp` |
 | Laser Refit | 1.1.0 | numbers | your own numbers | Beta | `mods/Laser-Refit` |
 | Lightning Pacifier | 0.4.0 | code | everyone needs it | Beta | `mods/Lightning-Pacifier` |
 | Lumberer Cremator Flame (effect) | 0.2.0 | numbers | everyone needs it | Beta | `mods/Lumberer-Cremator-Flame-Effect` |
-| MG-93 Auditor | 0.6.2 | model + code | everyone needs it | Stable | `mods/MG-93-Auditor` |
+| MG-93 Auditor | 0.6.3 | model + code | everyone needs it | Stable | `mods/MG-93-Auditor` |
 | MGX-42 Overhaul | 1.1.0 | numbers | your own numbers | Beta | `mods/MGX-42-Overhaul` |
 | MLS-4L Expendable Leadwall | 1.4.6 | model + code | everyone needs it | Stable | `mods/Expendable-Leadwall` |
-| MLS-5H Hydra | 0.7.6 | model + code | everyone needs it | Stable | `mods/Hydra` |
-| MS-12 Hailstorm | 1.0.6 | model + code | everyone needs it | Stable | `mods/Mini-Silo-Pack` |
+| MLS-5H Hydra | 0.7.7 | model + code | everyone needs it | Stable | `mods/Hydra` |
+| MS-12 Hailstorm | 1.0.7 | model + code | everyone needs it | Stable | `mods/Mini-Silo-Pack` |
 | Old Lua stat mods (native) | 0.2.1 | numbers | your own numbers | Beta | `mods/Lua-Stat-Ports` |
-| P-3 Triumvir | 0.3.8 | model + code | everyone needs it | Stable | `mods/Heavy-Revolver` |
-| PLAS-3 Cerberus | 0.7.3 | model + code | everyone needs it | Stable | `mods/Cerberus` |
-| PLAS-60 Throughline | 0.1.35 | model + code | everyone needs it | Stable | `mods/Throughline` |
+| P-3 Triumvir | 0.3.9 | model + code | everyone needs it | Stable | `mods/Heavy-Revolver` |
+| PLAS-3 Cerberus | 0.7.4 | model + code | everyone needs it | Stable | `mods/Cerberus` |
+| PLAS-60 Throughline | 0.1.36 | model + code | everyone needs it | Stable | `mods/Throughline` |
 | Pod Pickup Fix | 0.1.0 | code | everyone needs it | Beta | `mods/Pod-Pickup-Fix` |
 | S-11 Speargun - GAS / HE (code) | 0.3.1 | code | everyone needs it | Beta | `mods/Speargun-Gas-HE` |
 | SEAF Artillery Loadout | 0.1.0 | code | your own (HUD only) | Beta | `mods/SEAF-Artillery-Loadout` |
@@ -58,8 +58,9 @@ No warbond needed for:
 | Mod | Version | Kind | Co-op | Status | Folder |
 |---|---|---|---|---|---|
 | More Plasma Stratagems | 2.3.0-cookie.2 | model + code | everyone needs it | Beta | `mods/More-Plasma-Stratagems` |
+| DiverKit | 8.14.38-cookie.3 | code | everyone needs it | Beta | `mods/DiverKit` |
 
-Made by: More Plasma Stratagems by HadePasianax (https://www.nexusmods.com/helldivers2/mods/18532).
+Made by: More Plasma Stratagems by HadePasianax (https://www.nexusmods.com/helldivers2/mods/18532), DiverKit by tanau4 (https://www.nexusmods.com/helldivers2/mods/16493).
 
 ## Made by others, open licence
 

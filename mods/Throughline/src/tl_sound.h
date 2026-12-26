@@ -1,7 +1,7 @@
 /* tl_sound.h (0.1.0): the Throughline's own sounds (sounds\<name>.wav in the mod's folder: port\plasma-lance-model\sound\make_tl_audio.py's takes).
  * Copied from the Impaler's imp_sound.h (0.1.33), the mixer logic unchanged, the Impaler-only fire-latency counters removed. Played through
- * Windows, not the game's sound engine: only this machine hears them, they have no place in the world, the game's volume sliders do not reach
- * them (TL_SOUND_VOLUME does). A worker thread mixes up to 8 at once into one 44.1 kHz mono stream, 20 ms at a time; the game thread only puts
+ * Windows, not the game's sound engine: only this machine hears them, they have no place in the world, the game's mixer does not carry
+ * them: hd2_volume.h reads its sliders, TL_SOUND_VOLUME counts on top. A worker thread mixes up to 8 at once into one 44.1 kHz mono stream, 20 ms at a time; the game thread only puts
  * a line in a queue. A sound can be faded out (the charge, when the trigger is let go).
  * Needs before the include: <windows.h> and hellforge_mod.h (HfApi, HfMod, <stdint.h>). Files: 16-bit PCM WAV, any rate 4-192 kHz, 1-8 channels
  * (only the first channel is played; ours are mono 48 kHz). */
@@ -9,9 +9,10 @@
 #define TL_OWN_SOUNDS 1                   /* 0: the player never starts */
 #endif
 #ifndef TL_SOUND_VOLUME
-#define TL_SOUND_VOLUME 1.0f              /* master volume of our sounds, 0..1 (the game's sliders do not reach them) */
+#define TL_SOUND_VOLUME 1.0f              /* master volume of our sounds, 0..1 (the game's sliders count on top) */
 #endif
 #include <mmsystem.h>
+#include "hd2_volume.h"      /* the game's own volume sliders */
 #include <stdio.h>
 #include <wchar.h>
 #include <math.h>
@@ -164,7 +165,7 @@ static DWORD WINAPI TlSoundThread(void* unused)
         for (int i = 0; active && i < TL_MIX_BUFFERS; i++)
         {
             if (headers[i].dwFlags & WHDR_INQUEUE) continue;
-            active = TlMix(voices, g_tlOut[i], TL_SOUND_VOLUME) > 0;
+            active = TlMix(voices, g_tlOut[i], TL_SOUND_VOLUME * Hd2Volume()) > 0;
             MMRESULT wr = write(out, &headers[i], sizeof headers[i]);
             if (wr != MMSYSERR_NOERROR) InterlockedExchange(&g_tlRefused, 1);
         }

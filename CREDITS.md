@@ -14,10 +14,13 @@ Cookie's Jar stands on other people's work. Thank you.
 | Helldrivers Warbond | **BeelzebubSDS** | https://www.nexusmods.com/helldivers2/mods/19345 |
 | Scope of Authority | **BeelzebubSDS** | https://www.nexusmods.com/helldivers2/mods/19110 |
 | More Plasma Stratagems | **HadePasianax** | https://www.nexusmods.com/helldivers2/mods/18532 |
+| DiverKit | **tanau4**, HellForge version by **BeelzebubSDS** | https://www.nexusmods.com/helldivers2/mods/16493 |
 
 BeelzebubSDS said yes to having both in this pack (23 December 2026). They made these mods, we did not. If you like them, tell them on their pages. Both bring Arrowhead's own warbonds to HellForge, so parts of them are Arrowhead's work.
 
 HadePasianax said yes to More Plasma Stratagems (24 December 2026). Its models and textures are by **Flash**, **TalismanH** and **Crusader555** and are exactly as they made them; the Orbital Plasma Barrage in it is by **BeelzebubSDS**. We changed one thing: the Edict grenade now closes bug holes and fabricators like the game's own impact grenade. Please do not upload this copy to Nexus: the author asked for that. The original lives on their page.
+
+tanau4 said yes to DiverKit (25 December 2026). BeelzebubSDS brought it to HellForge. We made it run on HellForge 0.5 and took one thing out: a hidden switch that turned off the check that you own what a preset equips. The original lives on tanau4's page.
 
 ## Rewritten by us from another player's mod
 
@@ -53,6 +56,7 @@ These mods play Helldivers 2's own recordings, cut and mixed again by us. The re
 | PLAS-3 Cerberus | Scorcher, Purifier, Epoch |
 | MLS-5H Hydra | Spear |
 | EXO-K Destrier | combat walker, Railgun, plasma rifles |
+| P-3 Triumvir | Senator, falling cartridge cases |
 
 ## Recordings from the Sonniss GDC audio bundles
 
@@ -69,23 +73,11 @@ The **EXO-K Destrier** also uses real recordings from the **Sonniss.com GDC Game
 | Bluezone Corporation | War Zone (Designed Explosions) |
 | Articulated Sounds | Boeing 737 Airplane Cockpit |
 
-The **P-3 Triumvir** is made of real recordings only, none of the game's own: its shot, its reload and its hammer. Thank you to:
-
-| Recorded by | Library | Used for |
-|---|---|---|
-| Pole Position Production | Barrett M98B .338 Lapua, Smith & Wesson M29 .44 Magnum, Remington 700 | shot |
-| Pole Position Production | Various Gun Foley & Handling, Colt M1911A1, Mauser K98k, Tokarev PPSh-41 | reload, hammer |
-| TS Sound | 12 Gauge Shotgun | shot, reload |
-| Gamemaster Audio | Gun Sound Pack | shot |
-| Fascinated Sound | The Gun Locker SFX Pack | shot |
-| FLYSOUND | Mosin Nagant | shot |
-| SculpTunes | Cartridges & Casings Shell | reload |
-
 The bundles: https://sonniss.com/gameaudiogdc
 
-These recordings stay the property of their makers and come under the Sonniss licence. They are here as part of these mods only: do not take them out and use or share them as sounds. Get the bundles from Sonniss instead.
+These recordings stay the property of their makers and come under the Sonniss licence. They are here as part of this mod only: do not take them out and use or share them as sounds. Get the bundles from Sonniss instead.
 
-The EXO-K's meltdown also uses a generator recording, and the Triumvir's hammer a few revolver clicks, from the USC sound effect archive (CC0): https://archive.org/details/usc-sound-effect-archive
+The EXO-K's meltdown also uses a generator recording from the USC sound effect archive (CC0): https://archive.org/details/usc-sound-effect-archive
 
 ## Numbers and ideas taken from other mods
 

@@ -181,7 +181,7 @@ if (-not $before) { Stop-WithMessage 'HellForge could not list your mods.' }
 $have = @{}
 foreach ($m in $before.mods) { $have[$m.id] = $m }
 $BondIds = @('giblett.helldrivers-warbond', 'giblett.scope-of-authority')      # made by BeelzebubSDS
-$GuestIds = $BondIds + @('hade.plasma-stratagems', 'cowboybingus.vanilla-plus-megapack', 'local.exo-stratagem-launcher', 'local.hf-shared-dispatcher')      # made by others
+$GuestIds = $BondIds + @('hade.plasma-stratagems', 'giblett.diverkit', 'cowboybingus.vanilla-plus-megapack', 'local.exo-stratagem-launcher', 'local.hf-shared-dispatcher')      # made by others
 $plan = @()
 foreach ($name in $order) {
     if ($name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { Stop-WithMessage "mods\order.txt holds an unexpected line: $name" }

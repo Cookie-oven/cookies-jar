@@ -1,10 +1,11 @@
 /* imp_sound.h (0.1.10): the Impaler's own sounds (sounds\<name>.wav in the mod's folder: port\impaler-model\sound\
  * make_demo_audio.py's takes, the user's G3 reload). Played through Windows, not the game's sound engine: only this
- * machine hears them, they have no place in the world, the game's volume sliders do not reach them (IMP_SOUND_VOLUME
- * does). A worker thread mixes up to 8 at once into one 44.1 kHz mono stream, 20 ms at a time; the game thread only
+ * machine hears them, they have no place in the world, the game's sliders count (hd2_volume.h), on top of IMP_SOUND_VOLUME.
+ * A worker thread mixes up to 8 at once into one 44.1 kHz mono stream, 20 ms at a time; the game thread only
  * puts a line in a queue. The mixer is the EXO-K's (exo_core.h 0.0.18), copied, with a stop: a sound can be faded out
  * (the charge, when the trigger is let go). */
 #include <mmsystem.h>
+#include "hd2_volume.h"      /* the game's own volume sliders */
 #include <stdio.h>
 #include <wchar.h>
 #include <math.h>
@@ -163,7 +164,7 @@ static DWORD WINAPI ImpSoundThread(void* unused)
             if (headers[i].dwFlags & WHDR_INQUEUE) continue;
             int fire = 0;
             for (int n = 0; n < IMP_MIX_VOICES; n++) fire |= voices[n].clip == IMP_SND_FIRE || voices[n].clip == IMP_SND_FIRE_MAX;
-            active = ImpMix(voices, g_impOut[i], IMP_SOUND_VOLUME) > 0;
+            active = ImpMix(voices, g_impOut[i], IMP_SOUND_VOLUME * Hd2Volume()) > 0;
             MMRESULT wr = write(out, &headers[i], sizeof headers[i]);
             if (wr != MMSYSERR_NOERROR) InterlockedExchange(&g_impRefused, 1);
             if (fire)

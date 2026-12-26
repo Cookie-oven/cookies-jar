@@ -5,6 +5,7 @@
 #ifndef BT_SOUND_H
 #define BT_SOUND_H
 #include <mmsystem.h>
+#include "hd2_volume.h"      /* the game's own volume sliders */
 #include <stdlib.h>
 #include <wchar.h>
 #define BT_SHOTS 6
@@ -116,7 +117,7 @@ static DWORD WINAPI BtSoundThread(void* unused)
         WaitForMultipleObjects(2, events, FALSE, INFINITE);
         for (LONG tail = g_btPlayTail; tail != g_btPlayHead;) { BtVoiceStart(voices, &g_btPlays[tail]); active = 1; tail = (tail + 1) % BT_MIX_QUEUE; InterlockedExchange(&g_btPlayTail, tail); }
         for (int i = 0; active && i < BT_MIX_BUFFERS; i++)
-            if (!(heads[i].dwFlags & WHDR_INQUEUE)) { active = BtMix(voices, block[i], BT_SOUND_VOLUME) > 0; write(out, &heads[i], sizeof heads[i]); }
+            if (!(heads[i].dwFlags & WHDR_INQUEUE)) { active = BtMix(voices, block[i], BT_SOUND_VOLUME * Hd2Volume()) > 0; write(out, &heads[i], sizeof heads[i]); }
     }
 }
 /* Once, when a Backtalk is first put on: the files are read before the first shot needs them. */

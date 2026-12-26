@@ -62,6 +62,9 @@ then sync your account in HellForge (Profile > Account sync). Until then its wea
 **[More Plasma Stratagems](https://www.nexusmods.com/helldivers2/mods/18532)** is made by **HadePasianax** and is here with their permission, with
 models and textures by **Flash**, **TalismanH** and **Crusader555**. It needs no warbond.
 
+**[DiverKit](https://www.nexusmods.com/helldivers2/mods/16493)** is made by **tanau4**, brought to HellForge by **BeelzebubSDS**, and is here with their permission. It saves
+your whole loadout as a preset and puts it on again with a double-click. It only equips what you have unlocked.
+
 **Vanilla Plus Megapack** is by **CowboyBingus**; **EXO Beacon Launcher** and **Shared Callback Manager** are by
 **enochlophobianumerophobia**. All three have an open licence. **One Truest Flag** and **Refresh Operations** are ideas by
 **fooguwu** and **ryanb** that we rewrote for HellForge. Yours, and you want it changed or gone? Tell us, we do it at once.
@@ -96,6 +99,6 @@ and remember we never ask you to run a file or to sign in anywhere.
 
 ## Licence and credits
 
-- Our code: GPL-3.0. Our art: CC BY-NC-SA 4.0. The sounds are reworked Helldivers 2 audio and stay Arrowhead's, but for recordings from the Sonniss GDC audio bundles in the EXO-K Destrier and the P-3 Triumvir. Details in [LICENSE-NOTES.md](LICENSE-NOTES.md).
+- Our code: GPL-3.0. Our art: CC BY-NC-SA 4.0. The sounds are reworked Helldivers 2 audio and stay Arrowhead's, but for recordings from the Sonniss GDC audio bundles in the EXO-K Destrier. Details in [LICENSE-NOTES.md](LICENSE-NOTES.md).
 - The mods made by others belong to their makers and are not under our licences.
 - Other people's work and who made it: [CREDITS.md](CREDITS.md).

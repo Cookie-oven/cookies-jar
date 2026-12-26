@@ -3,14 +3,15 @@
  *                         heat, so it is always at its top when the gun is; let go and it winds down (slower, lower, gone in 0.35 s).
  *   sounds\cerb_boom.wav  the explosion, at every lock of yours: it cuts the build-up off.
  * Both from port\plasma-minigun-model\sound\make_overheat.py. Played through Windows, not the game's sound engine, with the Hydra's
- * mixer (hy_sound.h, heard in game): only this machine hears them, the game's volume sliders do not reach them (CERB_LEAD_VOLUME and
- * CERB_BOOM_VOLUME do). 0.6.0 wrote an event of our bank into the nova's explosion row instead; the row it was made from has no sound
+ * mixer (hy_sound.h, heard in game): only this machine hears them, the game's sliders count (hd2_volume.h), on top of our own (CERB_LEAD_VOLUME and
+ * CERB_BOOM_VOLUME). 0.6.0 wrote an event of our bank into the nova's explosion row instead; the row it was made from has no sound
  * at all there, and nobody could say it was ever played: taken out again.
  * The game thread only leaves numbers (where the build-up should be, how many explosions there were); a worker thread mixes 20 ms at a
  * time. The build-up stops by itself when the game thread has said nothing for CS_STALE_MS (a loading screen, a hang). */
 #ifndef CERB_SOUND_H
 #define CERB_SOUND_H
 #include <mmsystem.h>
+#include "hd2_volume.h"      /* the game's own volume sliders */
 #include <stdio.h>
 #include <stdlib.h>
 #include <wchar.h>
@@ -126,7 +127,8 @@ static int CsMix(CsMixer* m, int16_t* out)
         if (!(m->boom + 1.0 < (double)b->frames)) { m->boom = -1.0; break; }
         sum[i] += CsAt(b, m->boom) * CERB_BOOM_VOLUME; m->boom += (double)b->rate;
     }
-    for (int i = 0; i < CS_BLOCK; i++) out[i] = (int16_t)(CsSoftClip(sum[i] / 32768.0f) * 32767.0f);
+    const float player = Hd2Volume();          /* the game's own sliders */
+    for (int i = 0; i < CS_BLOCK; i++) out[i] = (int16_t)(CsSoftClip(sum[i] * player / 32768.0f) * 32767.0f);
     return want > 0 || m->lead.gain > 0.0f || m->boom >= 0.0;
 }
 typedef MMRESULT (WINAPI* CsWaveOpen)(HWAVEOUT* out, UINT device, const WAVEFORMATEX* format, DWORD_PTR callback, DWORD_PTR instance, DWORD flags);

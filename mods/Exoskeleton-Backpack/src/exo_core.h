@@ -16,7 +16,7 @@
 
 typedef struct ExoSettings
 {
-    int key;             /* the toggle: a Windows virtual key code */
+    int key;             /* the toggle: 0 = the game's own backpack action (1.0.3), else a Windows virtual key code */
     char key_name[16];
     int route;           /* how the boost is applied: 1 the Helldiver's speed fields, 2 (0.0.47) as 1 but jog and sprint through the
                           * game's bonus lookup, for your Helldiver only, 3 a velocity push, 0 nothing */
@@ -130,7 +130,7 @@ typedef struct ExoSettings
 static void ExoDefaults(ExoSettings* s)
 {
     memset(s, 0, sizeof *s);
-    s->key = 'T'; snprintf(s->key_name, sizeof s->key_name, "T");
+    s->key = 0; snprintf(s->key_name, sizeof s->key_name, "BACKPACK");   /* 1.0.3 */
     s->route = 1;
     s->speed = 1.33f; s->sprint_speed = 1.33f; s->aim_speed = 1.33f; s->push_cap = 9.0f;
     s->drain = 4.0f; s->drain_sprint = 1.0f; s->drain_aim = 1.0f; s->refill = 2.5f; s->restart = 15.0f; s->spin = 0.15f;
@@ -280,6 +280,7 @@ static int ExoParse(ExoSettings* s, const char* text, char* bad, size_t badSize)
         {
             int vk = ExoKey(value);
             if (vk) { s->key = vk; snprintf(s->key_name, sizeof s->key_name, "%s", value); known = 1; }
+            else if (_stricmp(value, "BACKPACK") == 0) { s->key = 0; snprintf(s->key_name, sizeof s->key_name, "BACKPACK"); known = 1; }   /* 1.0.3 */
         }
         else if (strcmp(name, "route") == 0) { int r = atoi(value); if (r >= 0 && r <= 3) { s->route = r; known = 1; } }
         else if (strcmp(name, "jump_detect") == 0) { int d = atoi(value); if (d >= 1 && d <= 3) { s->jump_detect = d; known = 1; } }

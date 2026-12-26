@@ -1,6 +1,6 @@
-/* B/AR-23 Backtalk (cookie.backtalk) 0.4.2: a backpack with a self-aiming Liberator on a folding arm. HellForge, game build 25480438.
+/* B/AR-23 Backtalk (cookie.backtalk) 0.4.5: a backpack with a self-aiming Liberator on a folding arm. HellForge, game build 25480438.
  *
- * DESIGN.md stage 4: the arm unfolds when you press the backpack key, picks the nearest enemy all around you that it can see, follows it,
+ * DESIGN.md stage 4: the arm unfolds when you use your backpack (the game's own action, any key), picks the nearest enemy all around you that it can see, follows it,
  * marks it with an orange rhombus and fires short bursts at it. With nothing to aim at it looks round. Empty or lying down: it folds.
  *
  *   pack       our own entity, a copy of the Recoilless Rifle's backpack (no use of its own), own unit cookie/backtalk/pack
@@ -25,7 +25,7 @@
 #include "bt_drive.h"
 #include "hd2_ground_icon.h"
 
-#define BT_VERSION "0.4.3"
+#define BT_VERSION "0.4.5"
 #define SUPPORT_HELLPOD 0x73F8498BFFDCF415ull
 #define JUMP_RACK 0x61353DF120F27732ull            /* the Jump Pack's hellpod rack: one item */
 #define AVATAR_RESOURCE 0x4D1C334D294DFA97ull      /* a Helldiver */
@@ -39,7 +39,7 @@ static HfEntityDef g_packDef, g_rackDef;
 static HfEditorEntity g_editorEntities[2];
 static uint64_t g_payload[2];
 static uint32_t g_stratagem;
-static int g_dataIn, g_buildOk, g_keyWas = 1;
+static int g_dataIn, g_buildOk;
 static uint32_t g_wornWas, g_damage;
 static HgiSlot g_iconGround = HGI_SLOT(BT_ICON_GROUND, HF_ENTITY_RECOILLESS_RIFLE_BACKPACK);
 static HgiSlot g_iconWorn = HGI_SLOT(BT_ICON_WORN, HF_ENTITY_RECOILLESS_RIFLE_BACKPACK);
@@ -106,13 +106,6 @@ static int RoundsIn(HfMod* mod, uint32_t pack, uintptr_t* where)
         !Rd(mod, *where = (uintptr_t)amounts + (uintptr_t)di * 8u, &have, 4) || have > 999u) return -1;
     return (int)have;
 }
-static int KeyDown(void)
-{
-    DWORD id = 0;
-    GetWindowThreadProcessId(GetForegroundWindow(), &id);
-    return id == GetCurrentProcessId() && (GetAsyncKeyState(BT_KEY) & 0x8000) != 0;
-}
-
 /* 1 while the pack on your back leans as when you lie, dive or are thrown about (the render step reads its place). */
 static int Lying(float dt)
 {
@@ -123,34 +116,34 @@ static int Lying(float dt)
     if (since > (lying ? BT_STAND_S : BT_LIE_S)) { lying = !lying; since = 0; }
     return lying;
 }
-/* Every game update. `down`: the switch is held. Split from Tick for the offline test. */
-static void Update(HfMod* mod, int mission, int down, float dt)
+/* Every game update. `presses`: how often you used your backpack, -1 = ask the game (Tick); the offline test gives its own. */
+static void Update(HfMod* mod, int mission, int presses, float dt)
 {
     const HfApi* hf = HF_API(mod);
-    static int unread, presses, whyWas, whys;
+    static int unread, lines, whyWas, whys;
     if (!mission || !g_dataIn || !BtReady(mod, g_buildOk))
-    { InterlockedExchange(&g_btLive, 0); InterlockedExchange(&g_btPack, 0); InterlockedExchange(&g_btOn, 0); InterlockedExchange(&g_btOut, 0); InterlockedExchange(&g_btRounds, -1); g_wornWas = 0; g_keyWas = 1; BtEyes(0, dt); BtFireForget(); return; }
+    { InterlockedExchange(&g_btLive, 0); InterlockedExchange(&g_btPack, 0); InterlockedExchange(&g_btOn, 0); InterlockedExchange(&g_btOut, 0); InterlockedExchange(&g_btRounds, -1); g_wornWas = 0; BtKeyPresses(0); BtEyes(0, dt); BtFireForget(); return; }
     uint32_t me = MyHelldiver(mod), pack = WornPack(mod, me); uintptr_t where = 0;
-    int rounds = pack ? RoundsIn(mod, pack, &where) : -1, why = 0, left;
+    int rounds = pack ? RoundsIn(mod, pack, &where) : -1, why = 0, left, used = BtKeyPresses(me);
+    if (presses < 0) presses = used;
     if (pack != g_wornWas)                  /* put on, taken off, swapped, died: it always starts switched off */
     {
         InterlockedExchange(&g_btOn, 0);
-        if (pack) hf->log(mod, "on your back: Backtalk %u, %d rounds. Press " BT_KEY_NAME " to unfold it", pack, rounds);
+        if (pack) hf->log(mod, "on your back: Backtalk %u, %d rounds. Use your backpack to unfold it", pack, rounds);
         else hf->log(mod, "Backtalk %u left your back", g_wornWas);
         g_wornWas = pack; g_iconWorn.next = g_iconGround.next = 0.0;
-        g_keyWas = 1;                       /* a key already held does not count */
+        presses = 0;                        /* a press from before it was on does not count */
         if (pack) BtSoundStart(mod); else BtFxStop();
     }
     if (pack && rounds < 0 && unread++ < 4) hf->log(mod, "Backtalk %u: its count does not read: the display stays as it is", pack);
     if (pack) BtFxLoad(mod, dt);
     InterlockedExchange(&g_btPack, (LONG)pack); InterlockedExchange(&g_btLive, 1);
-    if (pack && down && !g_keyWas)
+    if (pack && presses & 1)
     {
         LONG on = !g_btOn;
         InterlockedExchange(&g_btOn, on);
-        if (presses++ < 60) hf->log(mod, "switched %s", on ? "ON" : "OFF");
+        if (lines++ < 60) hf->log(mod, "switched %s by your backpack action", on ? "ON" : "OFF");
     }
-    g_keyWas = down;
     if (pack && g_btOn) why = rounds == 0 ? 1 : Lying(dt) ? 2 : 0;       /* switched on, but folded for now */
     if (why != whyWas && whys++ < 100) hf->log(mod, "%s", why == 1 ? "empty: it folds until a supply box fills it" : why ? "you lie down or are thrown about: it folds" : "it may come out again");
     whyWas = why;
@@ -170,7 +163,7 @@ static void Tick(HfMod* mod, float dt, void* user)
     static double clock;
     (void)user;
     if (dt > 0.0f && dt < 5.0f) clock += dt;
-    Update(mod, HF_API(mod)->game_state(mod) == HF_STATE_MISSION, KeyDown(), dt);
+    Update(mod, HF_API(mod)->game_state(mod) == HF_STATE_MISSION, -1, dt);
     BtMarkKeep(mod); BtSoundTell(mod);
     if (g_dataIn && g_pack != 0) hgi_set(mod, g_wornWas ? &g_iconWorn : &g_iconGround, (uint64_t)g_pack, clock);
 }

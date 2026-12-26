@@ -30,6 +30,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <mmsystem.h>   /* the types of waveOut (0.0.18); the functions are looked up when the first sound plays */
+#include "hd2_volume.h"      /* 1.0.4: the game's own volume sliders */
 #include "hellforge_mod.h"
 #include "cookie_overlay.h"
 #include "config.h"
@@ -219,6 +220,7 @@ static uint32_t BackpackOf(uint32_t avatar)
     return U32(records + (uintptr_t)index * 0x30u + 0x0Cu, 0);
 }
 
+#include "exo_key.h"      /* 1.0.3: the switch, the game's own backpack action: KeyHook / KeyPressed */
 #include "exo_frames.h"   /* 0.0.48: the frames' driver (Attach Proof's, moved in): FramesInit / FramesTick / FramesOut */
 #include "exo_squat_draw.h"   /* 0.0.53: the jump's squat drawn on your bones: SdTick / SdBegin / SdJumped */
 static void SquatAnimLaunch(void);   /* 0.0.68: below, after the jump */
@@ -975,8 +977,8 @@ static void Bar(int worn)
 /* Our own WAV files (the mod folder's sounds/<name>.wav; _tools/exo-sound-sketches/make_cue_takes.py makes the cues
  * (0.0.20: motors and latches from the game's walker; the beeps of _tools/make_exo_sounds.py are gone),
  * _tools/exo-sound-sketches/make_walker_clips.py the movement), played through Windows and not through the game's sound
- * engine: only this machine hears them, they have no place in the world, and the game's volume sliders do not reach
- * them (`volume` in the settings does). 0.0.18: Windows' PlaySound played one at a time; now a worker thread mixes up to
+ * engine: only this machine hears them, they have no place in the world, and the game's mixer does not carry
+ * them: 1.0.4 reads its sliders (hd2_volume.h) and `volume` in the settings counts on top. 0.0.18: Windows' PlaySound played one at a time; now a worker thread mixes up to
  * EXO_MIX_VOICES of them (exo_core.h) into one waveOut stream, 20 ms at a time. The game thread only puts a line in a
  * queue and never waits for a sound. */
 typedef MMRESULT (WINAPI* ExoWaveOpen)(HWAVEOUT* out, UINT device, const WAVEFORMATEX* format, DWORD_PTR callback, DWORD_PTR instance, DWORD flags);
@@ -1056,7 +1058,7 @@ static DWORD WINAPI SoundThread(void* unused)
         for (int i = 0; active && i < EXO_MIX_BUFFERS; i++)
         {
             if (headers[i].dwFlags & WHDR_INQUEUE) continue;
-            active = ExoMix(voices, EXO_MIX_VOICES, g_clips, g_mixOut[i], EXO_MIX_BLOCK, (float)g_soundVolume / 1000.0f) > 0;
+            active = ExoMix(voices, EXO_MIX_VOICES, g_clips, g_mixOut[i], EXO_MIX_BLOCK, (float)g_soundVolume / 1000.0f * Hd2Volume()) > 0;
             if (write(out, &headers[i], sizeof headers[i]) != MMSYSERR_NOERROR) InterlockedExchange(&g_soundRefused, 1);
             else InterlockedIncrement(&g_soundBuffers);
         }
@@ -3648,6 +3650,7 @@ static void Tick(HfMod* mod, float dt, void* user)
     DustSetup();   /* 0.0.86 */
     AttrHook();    /* 0.0.39 */
     LocoHook();    /* 0.0.62 */
+    KeyHook();     /* 1.0.3 */
     StatusHook();  /* 0.0.87 */
     FxHook();      /* 0.0.71 */
     IconAskHook(); /* 0.0.43 */
@@ -3656,9 +3659,10 @@ static void Tick(HfMod* mod, float dt, void* user)
     MarkerFix();   /* 0.0.50 */
     Hunt();
     { int inMission = hf->game_state(mod) == HF_STATE_MISSION; SdTick(inMission ? g_avatar : 0, inMission ? g_otherPlayers : 0); }   /* 0.0.53: the link log; what hangs on the Helldivers; 0.0.55: + players */
-    if (hf->game_state(mod) != HF_STATE_MISSION) { FramesOut(); AnimTick(0, 0); Idle(dt, "EXO-K: waiting for a mission"); return; }
+    if (hf->game_state(mod) != HF_STATE_MISSION) { KeyPressed(0); FramesOut(); AnimTick(0, 0); Idle(dt, "EXO-K: waiting for a mission"); return; }
 
     uint32_t avatar = LocalAvatar();
+    int action = KeyPressed(avatar);   /* 1.0.3: heard every update, so nothing waits for later */
     if (g_elapsed >= g_nextOthers)   /* 0.0.54: the EXO-K on the other players' backs, for their frames */
     {
         uint32_t av[FR_OTHERS], pk[FR_OTHERS];
@@ -3683,7 +3687,7 @@ static void Tick(HfMod* mod, float dt, void* user)
         int worn = pack != 0 && ResourceOf(pack) == g_pack;
         if (worn != g_worn || (worn && pack != g_packEntity))
         {
-            if (worn) Log("the EXO-K is on your back (entity %u), battery %.0f%%: %s toggles the boost", pack, (double)g_state.charge, g_set.key_name);
+            if (worn) Log("the EXO-K is on your back (entity %u), battery %.0f%%: %s toggles the boost", pack, (double)g_state.charge, g_set.key ? g_set.key_name : "your backpack key");
             else Log("the EXO-K left your back");
             g_packAbility = 0; g_packAbilityActive = 0; g_packAbilityReads = 0;   /* another pack, another ability record */
             g_wornAt = g_elapsed;
@@ -3699,8 +3703,8 @@ static void Tick(HfMod* mod, float dt, void* user)
     FramesTick(avatar, g_worn ? g_packEntity : 0);   /* 0.0.48: the frames follow you while the EXO-K is on your back */
     AnimTick(avatar, g_worn);   /* 0.0.51 */
 
-    int down = g_worn && Focused() && KeyDown(g_set.key);
-    int pressed = down && !g_keyWas;
+    int down = g_set.key != 0 && g_worn && Focused() && KeyDown(g_set.key);   /* a fixed key, if the settings name one */
+    int pressed = g_set.key != 0 ? down && !g_keyWas : g_worn && action;
     g_keyWas = down;
     float v[3] = {0, 0, 0};
     int haveV = g_worn && VelocityOf(avatar, v);
@@ -3966,7 +3970,7 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* api, HfMod* mod)
     if (hf_on_game_thread(mod, Tick, NULL) != 0)
         hf->log(mod, "the game thread could not be hooked: the pack is a plain Jump Pack copy, without boost, battery or measuring");
     hf->log(mod, "EXO-K %s: stratagem %u (%s, picker heading %u), pack %016llx, rack %016llx, toggle %s", EXO_VERSION, g_type, EXO_CODE, s.selection_category,
-        (unsigned long long)g_pack, (unsigned long long)g_rack, g_set.key_name);
+        (unsigned long long)g_pack, (unsigned long long)g_rack, g_set.key ? g_set.key_name : "your backpack key");
     Status("EXO-K: waiting for a mission");
     return 0;
 }

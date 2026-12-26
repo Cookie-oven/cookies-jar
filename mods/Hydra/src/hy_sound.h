@@ -1,11 +1,12 @@
 /* hy_sound.h (0.6.3): the Hydra's lock-on sounds: the FAF-14 Spear's own, remastered (sounds\lock_*.wav, made by
  * port\smart-rocket-launcher-model\sound\make_lock_remaster.py). Played through Windows, not the game's sound engine: only
- * this machine hears them, the game's volume sliders do not reach them (HY_SOUND_VOLUME does). The mixer is the Impaler's
+ * this machine hears them, the game's sliders count (hd2_volume.h), on top of HY_SOUND_VOLUME. The mixer is the Impaler's
  * (imp_sound.h), with a loop added: the game thread only puts a hit in a queue and says which loop should run (none, scan,
  * hold); a worker thread mixes 20 ms at a time. The loop stops by itself when the game thread has not said so again for
  * HY_SND_STALE_MS (a loading screen, a hang), so it can never drone on. */
 #pragma once
 #include <mmsystem.h>
+#include "hd2_volume.h"      /* the game's own volume sliders */
 #include <stdio.h>
 #include <stdlib.h>
 #include <wchar.h>
@@ -173,7 +174,7 @@ static DWORD WINAPI HySoundThread(void* unused)
         for (int i = 0; active && i < HY_MIX_BUFFERS; i++)
         {
             if (headers[i].dwFlags & WHDR_INQUEUE) continue;
-            active = HyMix(&mixer, HyLoopWanted(GetTickCount64()), block[i], HY_SOUND_VOLUME);
+            active = HyMix(&mixer, HyLoopWanted(GetTickCount64()), block[i], HY_SOUND_VOLUME * Hd2Volume());
             if (write(out, &headers[i], sizeof headers[i]) != MMSYSERR_NOERROR) { InterlockedExchange(&g_sndRefused, 1); active = 0; }
         }
     }

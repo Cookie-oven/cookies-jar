@@ -4,6 +4,7 @@
 #ifndef BH_SOUND_H
 #define BH_SOUND_H
 #include <mmsystem.h>
+#include "hd2_volume.h"      /* the game's own volume sliders */
 #include <stdlib.h>
 #include <wchar.h>
 #define BH_CLIPS 6
@@ -113,7 +114,7 @@ static DWORD WINAPI BhSoundThread(void* unused)
         WaitForMultipleObjects(2, events, FALSE, INFINITE);
         for (LONG tail = g_bhPlayTail; tail != g_bhPlayHead;) { BhVoiceStart(voices, &g_bhPlays[tail]); active = 1; tail = (tail + 1) % BH_MIX_QUEUE; InterlockedExchange(&g_bhPlayTail, tail); }
         for (int i = 0; active && i < BH_MIX_BUFFERS; i++)
-            if (!(heads[i].dwFlags & WHDR_INQUEUE)) { active = BhMix(voices, block[i], BH_SOUND_VOLUME) > 0; write(out, &heads[i], sizeof heads[i]); }
+            if (!(heads[i].dwFlags & WHDR_INQUEUE)) { active = BhMix(voices, block[i], BH_SOUND_VOLUME * Hd2Volume()) > 0; write(out, &heads[i], sizeof heads[i]); }
     }
 }
 /* Once, when a Backhand is first put on: the files are read before the first shot needs them. */

@@ -25,7 +25,7 @@
 /* The gun (DESIGN: USER 200 rounds, 2 magazines; slow-ish fire) */
 #define AD_CAPACITY 200u
 #define AD_SPARE_MAGS 1u     /* one in the gun, one spare (USER "2 mags"); the spare-magazine fields are "unverified" in the SDK: logged */
-#define AD_RPM 300.0f        /* every fire mode (the MG-206: 450 / 600 / 750) */
+#define AD_RPM 300.0f        /* its only fire rate (the MG-206: a choice of 450 / 600 / 750) */
 
 /* The round: our own copy of the JAR-5 Dominator's (row 177), with our own damage and blast */
 #define AD_SPEED0 120.0f     /* m/s as it leaves the barrel (the row's speed) */

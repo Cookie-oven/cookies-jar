@@ -78,6 +78,6 @@
 #define BH_SAFE_MS 500u                    /* our own blasts spare every Helldiver this long after they go off */
 #define BH_ROCKET_PACKAGE 0x11BBDF8CE39E5FC5ull      /* the Rocket Sentry's: what our rocket and its blast look like (HellForge's references.json) */
 
-/* Its launches (sounds\launch_*.wav). The game's sliders do not reach them: this is their volume, 0..1. 0 below: silent. */
+/* Its launches (sounds\launch_*.wav). The game's sliders count on top of this (hd2_volume.h): this is their volume, 0..1. 0 below: silent. */
 #define BH_OWN_SOUNDS 1
 #define BH_SOUND_VOLUME 0.40f

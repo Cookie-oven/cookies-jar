@@ -60,9 +60,11 @@ Some mods use another one:
 
 **More Plasma Stratagems** is HadePasianax's mod. A newer version than ours stays; an older one is replaced and goes into the backup. Its two extra settings (mortar charge, barrage grouping) only show in the MODS menu if you also have Bingus Shared Loader; everything else works without it. Do not want it: `install.cmd -Skip More-Plasma-Stratagems`.
 
+**DiverKit** is tanau4's mod, brought to HellForge by BeelzebubSDS. A newer version than ours stays; an older one is replaced and goes into the backup. Your presets stay as they are. Do not want it: `install.cmd -Skip DiverKit`.
+
 **The game crashes when you select an operation?** Switch off Chef Shared Loader and Bingus Shared Loader if you have them. One player's crash went away with both of them and HellForge's own Vanilla Plus off; which of them causes it is not known yet. Nothing in this pack needs the two loaders, but your own Lua mods may.
 
-**Do not run both:** the Lua versions of One Truest Flag, Refresh Operations or the Vanilla Plus Megapack beside the ones here; or our `Utility-Slot` and MajorXAce's Utility Support Slot do the same job. `Explosives-Library-Fix` has the same id as hade's Explosives Library, so it takes its place; `undo.cmd` brings yours back.
+**Do not run both:** the Lua versions of DiverKit, One Truest Flag, Refresh Operations or the Vanilla Plus Megapack beside the ones here; or our `Utility-Slot` and MajorXAce's Utility Support Slot do the same job. `Explosives-Library-Fix` has the same id as hade's Explosives Library, so it takes its place; `undo.cmd` brings yours back.
 
 ## The backup, and going back
 
@@ -98,6 +100,6 @@ Without any script: close the game and HellForge, delete the folders of our mods
 
 - Code: GPL-3.0. Use it and change it; share your version under the same licence, with its source.
 - Our models, textures and icons, where they are not built from the game's files: CC BY-NC-SA 4.0. Credit "Cookie", not for money, same licence.
-- Sounds are reworked from the game and stay Arrowhead's. Those of the EXO-K Destrier also contain Sonniss recordings, and those of the P-3 Triumvir are made of them; they stay their makers'. We cannot give you rights to either.
-- The two warbond mods are BeelzebubSDS's and More Plasma Stratagems is HadePasianax's: ask them, not us. `One-Truest-Flag` and `Refresh-Operations` are our code from fooguwu's and ryanb's mods: ask them too.
+- Sounds are reworked from the game and stay Arrowhead's. Those of the EXO-K Destrier also contain Sonniss recordings, which stay their makers'. We cannot give you rights to either.
+- The two warbond mods are BeelzebubSDS's and More Plasma Stratagems is HadePasianax's, DiverKit is tanau4's: ask them, not us. `One-Truest-Flag` and `Refresh-Operations` are our code from fooguwu's and ryanb's mods: ask them too.
 - Parts made by others keep their own licence: see CREDITS.md and LICENSE-NOTES.md.

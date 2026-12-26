@@ -1,0 +1,10 @@
+﻿{
+  "format": 1,
+  "id": "giblett.diverkit",
+  "name": "DiverKit",
+  "version": "8.14.38-cookie.3",
+  "description": "Loadout presets on the pre-mission Equipment screen and in the ship Armory: save, name, reorder, randomize and apply full loadouts (weapons, armor, stratagems, booster, title, player card, character, vehicle skins). Presets only equip what you have unlocked. Original DiverKit by tanau4, HellForge port by BeelzebubSDS, adapted to HellForge 0.5 by Cookie. Works with HD2 Transmog Foundation (HellForge), so presets keep Transmog armor variants. Built by HellForge from the included source.",
+  "icon": "icon.png",
+  "gameplay": true,
+  "code": { "dll": "diverkit.dll", "sdk": 7, "prebuilt": false }
+}

@@ -1,10 +1,9 @@
 # EXO-K settings. Save this file while the game runs: the mod rereads it within a second (the log says "settings reloaded").
 # One "name = value" per line. Anything after # is a comment. A value outside its safe range is pulled into it.
 
-# The toggle key: a letter or digit, F1..F12, CAPSLOCK, MOUSE3, MOUSE4, MOUSE5.
-# 0.0.39: 4, your Backpack Function key (your bindings: 4 does only that; grenades are on P). The game sees the press too:
-# if 4 ever makes the pack hop, go back to T.
-key = 4
+# The switch. BACKPACK = the game's own backpack action, on whatever key or controller button you have set for it in the
+# game (its default is 5). Or name a fixed key instead: a letter or digit, F1..F12, CAPSLOCK, MOUSE3, MOUSE4, MOUSE5.
+key = BACKPACK
 
 # How the boost is applied. 1 = the Helldiver's speed fields (the first test showed they apply at once).
 # 2 = (0.0.47) as 1, but jog and sprint go through the game's own bonus lookup for your Helldiver only (the way the
@@ -286,7 +285,7 @@ icon_log = 1
 # 1.0.0, the set you picked: the frame moves with its walker servos and steps under tank metal (hatches, gears); a diesel
 # starts (on), runs down (off), catches again (ready); the alarms (low, over_warn, over_alarm) and refused are the old ones.
 # Rebuilt by _tools\exo-sound-sketches\glowup; the files of 0.0.92 are in its before-1.0.0 folder.
-# volume is 0 .. 1; the game's own volume sliders do not reach these sounds.
+# volume is 0 .. 1; the game's own master and effects volume count on top (1.0.4).
 sounds = 1
 volume = 0.6
 # 0.0.63: the jump's launch sound against the others (1 = as the file is; 1.6 = about 4 dB louder; up to 3).

@@ -87,7 +87,7 @@
 /* 0.7.0 (user 2026-12-21: "explosion sound and maybe a lead up to it"): played by the mod itself (src/cerb_sound.h) */
 #define CERB_OVERHEAT_SOUND 1              /* 1: a build-up from White Heat to the lock and an explosion at the lock; 0: neither */
 #ifndef CERB_LEAD_VOLUME
-#define CERB_LEAD_VOLUME 0.65f             /* 0..1; the game's sliders do not reach them. 0.65: as loud as the Impaler's charge */
+#define CERB_LEAD_VOLUME 0.65f             /* 0..1; the game's sliders count on top of this (hd2_volume.h). 0.65: as loud as the Impaler's charge */
 #define CERB_BOOM_VOLUME 0.75f             /* as loud as the Impaler's blast; the explosion is a heavier Epoch impact (user 2026-12-22) */
 #endif
 

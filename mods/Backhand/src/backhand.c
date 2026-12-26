@@ -26,7 +26,7 @@
 #include "bh_drive.h"
 #include "hd2_ground_icon.h"
 
-#define BH_VERSION "0.3.2"
+#define BH_VERSION "0.3.3"
 #define SUPPORT_HELLPOD 0x73F8498BFFDCF415ull
 #define JUMP_RACK 0x61353DF120F27732ull            /* the Jump Pack's hellpod rack: one item */
 #define AVATAR_RESOURCE 0x4D1C334D294DFA97ull      /* a Helldiver */

@@ -174,4 +174,4 @@
  * A hum while a target is being locked (0.6.4: silent when there is none to lock), a hit at each lock (MULTI TARGET: a step higher each, the full one at the
  * last), the blipping tone while locked, a falling one when the last lock is lost with its target alive. Only you hear them. */
 #define HY_OWN_SOUNDS 1
-#define HY_SOUND_VOLUME 0.4f        /* 0..1 (0.6.3: 0.8, the user: "kinda loud"; 0.4 is 6 dB less); the game's sliders do not reach them */
+#define HY_SOUND_VOLUME 0.4f        /* 0..1 (0.6.3: 0.8, the user: "kinda loud"; 0.4 is 6 dB less); the game's sliders count on top of this (hd2_volume.h) */

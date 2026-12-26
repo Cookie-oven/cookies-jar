@@ -21,11 +21,7 @@
 #define BT_ICON_GROUND "cookie/backtalk/icons/ground_pack"
 #define BT_ICON_WORN "cookie/backtalk/icons/worn_pack"
 
-/* The switch: the number 4 above the letters = the user's own backpack key (0.1.2; the game's default is 5, which 0.1.1 used. The game
- * keeps it as BackpackFunction in its input settings file). If you move it in the game, put the new key's Windows code and name here.
- * It is read only in a mission, with the game's window in front and the Backtalk on your back. */
-#define BT_KEY 0x34
-#define BT_KEY_NAME "4"
+/* The switch: the game's own backpack action, on whatever key or button you set it to (bt_key.h). Up to 0.4.3 it was the key 4, fixed. */
 
 /* The ammunition the pack holds; shown on its display. Red from this share down. */
 #define BT_FULL 420u
@@ -65,6 +61,6 @@
 #define BT_STAND_AT 45.0f
 #define BT_STAND_S 0.50f
 
-/* Its own shots (sounds\*.wav). The game's sliders do not reach them: this is their volume, 0..1. 0 below: silent. */
+/* Its own shots (sounds\*.wav). The game's sliders count on top of this (hd2_volume.h): this is their volume, 0..1. 0 below: silent. */
 #define BT_OWN_SOUNDS 1
 #define BT_SOUND_VOLUME 0.40f

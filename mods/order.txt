@@ -36,6 +36,7 @@ Expendable-Leadwall
 Exosuit-Heavy-Armor
 Exoskeleton-Backpack
 EXO-Beacon-Launcher
+DiverKit
 Directional-Shield-Primaries
 Cookie-Overlay
 Cerberus

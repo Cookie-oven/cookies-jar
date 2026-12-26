@@ -195,8 +195,9 @@ static int EnsureRound(HfMod* mod, const char* when)
     if (AD_RPM > 0.0f)
     {
         float was[3] = {gun->fire_rate[0], gun->fire_rate[1], gun->fire_rate[2]}; int changed = 0;
-        for (int k = 0; k < 3; k++) if (gun->fire_rate[k] > 0.0f && gun->fire_rate[k] != AD_RPM) { gun->fire_rate[k] = AD_RPM; changed = 1; }
-        if (changed && rateSaid++ < 4) hf->log(mod, "%s: fire rate was %.0f / %.0f / %.0f rounds a minute; now %.0f in each mode", when, (double)was[0], (double)was[1], (double)was[2], (double)AD_RPM);
+        /* only the middle slot, as the stock guns with one rate: the weapon menu then has no fire rate choice (0.6.3) */
+        for (int k = 0; k < 3; k++) { float want = k == 1 ? AD_RPM : 0.0f; if (gun->fire_rate[k] != want) { gun->fire_rate[k] = want; changed = 1; } }
+        if (changed && rateSaid++ < 4) hf->log(mod, "%s: fire rate was %.0f / %.0f / %.0f rounds a minute; now %.0f, no choice in the menu", when, (double)was[0], (double)was[1], (double)was[2], (double)AD_RPM);
     }
     if (AD_SMALL_FLASH && hf->load_package(mod, ROUND_PACKAGE) == HF_PACKAGE_RESIDENT)
     {
@@ -1379,7 +1380,7 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
         s.editor_like = HF_STRATAGEM_MG206_HEAVY_MACHINE_GUN; s.editor_entities = g_editorEntities;
         g_stratagem = hf->add_stratagem(mod, &s);
     }
-    hf->log(mod, "MG-93 Auditor 0.6.2 (own model %s, drum %s): weapon %016llx, rack %016llx, stratagem type %u (0: not added, code " AD_CODE "); round %u, blast %u, damage %u / %u; game build %s",
+    hf->log(mod, "MG-93 Auditor 0.6.3 (own model %s, drum %s): weapon %016llx, rack %016llx, stratagem type %u (0: not added, code " AD_CODE "); round %u, blast %u, damage %u / %u; game build %s",
         AD_OWN_MODEL ? "on" : "off", AD_DRUM ? "on" : "off", (unsigned long long)g_weapon, (unsigned long long)g_rack, g_stratagem, g_round, g_blast, g_dmgDirect, g_dmgBlast,
         g_buildOk ? "as expected: rounds are steered" : "NOT " AD_GAME_BUILD ": nothing is steered, the rounds fly straight");
     if (g_stratagem == 0) return 1;

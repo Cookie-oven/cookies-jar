@@ -26,7 +26,7 @@
 #include "hd2_ground_icon.h"
 #include "ms_enemies.h"
 
-#define MS_VERSION "1.0.6"
+#define MS_VERSION "1.0.7"
 #define SUPPORT_HELLPOD 0x73F8498BFFDCF415ull      /* the support-weapon hellpod (the Recoilless Rifle's) */
 #define RECOILLESS_RACK 0xDDEE9646723E09D3ull      /* weapon_rack_recoilless_rifle: the rifle and its backpack */
 #define AVATAR_RESOURCE 0x4D1C334D294DFA97ull      /* a Helldiver */

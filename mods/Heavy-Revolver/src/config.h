@@ -1,7 +1,7 @@
 /* Heavy revolver: the numbers worth tuning. All of them go on the gun's OWN records and rows (own_all copy of the P-4 Senator,
  * own bullet, own damage): no other weapon reads them. The numbers are the demo's (our-mods/Breacher-50cal). */
 #pragma once
-#define RV_VERSION "0.3.8"
+#define RV_VERSION "0.3.9"
 #define RV_OWN_SOUND 1                    /* our own heavy shot sound; 0: the Senator's */
 #define RV_DESIGNATION "P-3"
 #define RV_NAME "Triumvir"

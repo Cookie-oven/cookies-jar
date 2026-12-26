@@ -35,7 +35,7 @@
 #define IMP_GAUGE_TEST_KEY 0x24           /* Home (the hand test is off) */
 #define IMP_CHARGE_SPIN 1                 /* 1: the dart and its ring in the breech turn, faster as the charge rises */
 #define IMP_OWN_SOUNDS 1                  /* 0.1.10: our WAVs (sounds\*.wav) play: charge, full charge, warning, fire, full fire, reload */
-#define IMP_SOUND_VOLUME 0.8f             /* their volume, 0..1 (the game's sliders do not reach them) */
+#define IMP_SOUND_VOLUME 0.8f             /* their volume, 0..1 (the game's sliders count on top of this (hd2_volume.h)) */
 #define IMP_MUTE_EPOCH_SOUNDS 1           /* 1: our gun's own records lose the Epoch's firing events */
 #define IMP_RAILGUN_CROSSHAIR 1           /* 1: our gun's third-person crosshair type = the RS-422 Railgun's (WeaponData +0x190, unverified; logged) */
 #define IMP_CHARGE_ONE_TAKE 1            /* 1: impaler_charge_normal.wav is one continuous 6.6 s charge (take A, made for the 1.5 / 3.0 / 4.5 / 6.5 s timeline) */
