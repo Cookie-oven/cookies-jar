@@ -12,6 +12,7 @@ a{color:#2f3a22}a:focus-visible,button:focus-visible{outline:3px solid #b23a2a;o
 .nav a{display:block;padding:13px 20px;border-bottom:1px dotted #9c9a84;color:#3b3d2e;text-decoration:none}
 .nav a:hover{background:#cfc8b0}.nav a.on{background:#2f3a22;color:#f3edd9;border-bottom-color:#2f3a22}
 .nav i{font:11px/1 Consolas,monospace;font-style:normal;border:1px solid currentColor;padding:1px 5px;margin-left:6px}
+.outs{display:inline-flex;gap:10px}
 .sys{margin:10px 16px 0;border:2px solid #3b3d2e;background:#f4efe1;padding:10px 12px;font:11.5px/1.6 Consolas,monospace;color:#3d3f31}
 .sys.dc{margin-top:auto;font-size:13.5px;line-height:1.5;color:#26271f;padding:12px 14px 13px;overflow-wrap:anywhere}.sys.dc b{margin-bottom:7px}
 .sys b{display:block;font:900 10.5px/1 Arial,sans-serif;letter-spacing:.12em;color:#b23a2a;margin:2px 0 3px}
