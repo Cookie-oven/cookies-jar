@@ -23,10 +23,12 @@
 #include <math.h>
 #include <windows.h>
 #include "hellforge_mod.h"
+#include "hellforge_rpcs.h"   /* 0.1.63: rpc_do_explosion, the game's own word for "a blast went off here" */
 #include "hellforge_functions.h"
 #include "hellforge_globals.h"
 #include "config.h"
 #include "imp_logic.h"
+#include "imp_coop.h"
 #include "imp_reach.h"   /* 0.1.32: the plug-in reach (its clip: imp_reach_data.h) */
 static uint32_t g_txtId[6];                 /* 0.1.22: our ammo names' text ids (ImpTextIds, further down) */
 static void ImpTextIds(const HfApi* hf);
@@ -986,6 +988,14 @@ static volatile uintptr_t g_rodWorld; static uint32_t g_rodS5; static uint8_t g_
  * spawn until the gun holds a round again (after it was seen empty), 6 s at most. The rod unit in the hand is drawn only
  * then; the rest of the time the gun's own dart (node IMP_FX_DART) shows the loaded round, and only while one is in. */
 static ULONGLONG g_reloadAt;
+/* 0.1.63 co-op (imp_coop.h): alone, hosting or joined; how many darts our held gun has (GunFx); teammates' reload rods, each drawn for as
+ * long as a reload shows it, then as nothing for as long as it exists; when the Ultimatum's blast was seen here */
+static volatile LONG g_role = HF_SESSION_SOLO, g_heldRounds = 1;
+static struct { uint32_t ref; ULONGLONG until; int hid; } g_mateRods[8]; static int g_mateRodAt;
+static ULONGLONG g_ultAt[8]; static unsigned g_ultN;
+/* whose spear is drawn (g_cs slot; 0 yours), and each teammate's gun and Helldiver, to know his hits by */
+static volatile LONG g_stuckSlot, g_mateIds[4][2];
+static void MateRodAdd(uint32_t ref, ULONGLONG until) { int i = g_mateRodAt++ & 7; g_mateRods[i].ref = ref; g_mateRods[i].until = until; g_mateRods[i].hid = 0; }
 static int g_reloadEmpty, g_reloadOver = 1;
 static volatile LONG g_reloadSound;
 /* 0.1.11 (user: "in the explosion, backpack should explode too, vfx of the ultimatum explosion"): our overcharge blast
@@ -1066,6 +1076,7 @@ static void OnExplosion(HfMod* mod, const HfExplosionEvent* e, void* user)
 {
     (void)user;
     if (e == NULL) return;
+    if (e->type == HF_EXPLOSION_GP20_ULTIMATUM_IMPACT) g_ultAt[g_ultN++ & 7] = GetTickCount64();   /* 0.1.63 */
     {
         /* 0.1.16 (0.1.15 played: "firing explosion and effect we set aren't there"; its log: never a blast 423, shots at 5.8-6.2 s):
          * every explosion our gun or we cause is named once, whatever its type, to learn what the hold limit really sets off */
@@ -1087,8 +1098,12 @@ static void OnExplosion(HfMod* mod, const HfExplosionEvent* e, void* user)
                 g_arcPos[0] = e->position[0]; g_arcPos[1] = e->position[1]; g_arcPos[2] = e->position[2];
                 InterlockedExchange(&g_arcAvatar, (LONG)us); ULONGLONG t = GetTickCount64(); g_arcAt = t != 0 ? t : 1;
             }
-            if (IMP_STUCK) StuckHit(mod, e->type, e->position);
+            if (IMP_STUCK) { InterlockedExchange(&g_stuckSlot, 0); StuckHit(mod, e->type, e->position); }
         }
+        else if (IMP_STUCK && g_role != HF_SESSION_SOLO && g_heldGun == 0)   /* 0.1.63: a teammate's dart, while no Impaler of yours is in hand (one spear is drawn at a time) */
+            for (int i = 1; i < 4; i++)
+                if ((g_mateIds[i][0] != 0 && e->source == (uint32_t)g_mateIds[i][0]) || (g_mateIds[i][1] != 0 && e->owner == (uint32_t)g_mateIds[i][1]))
+                { InterlockedExchange(&g_stuckSlot, i); StuckHit(mod, e->type, e->position); break; }
     }
     if (g_boom == 0 || e->type != g_boom) return;
     g_boomSrc = e->source; g_boomOwner = e->owner; g_boomPos[0] = e->position[0]; g_boomPos[1] = e->position[1]; g_boomPos[2] = e->position[2];
@@ -1099,7 +1114,7 @@ static void OnExplosion(HfMod* mod, const HfExplosionEvent* e, void* user)
     }
     InterlockedExchange(&g_boomSeen, 1);
 }   /* 0.1.10: a reload began: its sound is due */
-static int Reloading(void) { return !g_reloadOver && g_reloadAt != 0 && GetTickCount64() - g_reloadAt < 6000u; }
+static int Reloading(void) { return !g_reloadOver && g_reloadAt != 0 && GetTickCount64() - g_reloadAt < ImpReloadCap(g_role != HF_SESSION_SOLO); }
 static ULONGLONG g_lastEntityAt;
 static uint64_t SpawnEntityHook(void* manager, uint32_t entity, uint64_t resource, const uint8_t* info, uint64_t s5, uint64_t s6)
 {
@@ -1130,17 +1145,23 @@ static void* SpawnUnitHook(void* world, const uint64_t* resource, const uint64_t
          * rod the hand brings. The one thrown away is the rod the gun carried until then: that unit is shrunk to nothing
          * from the tick (RodTick), the new one is left alone. */
         void* ru = g_spawnUnit(world, resource, name, pose, s5, s6, s7, s8);
-        uint32_t h = 0;
+        uint32_t h = 0; int mine = 1;
         if (ru != NULL) { g_rodS5 = s5; g_rodS7 = s7; g_rodNameNull = name == NULL; g_rodS6 = s6 != 0; g_rodS8 = s8 != 0; g_rodWorld = (uintptr_t)world; }   /* 0.1.50 */
         if (ru != NULL && HF_API(g_spawnMod)->read((uintptr_t)ru + 8, &h, 4) == 0 && h != 0)
         {
-            if (g_inOurGun == 0 && g_rodCur != 0 && g_rodCur != h) { g_rodOld = g_rodCur; g_rodOldAt = GetTickCount64(); }
-            if (g_inOurGun == 0) { g_reloadAt = GetTickCount64(); g_reloadEmpty = 0; g_reloadOver = 0; InterlockedExchange(&g_reloadSound, 1); }
-            g_rodCur = h;
+            /* 0.1.63 (play 12-26: "reload leaves the rod sticking out"): a teammate's reload is not ours: it neither hides our rod nor
+             * plays our sound, and its rod is drawn only as long as a reload shows one */
+            int together = g_role != HF_SESSION_SOLO;
+            mine = g_inOurGun > 0 || ImpRodMine(together, g_heldGun != 0, (int)g_heldRounds);
+            if (!mine) MateRodAdd(h, GetTickCount64() + IMP_MATE_ROD_MS);
+            else if (together && g_inOurGun > 0) MateRodAdd(h, 0);   /* any gun's first rod: never drawn, whoever carries the gun */
+            if (mine && g_inOurGun == 0 && g_rodCur != 0 && g_rodCur != h) { g_rodOld = g_rodCur; g_rodOldAt = GetTickCount64(); }
+            if (mine && g_inOurGun == 0) { g_reloadAt = GetTickCount64(); g_reloadEmpty = 0; g_reloadOver = 0; InterlockedExchange(&g_reloadSound, 1); }
+            if (mine && !(together && g_inOurGun > 0 && Reloading())) g_rodCur = h;
         }
         if (g_rodLogs++ < 24)
             HF_API(g_spawnMod)->log(g_spawnMod, "rod spawn %d: unit %08x, %s (in our gun's spawn: %d; the rod before it: %08x)", g_rodLogs, h,
-                g_inOurGun ? "the gun's first rod" : "a reload's new rod: the one before it is the thrown one", g_inOurGun, g_rodOld);
+                g_inOurGun ? "the gun's first rod" : !mine ? "a teammate's reload" : "a reload's new rod: the one before it is the thrown one", g_inOurGun, g_rodOld);
         return ru;
     }
     void* u = g_spawnUnit(world, resource, name, pose, s5, s6, s7, s8);
@@ -1427,7 +1448,7 @@ static void NodesDone(uintptr_t unit)
  * each render step, with the unit update after it; until then (or if it cannot be hooked) they are set at once, as before. */
 static int g_cabHook;                       /* 0 not tried, 1 the render step is hooked, -1 driven on the game thread */
 static volatile LONG g_cabBusy;             /* the render step's lock (the game thread holds it while it changes what the render step reads) */
-#define POSEQ_MAX 160
+#define POSEQ_MAX 512                       /* 0.1.63: four players' guns and packs (about 45 pieces each); was 160 */
 static struct { uint32_t ref; int32_t node; float pose[16]; } g_poseQ[POSEQ_MAX];
 static int g_poseQn, g_poseQLines;
 static void PoseLock(void) { while (InterlockedCompareExchange(&g_cabBusy, 1, 0) != 0) Sleep(0); }
@@ -1529,6 +1550,16 @@ static void RodTick(HfMod* mod)
     static const int nodes[5] = {4, 5, 9, 10, 11};
     static uint32_t logged;
     uint32_t ref = g_rodOld, back = 0;
+    for (int k = 0; k < 8; k++)   /* 0.1.63: teammates' rods */
+    {
+        uint32_t r = g_mateRods[k].ref, rb = 0;
+        if (r == 0 || GetTickCount64() < g_mateRods[k].until || !NodesReady(mod)) continue;
+        void* ru = g_ndUnitOf(r);
+        if (ru == NULL || !Rd(mod, (uintptr_t)ru + 0x8u, &rb, 4) || rb != r) { g_mateRods[k].ref = 0; continue; }
+        for (int i = 0; i < 5; i++) g_ndSetPose(r, nodes[i], gone);
+        NodesDone((uintptr_t)ru);
+        if (!g_mateRods[k].hid) { static int said; g_mateRods[k].hid = 1; if (g_mateRods[k].until != 0 && said++ < 20) HF_API(mod)->log(mod, "co-op: a teammate's rod %08x is in his gun: drawn as nothing", r); }
+    }
     {
         /* the rod in the hand: drawn only while a reload runs (seated, its tail stood out of the gun's back) */
         static uint32_t hidLog; uint32_t cur = g_rodCur, cb = 0;
@@ -2429,7 +2460,7 @@ static int StuckRideFind(HfMod* mod, const float hit[3], ULONGLONG hitAt, float 
         *who = o >= 0 ? tg[o] : 0; *node = o >= 0 ? (int)kd[o] : -1;   /* for the caller's "stays" line */
         return 0;
     }
-    uint32_t ent = tg[k], e = 0, flags = 0, r = 0; *who = ent;
+    uint32_t ent = tg[k], e = 0, r = 0; *who = ent;
     {
         /* 0.1.46: how far the blast point is from the dart's own hit on the unit, along its way (-F's z) and beside it: IMP_STUCK_PUSH's measure */
         static int cal;
@@ -2447,8 +2478,9 @@ static int StuckRideFind(HfMod* mod, const float hit[3], ULONGLONG hitAt, float 
         }
     }
     uint8_t* d = g_ndDesc != NULL ? g_ndDesc(ent) : NULL;
-    if (d == NULL || !Rd(mod, (uintptr_t)d + 0x8u, &e, 4) || e != ent || !Rd(mod, (uintptr_t)d + 0x14u, &flags, 4) || !(flags & 1u) ||
-        !Rd(mod, (uintptr_t)d + 0xCu, &r, 4) || r == 0 || r == 0xFFFFFFFFu) return -1;
+    /* 0.1.63: +0x14 bit 0 is no longer asked for: it says this machine is in charge of the entity, not that it has a unit, so on a joined
+     * machine no spear ever rode an enemy (they are the host's) */
+    if (d == NULL || !Rd(mod, (uintptr_t)d + 0x8u, &e, 4) || e != ent || !Rd(mod, (uintptr_t)d + 0xCu, &r, 4) || r == 0 || r == 0xFFFFFFFFu) return -1;
     uintptr_t cnt = HandSlot(mod, HandUnits(mod), 0x4F8u);   /* Unit.num_scene_graph_items (Dual-Wield's NodeCount) */
     uint32_t n = cnt ? ((uint32_t (*)(uint32_t))cnt)(r) : 0;
     if (n == 0 || n > 1024u) n = 1;
@@ -2679,7 +2711,7 @@ static void SpearTick(HfMod* mod)
     if (!IMP_STUCK || !IMP_STUCK_OWN || g_ndState <= 0) return;
     float F[12]; LONG need; uint32_t ref, pref, back = 0; uintptr_t sw = 0, pw = 0;
     PoseLock();
-    need = g_spearNeed; memcpy(F, g_spearF, sizeof F); ref = (uint32_t)g_spearRef; pref = (uint32_t)g_cs[0].packRef;
+    need = g_spearNeed; memcpy(F, g_spearF, sizeof F); ref = (uint32_t)g_spearRef; pref = (uint32_t)g_cs[g_stuckSlot].packRef;
     PoseUnlock();
     if (ref == 0 && !need) return;
     void* pu = pref != 0 ? g_ndUnitOf(pref) : NULL;
@@ -2751,7 +2783,7 @@ static void StuckDraw(HfMod* mod)
     static int surfWait, hold; static float Fnext[12];   /* 0.1.59: the surface is not known yet; nothing was there: kept back until no enemy was hit either (hold 2: Fnext, the next thing along the shot) */
     static float F0[12];   /* 0.1.53: the frame along the shot's own line, for a hit on an enemy (F is tipped down, for ground and walls) */
     if (!IMP_STUCK || g_ndSetPose == NULL) return;
-    uint32_t pref = (uint32_t)g_cs[0].packRef, back = 0;
+    uint32_t pref = (uint32_t)g_cs[g_stuckSlot].packRef, back = 0;
     if (shown && shownRef != 0 && shownRef != pref)
     {
         /* review 0.1.43: the pack changed (dropped, swapped) while the spear showed: hidden on the old one, if it still exists */
@@ -2777,7 +2809,7 @@ static void StuckDraw(HfMod* mod)
     ULONGLONG now = GetTickCount64();
     if (s != seq)
     {
-        float G[16], from[3] = {0.0f, 0.0f, 0.0f}; uint32_t gref = (uint32_t)g_cs[0].gunRef; const char* by = NULL;
+        float G[16], from[3] = {0.0f, 0.0f, 0.0f}; uint32_t gref = (uint32_t)g_cs[g_stuckSlot].gunRef; const char* by = NULL;
         seq = s; have = 0; rideRef = 0; rideDone = 0; rideGoneAt = 0;
         if (gref != 0 && CabWorld(mod, gref, 9, G)) { memcpy(from, G + 12, sizeof from); by = "the gun"; }
         else if (CabWorld(mod, pref, IMP_STUCK_PARENT, G)) { memcpy(from, G + 12, sizeof from); by = "the pack (the gun's pose did not read)"; }
@@ -2954,7 +2986,7 @@ static void StuckDraw(HfMod* mod)
 /* 0.1.49: the stuck rod's node as the game left it, read before this render step touches the pack (StuckDraw's "left" measure) */
 static void StuckProbe(HfMod* mod)
 {
-    float R[16]; uint32_t pref = (uint32_t)g_cs[0].packRef;
+    float R[16]; uint32_t pref = (uint32_t)g_cs[g_stuckSlot].packRef;
     g_stuckPreOk = 0;
     if (!IMP_STUCK || !IMP_STUCK_STEADY || pref == 0 || !g_cabBuildOk) return;
     g_cabQuiet = 1;
@@ -2996,9 +3028,25 @@ static void CabSlotSet(HfMod* mod, CabSlot* S, uint32_t pref, uint32_t gref, int
  * again every 3 s while plugged in (a late joiner, a lost message). Theirs draws your cable on your pack and gun there; ours
  * draws theirs here. Their pack: their inventory record's backpack; their gun: their hand (the wielder's slot 0, as
  * HellForge's own weapon poll reads it). Both must be the Impaler's. No word for 10 s: theirs is taken as unplugged. */
-#define CAB_MAGIC 0x43504D49u                /* "IMPC" */
-#define CAB_VERSION 1
-typedef struct { uint32_t magic; uint8_t version, plugged, pad[2]; } CabMsg;
+/* 0.1.63: the messages are imp_coop.h's (version 2); this is what we know of each teammate, in step with g_cs (0 is you). */
+#ifdef IMP_FX_BOLTN
+typedef struct { ImpBolt b[IMP_FX_BOLTN]; uint32_t rng, lastRef; ULONGLONG refreshAt; int lines, holdOn; unsigned shows; } BoltSet;
+#endif
+typedef struct
+{
+    uint64_t peer; ULONGLONG heard; ImpMsg said;                            /* whose, and his last word */
+    uint32_t pack, gunRef; ULONGLONG packAt;                                /* the pack he wore last (and when), the unit of his gun */
+    ImpHostBlast host; uint32_t hostPack;                                   /* we host: the blast he asked for */
+    ImpMateLook look; uint32_t gunWas, packWas, mask; int loadedWas, rodsWas; float gunRefresh, packRefresh, scopeWas, packGauge;
+#ifdef IMP_FX_BOLTN
+    BoltSet bolts;
+#endif
+} ImpMate;
+static ImpMate g_mates[CAB_SLOTS];
+_Static_assert(CAB_SLOTS == 4, "g_mateIds, imp_coop.h");
+static ImpAsk g_ask;                        /* we joined: the blast we asked the host for */
+static uint32_t g_blownRef; static ULONGLONG g_ultCheck;    /* a teammate's pack that blew (its unit): not drawn; when to say whether the blast showed here */
+static float g_myHeld; static int g_myLoaded; static uint32_t g_myRods = IMP_RODS_UNKNOWN;    /* GunFx / PackTick: ours, for the others */
 static int g_cabNet, g_cabNetLines;
 static uint64_t EntityResource(HfMod* mod, uint32_t entity)
 {
@@ -3042,26 +3090,144 @@ static uint32_t AvatarOfPeer(HfMod* mod, uint64_t peerId)
     }
     return 0;
 }
+/* This machine's own peer id (Backhand reads it the same way), or 0 */
+static uint64_t LocalPeer(HfMod* mod) { uintptr_t u = (uintptr_t)hf_global_LocalUser(mod); uint64_t p = 0; return u && Rd(mod, u + 0xB398u, &p, 8) ? p : 0; }
+/* An entity's network id, the same on every machine (its record's +0x10), or IMP_NO_NET */
+static uint16_t NetOf(HfMod* mod, uint32_t entity)
+{
+    HfFn_EntityDescriptor record = hf_fn_EntityDescriptor(mod); uint32_t check = 0, net = IMP_NO_NET;
+    if (entity == 0 || entity == 0xFFFFFFFFu || record == NULL) return IMP_NO_NET;
+    const uint8_t* d = record(entity);
+    return d != NULL && Rd(mod, (uintptr_t)d + 8, &check, 4) && check == entity && Rd(mod, (uintptr_t)d + 0x10, &net, 4) && net < IMP_NO_NET ? (uint16_t)net : IMP_NO_NET;
+}
+static int CoSend(HfMod* mod, uint64_t to, ImpMsg* m) { m->magic = IMP_MSG_MAGIC; m->version = IMP_MSG_VERSION; return HF_API(mod)->send(mod, to, m, sizeof *m) == 0; }
+static int CoAnswer(HfMod* mod, uint64_t to, int kind, uint16_t seq, uint16_t pack)
+{
+    ImpMsg m; memset(&m, 0, sizeof m); m.kind = (uint8_t)kind; m.seq = seq; m.pack = pack; m.rods = IMP_RODS_UNKNOWN;
+    int ok = CoSend(mod, to, &m);
+    if (g_cabNetLines++ < 80) HF_API(mod)->log(mod, "co-op: %s (question %u, pack net %u): %s", kind == IMP_MSG_BLAST_DONE ? "told the others the pack blew" : "told a teammate: no blast, keep the pack", seq, pack, ok ? "sent" : "NOT sent");
+    return ok;
+}
+/* The Ultimatum's blast at a place, made by this machine (alone or hosting; the loader refuses it to a machine that joined). The loader's
+ * blast is in this machine's world only: the game's own callers send rpc_do_explosion after theirs (its overcharge, game.dll 0x73DFB4 then
+ * 0x73DFFE), so a host does too, and every machine draws it and hurts what is its own. The answer is spawn_explosion's. */
+static int BlastHere(HfMod* mod, const float pos[3], uint64_t credit)
+{
+    const HfApi* hf = HF_API(mod); int r = hf->spawn_explosion(mod, HF_EXPLOSION_GP20_ULTIMATUM_IMPACT, pos);
+    if (r == 0 || r == (int)HF_ACT_WAITING || g_role != HF_SESSION_HOST) return r;
+    if (hf->size < offsetof(HfApi, rpc_send) + sizeof(void*) || hf->rpc_send == NULL) return r;
+    HfRpc_do_explosion x; memset(&x, 0, sizeof x); memcpy(x.vector3, pos, 12);
+    x.unsigned_value = (int32_t)HF_EXPLOSION_GP20_ULTIMATUM_IMPACT; x.entity = x.entity_2 = x.entity_3 = (int32_t)IMP_NO_NET; x.peer_id = credit;
+    int no = hf_rpc_do_explosion_send(mod, HF_TO_ALL, &x);
+    if (g_cabNetLines++ < 80) hf->log(mod, "co-op: blast at %.2f %.2f %.2f sent to the other machines: %s", (double)pos[0], (double)pos[1], (double)pos[2], no ? "REFUSED (they do not see it)" : "yes");
+    return r;
+}
+/* Your pack goes up: here, or by asking the host (HF_ACT_WAITING until he answers). 0: there is no blast, so nothing may be taken. */
+static int PackBlast(HfMod* mod, uint32_t pack, const float pos[3], int gunToo)
+{
+    const HfApi* hf = HF_API(mod); uint16_t net = NetOf(mod, pack);
+    if (g_role != HF_SESSION_JOINER)
+    {
+        int r = BlastHere(mod, pos, LocalPeer(mod));
+        if (r != 0 && r != (int)HF_ACT_WAITING && g_role == HF_SESSION_HOST && net != IMP_NO_NET) CoAnswer(mod, HF_TO_ALL, IMP_MSG_BLAST_DONE, 0, net);   /* question 0 is nobody's: the others stop drawing the pack */
+        return r;
+    }
+    int send = 0;
+    if (net == IMP_NO_NET) { if (g_cabNetLines++ < 80) hf->log(mod, "co-op: pack %u has no network id: the host cannot be asked for its blast", pack); return 0; }
+    int r = ImpAskStep(&g_ask, net, GetTickCount64(), &send);
+    if (send)
+    {
+        ImpMsg m; memset(&m, 0, sizeof m); m.kind = IMP_MSG_BLAST_ASK; m.flags = gunToo ? IMP_F_GUN_TOO : 0; m.seq = g_ask.seq; m.pack = net; m.rods = IMP_RODS_UNKNOWN;
+        int ok = CoSend(mod, HF_TO_HOST, &m);
+        if (g_cabNetLines++ < 80) hf->log(mod, "co-op: asked the host for the blast of pack %u (question %u, net %u): %s", pack, g_ask.seq, net, ok ? "sent" : "NOT sent");
+    }
+    return r == IMP_BLAST_WAIT ? (int)HF_ACT_WAITING : r == IMP_BLAST_YES ? (int)HF_ACT_DONE : 0;
+}
+/* this machine's copy of a teammate's pack: as many rods as he says */
+static void MateRods(HfMod* mod, uint32_t pack, uint32_t rods)
+{
+    uintptr_t dep = (uintptr_t)hf_global_DepositManager(mod); uint64_t amounts = 0; uint32_t di = 0, have = 0;
+    if (pack == 0 || rods > IMP_PACK_RODS || !dep || !Map(mod, dep + 0x20u, pack, &di) || di >= 0x10000u || !Rd(mod, dep + 0x50u, &amounts, 8) || amounts < 0x10000 ||
+        !Rd(mod, (uintptr_t)amounts + (uintptr_t)di * 8u, &have, 4) || have > 64u || have == rods) return;
+    HF_API(mod)->write((uintptr_t)amounts + (uintptr_t)di * 8u, &rods, 4);
+}
+/* every message not acted on, and why */
+static void Ignored(HfMod* mod, uint64_t from, const ImpMsg* q, const char* why)
+{
+    static int n;
+    if (n++ < 40) HF_API(mod)->log(mod, "co-op: message (kind %u, question %u, pack net %u) from %016llx ignored: %s", q->kind, q->seq, q->pack, (unsigned long long)from, why);
+}
 static void CabOnMessage(HfMod* mod, const HfEventInfo* event, void* user)
 {
     (void)user;
-    const HfMessageEvent* m = (const HfMessageEvent*)event;
-    CabMsg q;
-    if (event->kind != HF_ON_MESSAGE || m->bytes < sizeof q) return;
-    memcpy(&q, m->data, sizeof q);
-    if (q.magic != CAB_MAGIC) return;
-    if (q.version != CAB_VERSION) { if (g_cabNetLines++ < 20) HF_API(mod)->log(mod, "cable co-op: a message from another Impaler version (%u): ignored", q.version); return; }
+    const HfApi* hf = HF_API(mod); const HfMessageEvent* m = (const HfMessageEvent*)event; ImpMsg q;
+    if (event == NULL || event->kind != HF_ON_MESSAGE) return;
+    int ok = ImpMsgCheck(m->data, m->bytes, IMP_PACK_RODS, &q);
+    if (ok <= 0) { static int bad; if (bad++ < 10) hf->log(mod, "co-op: a message of %u bytes from %016llx %s: ignored", m->bytes, (unsigned long long)m->from, ok < 0 ? "is another Impaler version's" : "is not a good one"); return; }
+    ULONGLONG now = GetTickCount64(); uint64_t me = LocalPeer(mod);
+    if (m->from == 0 || m->from == me) { Ignored(mod, m->from, &q, m->from == 0 ? "it names no sender" : "it is our own"); return; }
+    if (q.kind == IMP_MSG_BLAST_DONE || q.kind == IMP_MSG_BLAST_NO)
+    {
+        int ours = ImpAskAnswer(&g_ask, &q);
+        if (!ours && q.kind == IMP_MSG_BLAST_NO) Ignored(mod, m->from, &q, "an answer to nothing we still ask");
+        if ((ours || q.kind == IMP_MSG_BLAST_DONE) && g_cabNetLines++ < 80) hf->log(mod, "co-op: heard: pack net %u %s%s", q.pack, q.kind == IMP_MSG_BLAST_DONE ? "blew" : "did not blow", ours ? " (the host's answer to us)" : "");
+        if (q.kind != IMP_MSG_BLAST_DONE) return;
+        uint32_t pack = hf->entity_of_network(mod, q.pack); uintptr_t u = 0;
+        if (!ours && NodesReady(mod) && EntityResource(mod, pack) == (uint64_t)g_pack) g_blownRef = OurUnit(mod, pack, 0, &u);
+        g_ultCheck = now + 1500u;
+        return;
+    }
     uint32_t av = AvatarOfPeer(mod, m->from);
-    if (av == 0) { if (g_cabNetLines++ < 20) HF_API(mod)->log(mod, "cable co-op: peer %016llx says %s, but that player's Helldiver is not found here", (unsigned long long)m->from, q.plugged ? "plugged in" : "unplugged"); return; }
-    if (av == (uint32_t)g_heldAvatar) return;   /* our own word echoed back: slot 0 has it */
-    /* review 0.1.59: holstered, nobody holds the gun here, and our own "plugged in" now goes on: ours all the same */
-    if (av == (uint32_t)g_lastAvatar || (g_wornPack != 0 && PackOn(mod, av) == g_wornPack)) return;
-    CabSlot* S = NULL;
-    for (int i = 1; i < CAB_SLOTS && !S; i++) if (g_cs[i].avatar == av) S = &g_cs[i];
-    for (int i = 1; i < CAB_SLOTS && !S; i++) if (g_cs[i].avatar == 0) S = &g_cs[i];
-    if (S == NULL) return;
-    if (S->avatar != av || (LONG)q.plugged != S->plugged) if (g_cabNetLines++ < 40) HF_API(mod)->log(mod, "cable co-op: Helldiver %u (another player) %s", av, q.plugged ? "plugged in: drawn here" : "unplugged");
-    S->avatar = av; InterlockedExchange(&S->plugged, q.plugged ? 1 : 0); S->heard = GetTickCount64();
+    if (me == 0 && av != 0 && (av == (uint32_t)g_heldAvatar || av == (uint32_t)g_lastAvatar)) { Ignored(mod, m->from, &q, "its Helldiver is ours (our own peer id does not read)"); return; }   /* our own word, should the id not read */
+    int at = 0;
+    for (int i = 1; i < CAB_SLOTS && !at; i++) if (g_mates[i].peer == m->from) at = i;
+    for (int i = 1; i < CAB_SLOTS && !at; i++) if (g_mates[i].peer == 0) { at = i; memset(&g_mates[i], 0, sizeof g_mates[i]); g_mates[i].peer = m->from; g_mates[i].rodsWas = -1; }
+    if (!at) { Ignored(mod, m->from, &q, "three other players are known already"); return; }
+    ImpMate* M = &g_mates[at]; CabSlot* S = &g_cs[at];
+    if (av != 0) S->avatar = av;
+    if (q.kind == IMP_MSG_STATE)
+    {
+        LONG plugged = (q.flags & IMP_F_PLUGGED) != 0;
+        if ((M->heard == 0 || plugged != S->plugged) && g_cabNetLines++ < 80) hf->log(mod, "cable co-op: Helldiver %u (another player) %s%s", av, plugged ? "plugged in: drawn here" : "unplugged", av == 0 ? " (his Helldiver is not found here yet)" : "");
+        if (((q.flags ^ M->said.flags) & IMP_F_CHARGING) != 0) { static int lines; if (lines++ < 40) hf->log(mod, "co-op: Helldiver %u %s", av, q.flags & IMP_F_CHARGING ? "holds a charge: his gun and pack show it" : "let go or fired"); }
+        if ((M->said.flags & IMP_F_CHARGING) && !(q.flags & (IMP_F_CHARGING | IMP_F_LOADED)) && g_heldGun == 0)
+            StuckShotHeat(ImpMateHeld(M->said.flags, M->said.held, now - M->heard, IMP_CHARGE_LIMIT_S));   /* he fired: how hot his spear is */
+        M->said = q; M->heard = S->heard = now; InterlockedExchange(&S->plugged, plugged);
+        if (q.rods != IMP_RODS_UNKNOWN && av != 0) MateRods(mod, PackOn(mod, av), q.rods);
+        return;
+    }
+    if (g_role != HF_SESSION_HOST) { Ignored(mod, m->from, &q, "a blast is the host's to make, and we do not host"); return; }
+    uint32_t pack = hf->entity_of_network(mod, q.pack);
+    int his = pack != 0 && pack != 0xFFFFFFFFu && EntityResource(mod, pack) == (uint64_t)g_pack && ((av != 0 && PackOn(mod, av) == pack) || (M->pack == pack && now - M->packAt < 5000u));
+    int what = ImpHostAsked(&M->host, &q, his, now);
+    if (what == IMP_HOST_OPEN) M->hostPack = pack;
+    if (g_cabNetLines++ < 80) hf->log(mod, "co-op: Helldiver %u asks for the blast of pack %u (question %u%s): %s", av, pack, q.seq, q.flags & IMP_F_GUN_TOO ? ", the gun too" : "",
+        what == IMP_HOST_OPEN ? "yes" : what == IMP_HOST_IGNORE ? "being made" : what == IMP_HOST_SAY_DONE ? "made already" : his ? "no, he had one just now" : "no, that is not a pack he wears");
+    if (what == IMP_HOST_SAY_DONE || what == IMP_HOST_SAY_NO) CoAnswer(mod, m->from, what == IMP_HOST_SAY_DONE ? IMP_MSG_BLAST_DONE : IMP_MSG_BLAST_NO, q.seq, q.pack);
+}
+/* We host: the blasts teammates asked for, at their pack (and gun) as this machine sees them */
+static void HostBlasts(HfMod* mod)
+{
+    ULONGLONG now = GetTickCount64(); HfFn_UnitNodeWorldPosition wp = hf_fn_UnitNodeWorldPosition(mod);
+    for (int i = 1; i < CAB_SLOTS; i++)
+    {
+        ImpMate* M = &g_mates[i]; ImpHostBlast* b = &M->host; uintptr_t u = 0; int r = 0, tried = 0;
+        if (!b->open) continue;
+        uint32_t ref = NodesReady(mod) && wp != NULL && g_role == HF_SESSION_HOST && EntityResource(mod, M->hostPack) == (uint64_t)g_pack ? OurUnit(mod, M->hostPack, 0, &u) : 0;
+        const float* at = ref ? wp(ref, 14) : NULL;
+        if (at != NULL && isfinite(at[0]) && isfinite(at[1]) && isfinite(at[2])) { float p[3] = {at[0], at[1], at[2]}; r = BlastHere(mod, p, M->peer); tried = 1; }
+        if (r != 0 && r != (int)HF_ACT_WAITING)
+        {
+            uint32_t gun = GunIn(mod, g_cs[i].avatar), gr = (b->flags & IMP_F_GUN_TOO) ? (gun ? OurUnit(mod, gun, 1, &u) : M->gunRef) : 0; const float* ga = gr && g_ndUnitOf(gr) != NULL ? wp(gr, 9) : NULL;
+            if (ga != NULL && isfinite(ga[0]) && isfinite(ga[1]) && isfinite(ga[2])) { float p[3] = {ga[0], ga[1], ga[2]}; BlastHere(mod, p, M->peer); }
+            g_blownRef = ref; ImpHostEnd(b, 1, now); CoAnswer(mod, HF_TO_ALL, IMP_MSG_BLAST_DONE, b->seq, b->pack);
+        }
+        else if (now > b->until || (tried && r == 0))
+        {
+            if (g_cabNetLines++ < 80) HF_API(mod)->log(mod, "co-op: a teammate's blast was not made: %s", !tried ? "his pack's place does not read" : r == 0 ? "the game refused it" : "its files did not load in time");
+            ImpHostEnd(b, 0, now); CoAnswer(mod, M->peer, IMP_MSG_BLAST_NO, b->seq, b->pack);
+        }
+    }
 }
 static void CabPeersTick(HfMod* mod, int mine)
 {
@@ -3071,33 +3237,66 @@ static void CabPeersTick(HfMod* mod, int mine)
         g_cabNet = -1;
         if (hf->size >= offsetof(HfApi, send) + sizeof(void*) && hf->send != NULL && hf->size >= offsetof(HfApi, subscribe) + sizeof(void*) && hf->subscribe != NULL &&
             hf->subscribe(mod, HF_ON_MESSAGE, CabOnMessage, NULL, 0) != 0) g_cabNet = 1;
-        hf->log(mod, "cable co-op: %s", g_cabNet > 0 ? "every player's cable is drawn on every machine (HellForge's mod channel)" : "no mod channel here: other players' cables stay parked");
+        hf->log(mod, "cable co-op: %s", g_cabNet > 0 ? "every player's cable, charge and rods are drawn on every machine, blasts are the host's (HellForge's mod channel)" : "no mod channel here: other players' cables stay parked");
     }
     if (g_cabNet < 0) return;
-    /* yours, told to the others on a change and every 3 s while plugged in (refused in solo: nobody to tell) */
-    static LONG sent = -1; static ULONGLONG at;
     ULONGLONG now = GetTickCount64();
-    LONG plugged = mine ? 1 : 0;
-    if (plugged != sent || (plugged && now - at > 3000u))
+    static ULONGLONG roleAt; static ImpMsg sent; static ULONGLONG at;
+    if (now - roleAt >= 250u)
     {
-        CabMsg m = {CAB_MAGIC, CAB_VERSION, (uint8_t)plugged, {0, 0}};
-        int refused = hf->send(mod, HF_TO_ALL, &m, sizeof m) != 0;
-        if (plugged != sent && !refused && g_cabNetLines++ < 40) hf->log(mod, "cable co-op: told the others you %s", plugged ? "plugged in" : "unplugged");
-        sent = plugged; at = now;
+        static const char* const name[3] = {"alone", "hosting", "joined: the host makes our blasts"};
+        HfSession s; memset(&s, 0, sizeof s); hf->session(mod, &s); roleAt = now;
+        LONG role = s.role <= HF_SESSION_JOINER ? (LONG)s.role : HF_SESSION_SOLO;
+        if (role != g_role) { if (g_cabNetLines++ < 80) hf->log(mod, "co-op: %s", name[role]); InterlockedExchange(&g_role, role); memset(&sent, 0xFF, sizeof sent); memset(&g_ask, 0, sizeof g_ask); }
+        for (int i = 1; i < CAB_SLOTS; i++) if (g_mates[i].peer != 0) { uint32_t av = AvatarOfPeer(mod, g_mates[i].peer); if (av != 0) g_cs[i].avatar = av; }
     }
+    /* yours, told to the others: a change at once, a held charge four times a second, else every 3 s (imp_coop.h ImpStateDue) */
+    if (g_role != HF_SESSION_SOLO)
+    {
+        uint32_t me = g_heldAvatar != 0 ? (uint32_t)g_heldAvatar : (uint32_t)g_lastAvatar;
+        int pack = me != 0 && g_wornPack != 0 && PackOn(mod, me) == g_wornPack, gun = g_heldGun != 0;
+        ImpMsg m; memset(&m, 0, sizeof m);
+        m.kind = IMP_MSG_STATE; m.pack = IMP_NO_NET; m.rods = pack ? (uint8_t)g_myRods : IMP_RODS_UNKNOWN;
+        m.flags = (uint8_t)((mine ? IMP_F_PLUGGED : 0) | (g_myLoaded ? IMP_F_LOADED : 0) | (gun && g_myHeld > 0.0f ? IMP_F_CHARGING : 0));
+        if (m.flags & IMP_F_CHARGING) m.held = (uint16_t)(g_myHeld < 0.01f * IMP_HELD_MAX_CS ? g_myHeld * 100.0f : IMP_HELD_MAX_CS);
+        static ULONGLONG notBefore;
+        if (now >= notBefore && ImpStateDue(&sent, &m, now - at, pack || gun || mine))
+        {
+            int ok = CoSend(mod, HF_TO_ALL, &m);
+            if (((m.flags ^ sent.flags) & IMP_F_PLUGGED) && g_cabNetLines++ < 80) hf->log(mod, "cable co-op: told the others you %s%s", mine ? "plugged in" : "unplugged", ok ? "" : " (NOT sent)");
+            if (ok) sent = m; else notBefore = now + 1000u;   /* refused (nobody there yet?): not again at once */
+            at = now;
+        }
+    }
+    if (g_ultCheck != 0 && now >= g_ultCheck)
+    {
+        int n = 0; for (int k = 0; k < 8; k++) n += g_ultAt[k] != 0 && now - g_ultAt[k] < 3000u;
+        g_ultCheck = 0; if (g_cabNetLines++ < 80) hf->log(mod, "co-op: that blast on this machine: %d Ultimatum blast(s) seen in 3 s%s", n, n ? "" : " (NOT drawn here)");
+    }
+    HostBlasts(mod);
     /* theirs */
     for (int i = 1; i < CAB_SLOTS; i++)
     {
-        CabSlot* S = &g_cs[i];
+        CabSlot* S = &g_cs[i]; ImpMate* M = &g_mates[i];
         uint32_t av = S->avatar;
-        if (av == 0) continue;
+        if (M->peer == 0) continue;
         if (now - S->heard > 10000u) InterlockedExchange(&S->plugged, 0);
         uintptr_t u = 0;
-        uint32_t pack = PackOn(mod, av), gun = pack ? GunIn(mod, av) : 0, sup = 0;
-        if (IMP_CABLE_STOWED && pack && gun == 0 && SupportSlot(mod, av, &sup) && EntityResource(mod, sup) == (uint64_t)g_weapon) gun = sup;   /* 0.1.59: holstered */
-        uint32_t pref = pack ? OurUnit(mod, pack, 0, &u) : 0, gref = gun && pref ? OurUnit(mod, gun, 1, &u) : 0;
-        CabSlotSet(mod, S, pref, gref, S->plugged && pref != 0 && gref != 0, "another player's");
-        if (pref == 0 && now - S->heard > 30000u) S->avatar = 0;   /* gone: the slot is free again */
+        uint32_t pack = av ? PackOn(mod, av) : 0, gun = av ? GunIn(mod, av) : 0, sup = 0;
+        if (IMP_CABLE_STOWED && av && gun == 0 && SupportSlot(mod, av, &sup) && EntityResource(mod, sup) == (uint64_t)g_weapon) gun = sup;   /* 0.1.59: holstered */
+        if (pack != 0) { M->pack = pack; M->packAt = now; }
+        /* 0.1.63 (play 12-26: you dropped gun and pack, your friend took them): the pack you wore last is on his back now, so it is his:
+         * your cable lets go of it first, his is drawn from the next tick on */
+        if (gun != 0 && gun == g_ourGun && g_heldGun == 0) { g_ourGun = 0; InterlockedExchange(&g_packRefill, 0); }
+        if (pack != 0 && pack == g_wornPack)
+        {
+            if (g_cabNetLines++ < 80) hf->log(mod, "co-op: Helldiver %u wears pack %u, the one you had: it is his now", av, pack);
+            g_wornPack = 0; continue;
+        }
+        uint32_t pref = pack ? OurUnit(mod, pack, 0, &u) : 0, gref = gun ? OurUnit(mod, gun, 1, &u) : 0;
+        M->gunRef = gref; InterlockedExchange(&g_mateIds[i][0], (LONG)gun); InterlockedExchange(&g_mateIds[i][1], (LONG)av);
+        CabSlotSet(mod, S, pref, pref ? gref : 0, S->plugged && pref != 0 && gref != 0, "another player's");
+        if (pref == 0 && gref == 0 && !M->host.open && now - S->heard > 30000u) { S->avatar = 0; M->peer = 0; InterlockedExchange(&g_mateIds[i][0], 0); InterlockedExchange(&g_mateIds[i][1], 0); }   /* gone: the slot is free again */
     }
 }
 
@@ -3186,6 +3385,7 @@ static int OverloadKeyHeld(HfMod* mod)
     }
     return 1;
 }
+static int g_overTook; static uint32_t g_overGun;
 static volatile LONG g_overloadGo;   /* set by GunFx when the overload hold is complete; PackTick blows the pack */
 static int OverloadNow(HfMod* mod, uint32_t gun)
 {
@@ -3715,32 +3915,33 @@ static void ChargeArcs(HfMod* mod, uint32_t gunRef, float tt, int loaded)
  * then dark; quicker as the charge builds, wild past the overcharge (imp_logic.h ImpBoltStep). Glow only: no light, no
  * particles, no flash. Every set is written again once a second and for a new gun, so a lost pose cannot stay lit. */
 #ifdef IMP_FX_BOLTN
-static void ChargeBolts(HfMod* mod, uint32_t gunRef, float tt, int loaded)
+static BoltSet g_myBolts = {.rng = 0x20261211u};
+static void ChargeBolts(HfMod* mod, BoltSet* B, uint32_t gunRef, float tt, int loaded)   /* 0.1.63: B, one set per gun */
 {
-    static ImpBolt b[IMP_FX_BOLTN]; static uint32_t rng = 0x20261211u, lastRef; static ULONGLONG refreshAt; static int lines, holdOn; static unsigned shows;
+    ImpBolt* b = B->b;
     ULONGLONG now = GetTickCount64();
     float t = IMP_BOLTS && loaded && isfinite(tt) ? tt : 0.0f;
     unsigned gap = ImpChargeArcGap(t, IMP_BOLT_FROM_S, IMP_CHARGE_FULL_S, IMP_CHARGE_OVER_S, IMP_BOLT_SLOW_MS, IMP_BOLT_FAST_MS, IMP_BOLT_WILD_MS);
-    if (gunRef == 0) { lastRef = 0; holdOn = 0; return; }
-    int all = gunRef != lastRef || now >= refreshAt;
-    if (gunRef != lastRef) { memset(b, 0, sizeof b); lastRef = gunRef; }
-    if (all) refreshAt = now + 1000u;
-    if (gap != 0u && !holdOn) { holdOn = 1; shows = 0; }
+    if (gunRef == 0) { B->lastRef = 0; B->holdOn = 0; return; }
+    int all = gunRef != B->lastRef || now >= B->refreshAt;
+    if (gunRef != B->lastRef) { memset(b, 0, sizeof B->b); B->lastRef = gunRef; }
+    if (all) B->refreshAt = now + 1000u;
+    if (gap != 0u && !B->holdOn) { B->holdOn = 1; B->shows = 0; }
     for (int i = 0; i < IMP_FX_BOLTN; i++)
     {
-        int ch = ImpBoltStep(&b[i], (uint64_t)now, gap, &rng, IMP_BOLT_DY, IMP_BOLT_ON_MIN_MS, IMP_BOLT_ON_SPAN_MS, IMP_BOLT_FAR);
+        int ch = ImpBoltStep(&b[i], (uint64_t)now, gap, &B->rng, IMP_BOLT_DY, IMP_BOLT_ON_MIN_MS, IMP_BOLT_ON_SPAN_MS, IMP_BOLT_FAR);
         if (!ch && !all) continue;
         int n = IMP_FX_SEG0 + i; const float* c = kFxPivot[n - IMP_FX_NODE0];
         /* the far side = half a turn round the bore (x and z flip); upside down = half a turn round the gun's x axis (y and z) */
         float sx = (b[i].rot & 1) ? -1.0f : 1.0f, sy = (b[i].rot & 2) ? -1.0f : 1.0f, sc = b[i].on ? 1.0f : NODE_GONE;
         float pose[16] = {sx, 0.0f, 0.0f, 0.0f, sy, 0.0f, 0.0f, 0.0f, sx * sy, c[0], c[1] + (b[i].on ? b[i].dy : 0.0f), c[2], sc, sc, sc, IMP_FX_F15};
         SetPoseQ(gunRef, n, pose);
-        if (ch && b[i].on) shows++;
+        if (ch && b[i].on) B->shows++;
     }
-    if (gap == 0u && holdOn)
+    if (gap == 0u && B->holdOn)
     {
-        holdOn = 0;
-        if (lines < 12) { lines++; HF_API(mod)->log(mod, "charge bolts: hold over: a bolt set lit %u times", shows); }
+        B->holdOn = 0;
+        if (B->lines < 12) { B->lines++; HF_API(mod)->log(mod, "charge bolts: hold over: a bolt set lit %u times", B->shows); }
     }
 }
 #endif
@@ -3829,7 +4030,7 @@ static void GunFx(HfMod* mod, uint32_t gun, float dt)
     static uint32_t fxGun, lastRef, lastMask = 0xFFFFFFFFu; static float clock, angle, speed, prevT, still, refresh; static int lines, bucket = -1, bad;
     uintptr_t unit = 0;
     if (!IMP_CHARGE_SHOW) return;
-    if (gun == 0) { if (fxGun == 0) return; gun = fxGun; fxGun = 0; prevT = 0.0f; still = 9.0f; speed = 0.0f; }   /* one last pass: back to rest */
+    if (gun == 0) { g_myHeld = 0.0f; if (fxGun == 0) return; gun = fxGun; fxGun = 0; prevT = 0.0f; still = 9.0f; speed = 0.0f; }   /* one last pass: back to rest */
     else fxGun = gun;
     if (!NodesReady(mod)) return;
     uint32_t ref = OurUnit(mod, gun, 1, &unit);
@@ -3871,6 +4072,7 @@ static void GunFx(HfMod* mod, uint32_t gun, float dt)
         if (in <= 0) g_reloadEmpty = 1;
         if (!g_reloadOver && g_reloadEmpty && in > 0) { g_reloadOver = 1; hf->log(mod, "reload: done (%d round(s) in, %.2f s after the new rod)", in, (double)(GetTickCount64() - g_reloadAt) / 1000.0); }
         loaded = in > 0 && !Reloading();
+        g_myHeld = tt; g_myLoaded = loaded; if (fxGun != 0) InterlockedExchange(&g_heldRounds, in);   /* 0.1.63: for the others (CabPeersTick) and the rod hook */
         if (in != lastIn && lines < 120) { lines++; hf->log(mod, "dart: %d round(s) in gun %u, reloading %d -> the gun's dart %s", in, gun, Reloading(), loaded ? "drawn" : "hidden"); }
         lastIn = in;
         /* 0.1.10: our sounds: the charge rising from the first moment, the full charge's layer at full, the warning beep
@@ -3897,6 +4099,7 @@ static void GunFx(HfMod* mod, uint32_t gun, float dt)
             if (add != NULL && in > 0) add(NULL, gun, -in);
             int32_t left = rounds != NULL && weapons != NULL ? rounds(weapons, gun) : -1;
             for (int k = 0; spend != NULL && left > 0 && k < 8; k++) { spend(weapons, gun); left = rounds(weapons, gun); }
+            g_overTook = g_role != HF_SESSION_SOLO ? in : 0; g_overGun = gun;   /* 0.1.63: given back should there be no blast */
             InterlockedExchange(&g_overloadGo, 1);
             hf->log(mod, "overload: held %.2f s in the overload mode (%s): the dart is taken out (%d -> %d round(s)), the pack blows", (double)ot, tt > 0.0f ? "the charge" : "fire held, no charge running", in, left);
             in = left > 0 ? left : 0; fireIn = in;
@@ -4049,7 +4252,7 @@ static void GunFx(HfMod* mod, uint32_t gun, float dt)
     ChargeArcs(mod, ref, fxGun != 0 ? tt : 0.0f, loaded);   /* 0.1.53 */
     ArcStudy(mod, ref, fxGun != 0 ? tt : 0.0f, loaded);     /* 0.1.55 test */
 #ifdef IMP_FX_BOLTN
-    ChargeBolts(mod, ref, fxGun != 0 ? tt : 0.0f, loaded);  /* 0.1.56 */
+    ChargeBolts(mod, &g_myBolts, ref, fxGun != 0 ? tt : 0.0f, loaded);  /* 0.1.56 */
 #endif
     /* 0.1.12 (user: "cant see the projectile from first person so nudge it forward when its charging, still dont know if
      * it spins or heats up"): while charging, the dart with its collar and glowing ring slides forward into the coils
@@ -4166,6 +4369,94 @@ static void GunFx(HfMod* mod, uint32_t gun, float dt)
     if (set) NodesDoneQ(unit);
 }
 
+/* ---- 0.1.63 the teammates' guns and packs (play 12-26: "Backpack charge bar doesnt", "Tungsten dart animation doesnt play in
+ * multiplayer at all"): the same pieces GunFx poses on yours, from what his machine says (imp_coop.h). No sounds. */
+static void MateGun(HfMod* mod, ImpMate* M, uint32_t ref, float tt, int loaded, int all)
+{
+    void* unit = g_ndUnitOf(ref); ImpMateLook* L = &M->look;
+    if (unit == NULL) return;
+    int over = tt >= IMP_CHARGE_FULL_S, danger = tt >= IMP_CHARGE_OVER_S, fast = fmodf(L->clock, 0.24f) < 0.12f, slow = fmodf(L->clock, 0.6f) < 0.3f, set = 0;
+    uint32_t mask = 0;
+    if (danger ? fast : over ? slow : 1) mask |= 1u << (IMP_FX_LIMIT - IMP_FX_NODE0);
+    for (int k = 0; k < IMP_FX_STAGES; k++) if (tt <= 0.0f || (danger ? fast : tt * (float)IMP_FX_STAGES / IMP_CHARGE_FULL_S >= (float)(k + 1))) mask |= 1u << (IMP_FX_STAGE0 - IMP_FX_NODE0 + k);
+    if (tt <= 0.0f || (danger ? fast : over)) mask |= 1u << (IMP_FX_CAPLED - IMP_FX_NODE0);
+    if (all || mask != M->mask)
+    {
+        FxPose(ref, IMP_FX_LIMIT, (mask >> (IMP_FX_LIMIT - IMP_FX_NODE0)) & 1u ? 1.0f : NODE_GONE, 0.0f);
+        FxPose(ref, IMP_FX_CAPLED, (mask >> (IMP_FX_CAPLED - IMP_FX_NODE0)) & 1u ? 1.0f : NODE_GONE, 0.0f);
+        for (int k = 0; k < IMP_FX_STAGES; k++) FxPose(ref, IMP_FX_STAGE0 + k, (mask >> (IMP_FX_STAGE0 - IMP_FX_NODE0 + k)) & 1u ? 1.0f : NODE_GONE, 0.0f);
+        M->mask = mask; set = 1;
+    }
+    float scope = danger ? (fast ? 1.0f : IMP_GAUGE_BLINK) : L->gauge;
+    if (IMP_GAUGE && (all || fabsf(scope - M->scopeWas) > 0.01f)) { GaugeSetEx(mod, ref, scope * IMP_GAUGE_SCALE, -1.0f, "a teammate's scope", IMP_SOAK_ON, NULL); M->scopeWas = scope; }
+#ifdef IMP_FX_BOLTN
+    ChargeBolts(mod, &M->bolts, ref, tt, loaded);
+#endif
+    if (all || tt > 0.0f || L->hv > 0.0f || L->speed > 0.05f || loaded != M->loadedWas)
+    {
+        float cf = tt > 0.0f ? (tt < IMP_CHARGE_FULL_S ? tt / IMP_CHARGE_FULL_S : 1.0f) : 0.0f, a = IMP_CHARGE_SPIN ? L->angle : 0.0f;
+        float slide = tt > 0.0f ? IMP_DART_SLIDE * (tt < 0.4f ? tt / 0.4f : 1.0f) + IMP_DART_CREEP * cf : 0.0f;
+        FxPoseEx(ref, IMP_FX_SPIN, 1.0f, a, slide, 1.0f);
+        FxPoseEx(ref, IMP_FX_DART, loaded ? 1.0f : NODE_GONE, a, slide, 1.0f);
+        FxPoseEx(ref, IMP_FX_HEAT, 1.0f, a, slide, 1.0f);
+#if IMP_SHELLS_ON
+        static const float e[3] = {IMP_SHELL_E0, IMP_SHELL_E1, IMP_SHELL_E2}; float shell[3] = {0.0f, 0.0f, 0.0f}, f[3];
+        if (IMP_HEAT_SOAK) ImpSoakShells(L->hv, IMP_CHARGE_FULL_S, IMP_CHARGE_OVER_S, IMP_CHARGE_LIMIT_S, IMP_SOAK_SPREAD_S, IMP_SHELL_M, e, shell, f);
+        for (int i = 0; i < IMP_FX_HEATCN && i < 3; i++) { int lit = shell[i] > 0.0f && loaded; FxPoseEx(ref, IMP_FX_HEATC0 + i, lit ? shell[i] : NODE_GONE, a, slide, lit ? 1.0f / shell[i] : 1.0f); }
+#endif
+#if IMP_SEAMS_ON
+        static const float kE[3] = {IMP_SEAM_E0, IMP_SEAM_E1, IMP_SEAM_E2}; float seam[3][2] = {{0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}};
+        ImpSeamScales(L->hv, IMP_CHARGE_FULL_S, IMP_CHARGE_OVER_S, IMP_CHARGE_LIMIT_S, IMP_SEAM_A, kE, seam);
+        for (int i = 0; i < IMP_FX_HEATLN && i < 3; i++)
+        {
+            float sc = seam[i][0], sy = seam[i][1]; int lit = loaded && sc > 0.0f && sy > 0.004f;
+            FxPoseEx(ref, IMP_FX_HEATL0 + i, lit ? sc : NODE_GONE, a, slide + (lit ? IMP_HEAT_REAR * (1.0f - sy) : 0.0f), lit ? sy / sc : 1.0f);
+        }
+        FxPoseEx(ref, IMP_FX_HEATB, NODE_GONE, a, slide, 1.0f);   /* the flat body glow: the shells are drawn in its place */
+#endif
+        M->loadedWas = loaded; set = 1;
+    }
+    if (set) NodesDoneQ((uintptr_t)unit);
+}
+static void MatesShow(HfMod* mod, float dt)
+{
+    if (!IMP_CHARGE_SHOW || g_role == HF_SESSION_SOLO || !NodesReady(mod)) return;
+    ULONGLONG now = GetTickCount64();
+    for (int i = 1; i < CAB_SLOTS; i++)
+    {
+        ImpMate* M = &g_mates[i]; uint32_t gref = M->gunRef, pref = (uint32_t)g_cs[i].packRef;
+        if (M->peer == 0 || M->heard == 0) continue;
+        float tt = ImpMateHeld(M->said.flags, M->said.held, now - M->heard, IMP_CHARGE_LIMIT_S); int loaded = (M->said.flags & IMP_F_LOADED) != 0;
+        if (gref != M->gunWas)
+        {
+            if (M->gunWas != 0) { memset(&M->look, 0, sizeof M->look); MateGun(mod, M, M->gunWas, 0.0f, M->loadedWas, 1); }   /* the gun he let go of: at rest */
+            M->gunWas = gref; M->gunRefresh = 9.0f;
+        }
+        ImpMateStep(&M->look, gref ? tt : 0.0f, loaded, dt, IMP_CHARGE_FULL_S, IMP_CHARGE_OVER_S, IMP_HEAT_COOL, IMP_GAUGE_DRAIN_S);
+        M->gunRefresh += dt; M->packRefresh += dt;
+        if (gref != 0) { int all = M->gunRefresh > 1.0f; if (all) M->gunRefresh = 0.0f; MateGun(mod, M, gref, tt, loaded, all); }
+        if (pref != M->packWas) { M->packWas = pref; M->packRefresh = 9.0f; }
+        if (pref == 0) continue;
+        void* pu = g_ndUnitOf(pref);
+        if (pu == NULL) continue;
+        int all = M->packRefresh > 1.0f, danger = tt >= IMP_CHARGE_OVER_S, set = 0; float bar = M->look.gauge + (danger ? 2.0f : 0.0f);   /* past 2: the OVERHEAT screen is on */
+        if (all) M->packRefresh = 0.0f;
+        if (IMP_GAUGE && (all || fabsf(bar - M->packGauge) > 0.01f)) { GaugeSet(mod, pref, M->look.gauge * IMP_GAUGE_SCALE, danger ? 1.0f : 0.0f, "a teammate's pack"); M->packGauge = bar; }
+        if (IMP_RODS_LEAVE && M->said.rods != IMP_RODS_UNKNOWN && (all || (int)M->said.rods != M->rodsWas))
+        {
+            for (int j = 0; j < IMP_ROD_NODES; j++) { float pose[16]; memcpy(pose, kRodPose[j], sizeof pose); pose[12] = pose[13] = pose[14] = (int)M->said.rods > j ? 1.0f : NODE_GONE; SetPoseQ(pref, IMP_ROD_NODE0 + j, pose); }
+            if (IMP_GAUGE) for (int j = 0; j < IMP_CELL_NODES; j++) { float pose[16]; memcpy(pose, kCellPose[j], sizeof pose); pose[12] = pose[13] = pose[14] = NODE_GONE; SetPoseQ(pref, IMP_CELL_NODE0 + j, pose); }
+            M->rodsWas = M->said.rods; set = 1;
+        }
+        if (IMP_PACK_VANISH && pref == g_blownRef)
+        {
+            static const float none[16] = {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, NODE_GONE, NODE_GONE, NODE_GONE, 0.0f};
+            SetPoseQ(pref, IMP_PACK_HIDE_NODE, none); set = 1;
+        }
+        if (set) NodesDoneQ((uintptr_t)pu);
+    }
+}
+
 /* 0.1.17 HUD TEST (user: "x1/1 still shows, please fix"; the Maxigun has no magazine record, so nothing to copy, and the
  * weapon panel is drawn by the engine's own GUI: no script to read). IMP_HUD_TEST_KEY cycles four ways of keeping the one
  * spare magazine, beeping 1..4 times; the user reports which one hides the "x1/1":
@@ -4257,6 +4548,7 @@ static void PackTick(HfMod* mod, float dt, void* user)
     SpearTick(mod);   /* 0.1.50 */
     RodTick(mod);
     CableTick(mod, gun, dt);   /* 0.1.14 */
+    MatesShow(mod, dt);        /* 0.1.63 */
     ReachTick(mod);            /* 0.1.32 */
     {   /* 0.1.32 review: a unit lookup that misses for a tick (ref 0) is not a change; 3 ticks of another gun / pack are */
         static int odd;
@@ -4275,33 +4567,46 @@ static void PackTick(HfMod* mod, float dt, void* user)
         {
             /* ours when it names our gun or us; with no names, decided by distance from the pack below */
             boomById = (g_boomSrc != 0 && g_boomSrc == lastGun) || (g_boomOwner != 0 && g_boomOwner == lastAvatar);
-            boomWait = 4.0f; boomSounded = 0;
+            boomWait = g_role == HF_SESSION_JOINER ? 6.0f : 4.0f; boomSounded = 0;
             if (boomLines++ < 10) hf->log(mod, "overcharge: blast %u seen at %.2f %.2f %.2f, source %08x owner %08x (our gun %08x, us %08x): %s", g_boom,
                 (double)g_boomPos[0], (double)g_boomPos[1], (double)g_boomPos[2], g_boomSrc, g_boomOwner, lastGun, lastAvatar,
                 boomById ? "ours" : "not named as ours: checked by distance");
             if (boomById && IMP_OWN_SOUNDS) { ImpSound(hf, mod, IMP_SND_BLAST, 1.0f, 0); boomSounded = 1; }
         }
+        /* 0.1.63: the pack that goes up. Joined, the host's blast can kill you (the pack drops) before his "it blew" is heard here: then it
+         * is still the one he was asked about */
+        static uint32_t askPack; static float overWait;
+        if (g_wornPack != 0 && g_ask.state == IMP_ASK_IDLE) askPack = g_wornPack;
+        const uint32_t upPack = g_ask.state != IMP_ASK_IDLE ? askPack : g_wornPack;
         {
             /* 0.1.17 OVERLOAD: the hold in the overload mode is complete: the worn pack goes up with the Ultimatum's blast (its rods with it) */
-            static float overWait; static int overLines;
-            if (InterlockedExchange(&g_overloadGo, 0)) overWait = 2.0f;
+            static int overLines;
+            const float askS = 0.001f * (float)IMP_ASK_GIVE_UP_MS + 1.0f;   /* 0.1.63: joined, the host is asked and answers */
+            if (InterlockedExchange(&g_overloadGo, 0)) overWait = g_role == HF_SESSION_JOINER ? askS : 2.0f;
             if (InterlockedExchange(&g_limitShot, 0) && IMP_PACK_BLOWS && wrPack == 0 && boomWait <= 0.0f)
             {
-                overWait = 2.0f;
+                overWait = g_role == HF_SESSION_JOINER ? askS : 2.0f;
                 if (overLines++ < 10) hf->log(mod, "overcharge: the game fired at the hold limit instead of blowing up: the pack and the gun blow all the same");
             }
-            if (overWait > 0.0f && (overWait -= dt) > 0.0f && g_wornPack != 0 && NodesReady(mod))
+            if (overWait > 0.0f && (overWait -= dt) > 0.0f && upPack != 0 && NodesReady(mod))
             {
-                uintptr_t pu = 0; uint32_t pref = OurUnit(mod, g_wornPack, 0, &pu);
+                uintptr_t pu = 0; uint32_t pref = OurUnit(mod, upPack, 0, &pu);
                 HfFn_UnitNodeWorldPosition wp = hf_fn_UnitNodeWorldPosition(mod);
                 const float* at = pref && wp != NULL ? wp(pref, 14) : NULL;
                 if (at != NULL)
                 {
                     float pos[3] = {at[0], at[1], at[2]};
-                    int r = hf->spawn_explosion(mod, HF_EXPLOSION_GP20_ULTIMATUM_IMPACT, pos);
-                    if (r != (int)HF_ACT_WAITING)
+                    int r = PackBlast(mod, upPack, pos, 1);
+                    if (r == 0 && g_role != HF_SESSION_SOLO)
                     {
-                        overWait = 0.0f; InterlockedExchange(&g_packBlown, (LONG)g_wornPack);
+                        /* 0.1.63 (play 12-26: "Overload doesnt explode , just eats the backpack in multiplayer"): no blast, nothing taken */
+                        overWait = 0.0f;
+                        if (overLines++ < 10) hf->log(mod, "overload: NO blast (refused or no answer): the pack and the gun stay");
+                    }
+                    else if (r != (int)HF_ACT_WAITING)
+                    {
+                        g_overTook = 0;
+                        overWait = 0.0f; InterlockedExchange(&g_packBlown, (LONG)upPack);
                         if (IMP_OWN_SOUNDS) ImpSound(hf, mod, IMP_SND_BLAST, 1.0f, 0);
                         if (overLines++ < 10) hf->log(mod, "overload: the pack (unit %08x) blows, Ultimatum blast at %.2f %.2f %.2f (result %d)", pref, (double)pos[0], (double)pos[1], (double)pos[2], r);
                         /* user: "gun and backpack blow up?": the gun in the hands goes up with it (a second Ultimatum blast at the gun) */
@@ -4310,18 +4615,25 @@ static void PackTick(HfMod* mod, float dt, void* user)
                         if (ga != NULL)
                         {
                             float gp[3] = {ga[0], ga[1], ga[2]};
-                            int r2 = hf->spawn_explosion(mod, HF_EXPLOSION_GP20_ULTIMATUM_IMPACT, gp);
+                            int r2 = g_role == HF_SESSION_JOINER ? r : BlastHere(mod, gp, LocalPeer(mod));   /* joined: the host made both */
                             if (overLines++ < 10) hf->log(mod, "overload: the gun (unit %08x) blows too at %.2f %.2f %.2f (result %d)", gref, (double)gp[0], (double)gp[1], (double)gp[2], r2);
                         }
                         else if (overLines++ < 10) hf->log(mod, "overload: the gun's position does not read (unit %08x): the pack's blast only", gref);
                         /* review 0.1.51: only a gun that did blow (its place read) is taken; a gun that did not stays */
-                        if (IMP_OVERLOAD_WRECKS) { wrPack = g_wornPack; wrGun = ga != NULL ? lastGun : 0; wrAvatar = lastAvatar; wrT = 0.0f; wrAt = GetTickCount64(); }
-                        if (IMP_PACK_VANISH) { hidPack = g_wornPack; hidUnit = pref; hidAvatar = lastAvatar; hidOff = 0.0f; hidMiss = 0; hidAt = GetTickCount64(); }
+                        if (IMP_OVERLOAD_WRECKS) { wrPack = upPack; wrGun = ga != NULL ? lastGun : 0; wrAvatar = lastAvatar; wrT = 0.0f; wrAt = GetTickCount64(); }
+                        if (IMP_PACK_VANISH) { hidPack = upPack; hidUnit = pref; hidAvatar = lastAvatar; hidOff = 0.0f; hidMiss = 0; hidAt = GetTickCount64(); }
                     }
                 }
                 else if (overLines++ < 10) hf->log(mod, "overload: the pack's position does not read (unit %08x); retrying", pref);
             }
-            else if (overWait > 0.0f && g_wornPack == 0) { overWait = 0.0f; if (overLines++ < 10) hf->log(mod, "overload: no pack worn: nothing to blow"); }
+            else if (overWait > 0.0f && upPack == 0) { overWait = 0.0f; if (overLines++ < 10) hf->log(mod, "overload: no pack worn: nothing to blow"); }
+            if (overWait <= 0.0f && g_overTook > 0)
+            {
+                /* 0.1.63: it did not blow: the dart taken out for it goes back */
+                HfFn_AddMagazineRounds add = hf_fn_AddMagazineRounds(mod); HfFn_MagazineRounds rounds = hf_fn_MagazineRounds(mod); void* wm = (void*)hf_global_WeaponManager(mod);
+                if (add != NULL && rounds != NULL && wm != NULL && (uint32_t)g_heldGun == g_overGun && rounds(wm, g_overGun) <= 0) { g_parkAt = GetTickCount64(); add(NULL, g_overGun, 1); }
+                g_overTook = 0;
+            }
             /* 0.1.51 (play 12-09: "in overload, explosion happens, backpack and gun stay intact which isnt the case after they
              * explode"): the pack and the gun that blew are taken out of the game with the engine's own RemoveEntity (deferred: its
              * removal pass destroys them), each once it is no longer carried (the blast drops them; ImpWreckStep). Still carried
@@ -4384,13 +4696,14 @@ static void PackTick(HfMod* mod, float dt, void* user)
                 }
             }
         }
+        if (!(overWait > 0.0f) && !(boomWait > 0.0f)) g_ask.state = IMP_ASK_IDLE;   /* nothing waits for an answer */
         if (!IMP_PACK_BLOWS || (g_wornPack != 0 && ((uint32_t)g_wornPack == hidPack || (uint32_t)g_wornPack == wrPack))) boomWait = 0.0f;   /* 0.1.57: this pack blew already (the game's blast came late) */
-        if (boomWait > 0.0f && (boomWait -= dt) > 0.0f && g_wornPack != 0 && NodesReady(mod))
+        if (boomWait > 0.0f && (boomWait -= dt) > 0.0f && upPack != 0 && NodesReady(mod))
         {
-            uintptr_t pu = 0; uint32_t pref = OurUnit(mod, g_wornPack, 0, &pu);
+            uintptr_t pu = 0; uint32_t pref = OurUnit(mod, upPack, 0, &pu);
             HfFn_UnitNodeWorldPosition wp = hf_fn_UnitNodeWorldPosition(mod);
             const float* at = pref && wp != NULL ? wp(pref, 14) : NULL;
-            if (at != NULL && !boomById)
+            if (at != NULL && !boomById && g_ask.state == IMP_ASK_IDLE)   /* 0.1.63: once the host is asked, it is ours */
             {
                 float dx = at[0] - g_boomPos[0], dy = at[1] - g_boomPos[1], dz = at[2] - g_boomPos[2], d = sqrtf(dx * dx + dy * dy + dz * dz);
                 float reach = (g_boomSrc != 0 || g_boomOwner != 0) ? 1.5f : 3.0f;   /* named as someone else's: only right at our pack */
@@ -4405,15 +4718,20 @@ static void PackTick(HfMod* mod, float dt, void* user)
             if (at != NULL)
             {
                 float pos[3] = {at[0], at[1], at[2]};
-                int r = hf->spawn_explosion(mod, HF_EXPLOSION_GP20_ULTIMATUM_IMPACT, pos);
-                if (r != (int)HF_ACT_WAITING)
+                int r = PackBlast(mod, upPack, pos, 0);
+                if (r == 0 && g_role != HF_SESSION_SOLO)
                 {
-                    boomWait = 0.0f; InterlockedExchange(&g_packBlown, (LONG)g_wornPack);
+                    boomWait = 0.0f;   /* 0.1.63: as in overload */
+                    if (boomLines++ < 10) hf->log(mod, "overcharge: NO blast of the pack (refused or no answer): it stays");
+                }
+                else if (r != (int)HF_ACT_WAITING)
+                {
+                    boomWait = 0.0f; InterlockedExchange(&g_packBlown, (LONG)upPack);
                     if (boomLines++ < 10) hf->log(mod, "overcharge: the pack (unit %08x) blows too, Ultimatum blast at %.2f %.2f %.2f (result %d); its rods are gone", pref, (double)pos[0], (double)pos[1], (double)pos[2], r);
                     /* 0.1.57 (play 12-12: "backpack doesnt explode properly"): as after OVERLOAD, the pack and the gun that blew go; the
                      * gun only when the blast named our gun or us */
-                    if (IMP_OVERLOAD_WRECKS) { wrPack = g_wornPack; wrGun = boomById ? lastGun : 0; wrAvatar = lastAvatar; wrT = 0.0f; wrAt = GetTickCount64(); }
-                    if (IMP_PACK_VANISH) { hidPack = g_wornPack; hidUnit = pref; hidAvatar = lastAvatar; hidOff = 0.0f; hidMiss = 0; hidAt = GetTickCount64(); }
+                    if (IMP_OVERLOAD_WRECKS) { wrPack = upPack; wrGun = boomById ? lastGun : 0; wrAvatar = lastAvatar; wrT = 0.0f; wrAt = GetTickCount64(); }
+                    if (IMP_PACK_VANISH) { hidPack = upPack; hidUnit = pref; hidAvatar = lastAvatar; hidOff = 0.0f; hidMiss = 0; hidAt = GetTickCount64(); }
                 }
             }
             else if (boomWait > 0.0f && boomLines++ < 10) hf->log(mod, "overcharge: the pack's position does not read (unit %08x); retrying", pref);
@@ -4518,7 +4836,7 @@ static void PackTick(HfMod* mod, float dt, void* user)
                     if (have != spare) hf->write(depAt, &spare, 4);
                     if (shown != spare && lines++ < 30) hf->log(mod, "pack count: the gun has %u spare rod(s); the pack's own count %u -> %u", spare, have, spare);
                 }
-                shown = spare;
+                shown = spare; g_myRods = spare <= IMP_PACK_RODS ? spare : IMP_PACK_RODS;
                 RodsShow(mod, spare);
             }
             else if (lines++ < 6) hf->log(mod, "pack count: not readable (magazines %d, deposits %d, spare %u, pack %u)", mags != 0, dep != 0, spare, g_wornPack);

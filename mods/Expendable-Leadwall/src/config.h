@@ -44,6 +44,9 @@
 #ifndef LW_ROUND_TRAIL
 #define LW_ROUND_TRAIL 1        /* 1: the flak round keeps its trail effect (1.3.2: the user wants the trail); 0: taken off */
 #endif
+#ifndef LW_ROUND_FLIGHT_SOUND
+#define LW_ROUND_FLIGHT_SOUND 0 /* 1.4.7: 0: our round makes no sound of its own while it flies; 1: it keeps the Breakthrough's */
+#endif
 #ifndef LW_IMPACT_CLASS
 #define LW_IMPACT_CLASS 0       /* the flak pellets' impact class: 0 = the round's own (4, heavy). 1 = shotgun buckshot's, an
                                  * untested idea for smaller dust where they land (1.3.3 had it on; off again in 1.3.4: the

@@ -66,7 +66,7 @@ static void RlOff(const char* why)
     else hf->log(g_rl.mod, "reload blend: off (%s): the machine is not on our copy any more, nothing to give back", why);
     g_rl.on = 0; g_rl.sm = 0; g_rl.unit = 0;
 }
-static void DrumApply(HfMod* mod, int after);   /* auditor.c: the drum's poses, every frame (0.2.4) */
+static void DrumApply(HfMod* mod, uintptr_t world, int after);   /* auditor.c: the drum's poses, every frame (0.2.4) */
 /* 0.3.0: the Auditor's reload as layer 10 plays it (590 normal, 591 fast; the same offsets in our copy of the data), timed by the
  * wall clock, turned into clip seconds (0.4.0), for the drum's drop and the spent drum (ad_ledger.h) */
 #define AD_L10_RELOAD 0x864B40u
@@ -92,7 +92,7 @@ static void AdMagFrame(uintptr_t world)
     static const float len[2] = {7.150f, 4.983f}; static float rate[2] = {4.983f / 3.29f, 4.983f / 3.29f}; int k = st == 590 ? 0 : 1;
     if (st && !g_mag.on)
     {
-        g_mag.on = 1; g_mag.t = 0; g_mag.clip = 0; g_mag.kind = k; g_mag.spent = 0; at = now;
+        g_mag.on = 1; g_mag.t = 0; g_mag.clip = 0; g_mag.kind = k; g_mag.spent = 0; g_mag.rate = rate[k]; at = now;
         { float w[16] = {0}; g_mag.hasGround = UnitWorld(g_rl.mod, unit, w); g_mag.ground = w[14]; }   /* your Helldiver's feet: the ground the spent drum lands on */
         if (lines++ < 40) HF_API(g_rl.mod)->log(g_rl.mod, "drum: reload (%s, clip at %.2fx, ends in ~%.2f s): the old drum leaves at %.2f s, a fresh one is seated at %.2f s; ground %s %.2f",
                                                  st == 590 ? "normal" : "fast", (double)rate[k], (double)(len[k] / rate[k]), (double)(AD_DROP_OUT / rate[k]), (double)(AD_DROP_SEAT / rate[k]), g_mag.hasGround ? "at your feet" : "unknown,", (double)g_mag.ground);
@@ -233,9 +233,9 @@ static void RlScene(void* world, float dt, float x)
             { said++; last = now; HF_API(g_rl.mod)->log(g_rl.mod, "arm kick: the game's recoil_amount reached %.3f in the last seconds: held at 0 (no layer-24 kick)", (double)top); top = 0; }
         }
     }
-    DrumApply(g_rl.mod, 0);
+    DrumApply(g_rl.mod, (uintptr_t)world, 0);
     g_rl.next(world, dt, x);
-    DrumApply(g_rl.mod, 1);
+    DrumApply(g_rl.mod, (uintptr_t)world, 1);
     AdFireProbe((uintptr_t)world);
 }
 static void RlRegister(HfMod* mod, int buildOk)

@@ -107,6 +107,7 @@ typedef struct
     uint8_t have[EXO_PIECES];         /* rel[i] is set */
     uint32_t lastRef; uint64_t lastMask;   /* what we set last (the rewrite check), one bit a piece */
     float last[EXO_PIECES][16];
+    uint8_t other, odd;               /* 1.0.5: on another player's back (last worn); its unit once answered with another reference */
 } ApPack;
 static ApPack g_frPacks[AP_PACKS];
 typedef struct { uintptr_t unit, locals, worlds; float L[AP_NODES][16], W[AP_NODES][16]; } ApUnitRead;
@@ -145,13 +146,24 @@ static int FrPtr(uintptr_t a, uintptr_t* out)
     *out = (uintptr_t)v;
     return 1;
 }
-/* An entity's unit reference, or 0. */
+/* An entity's unit reference, or 0 (none yet: the game writes 0 at the spawn, then the unit).
+ * 1.0.5 (first co-op play, 12-26: "exosuit doesnt unfold for me as the host, client wearing"): this also asked for the
+ * record's +0x14 bit 0, read as "it has a unit". It is AUTHORITY: SpawnEntity (game.dll+0xFDC1CD) writes 0 there, and 1
+ * only when this machine is in charge of the entity. So every pack and Helldiver of another machine had "no unit" here:
+ * its frames stayed folded and its squat was never drawn, without a line in the log. */
 static uint32_t FrRefOf(uint32_t entity)
 {
     if (!entity || !g_frDesc) return 0;
     const uint8_t* d = g_frDesc(entity);
-    if (d == NULL || U32((uintptr_t)d + 0x8u, 0) != entity || !(U32((uintptr_t)d + 0x14u, 0) & 1u)) return 0;
-    return U32((uintptr_t)d + 0xCu, 0);
+    if (d == NULL || U32((uintptr_t)d + 0x8u, 0) != entity) return 0;
+    uint32_t ref = U32((uintptr_t)d + 0xCu, 0);
+    return ref != 0xFFFFFFFFu ? ref : 0;
+}
+/* This machine is in charge of the entity (for the log only) */
+static int FrOurs(uint32_t entity)
+{
+    const uint8_t* d = entity && g_frDesc ? g_frDesc(entity) : NULL;
+    return d != NULL && (U32((uintptr_t)d + 0x14u, 0) & 1u) != 0;
 }
 
 static void FrLog(const char* fmt, ...)
@@ -220,13 +232,15 @@ static int FrFits(void)
 }
 
 /* ---- the units ------------------------------------------------------------------------------------------------------- */
-/* A pack's scene graph this frame: its local and world poses (the pack must already have passed FrPackFits). */
-static int FrReadUnit(uint32_t ref, ApUnitRead* f)
+/* A pack's scene graph this frame: its local and world poses (the pack must already have passed FrPackFits).
+ * -1 (1.0.5): another player's unit answers with another reference; only that pack waits, yours goes on. */
+static int FrReadUnit(uint32_t ref, ApUnitRead* f, int other)
 {
     uintptr_t table, graph, sg;
     if ((f->unit = g_frUnit(ref)) == 0) return 0;
     if (U32(f->unit + 8u, 0) != ref)
     {
+        if (other) return -1;
         FrLog("the unit lookup gave %p for reference %08X, which names %08X", (void*)f->unit, ref, U32(f->unit + 8u, 0));
         return FrStop("the descriptor's unit reference is not the engine's");
     }
@@ -235,17 +249,18 @@ static int FrReadUnit(uint32_t ref, ApUnitRead* f)
     return Rd(f->locals, f->L, sizeof f->L) && Rd(f->worlds, f->W, sizeof f->W);
 }
 /* The EXO-K test unit (the root at node 9, every piece's name at its node): 1 yes. */
-static int FrPackFits(uint32_t ref, uint32_t pack)
+static int FrPackFits(uint32_t ref, uint32_t pack, int other)
 {
+    static int badLines;                  /* 1.0.5: two bad packs would take turns in g_frBadPackRef, a line a frame each */
     int bad = -1;
     if (!g_frHasNode(ref, AP_ROOT) || g_frNodeIndex(ref, AP_ROOT) != AP_ROOT_INDEX) bad = (int)AP_ROOT_INDEX;
     for (int i = 0; i < EXO_PIECES && bad < 0; i++)
         if (!g_frHasNode(ref, kPieces[i].name) || g_frNodeIndex(ref, kPieces[i].name) != kPieces[i].node) bad = (int)kPieces[i].node;
     if (bad >= 0)
     {
-        if (ref != g_frBadPackRef)
-            FrLog("the pack on your back (entity %u, unit %08X, resource %016llX) is not the EXO-K frames unit (node %d is not where it puts its pieces): wear the EXO-K pack",
-                pack, ref, (unsigned long long)ResourceOf(pack), bad);
+        if (ref != g_frBadPackRef && badLines++ < 20)
+            FrLog("the pack on %s back (entity %u, unit %08X, resource %016llX) is not the EXO-K frames unit (node %d is not where it puts its pieces): wear the EXO-K pack",
+                other ? "another player's" : "your", pack, ref, (unsigned long long)ResourceOf(pack), bad);
         g_frBadPackRef = ref; g_frBadPackAge = 0;
         return 0;
     }
@@ -329,8 +344,8 @@ static int FrBone(uint32_t ref, uint32_t index, float w[16], float* dev)
 /* ---- driving ---------------------------------------------------------------------------------------------------------- */
 static void FrLogState(const ApPack* s, int was, uint32_t avatar, int onBack)
 {
-    const char* why = s->d.state == EXO_UNFOLD ? (was == EXO_FOLD ? "back on you mid-fold: reversing" : "on your back")
-                    : s->d.state == EXO_FOLD ? (!avatar ? "your Helldiver is gone (death?)" : !onBack ? "it left your back"
+    const char* why = s->d.state == EXO_UNFOLD ? (was == EXO_FOLD ? (s->other ? "back on that player mid-fold: reversing" : "back on you mid-fold: reversing") : s->other ? "on another player's back" : "on your back")
+                    : s->d.state == EXO_FOLD ? (s->other && !onBack ? "it left that player's back" : !avatar ? "your Helldiver is gone (death?)" : !onBack ? "it left your back"
                                                 : "Insert: folded while worn")
                     : "done";
     FrLog("pack entity %u: %s -> %s at t %.2f s (%s); blends %.2f %.2f %.2f %.2f %.2f", s->ent, kState[was & 3], kState[s->d.state & 3],
@@ -354,11 +369,17 @@ static int FrDrivePack(ApPack* s, uint32_t avatar, int onBack, int worn, int loc
     s->misses = 0;
     if (ref != s->okRef)
     {
-        if (ref == g_frBadPackRef || !FrPackFits(ref, s->ent)) return 0;
+        if (ref == g_frBadPackRef || !FrPackFits(ref, s->ent, s->other)) return 0;
         s->okRef = ref; s->lastMask = 0;
     }
     uintptr_t world = g_frWorld();
-    if (!world || !FrReadUnit(ref, &g_frU) || !ApSquare(g_frU.W[AP_ROOT_INDEX], 0.05f)) { g_frSkips++; return !g_frOff; }
+    int read = world ? FrReadUnit(ref, &g_frU, s->other) : 0;
+    if (read < 0 && !s->odd)
+    {
+        s->odd = 1;
+        FrLog("another player's pack entity %u: the unit lookup for reference %08X names %08X: its frames wait until it reads (yours go on)", s->ent, ref, U32(g_frU.unit + 8u, 0));
+    }
+    if (read <= 0 || !ApSquare(g_frU.W[AP_ROOT_INDEX], 0.05f)) { g_frSkips++; return !g_frOff; }
     ApFromWorld(g_frU.W[AP_ROOT_INDEX], &n9);
     if (!ApInv(&n9, &n9i)) { g_frSkips++; return 1; }
 
@@ -436,12 +457,29 @@ static int FrDrivePack(ApPack* s, uint32_t avatar, int onBack, int worn, int loc
 }
 /* The pack on your back gets a slot (a free one, else the most folded one snaps to rest); a pack already known not to be
  * the EXO-K unit gets none. */
-static void FrTrack(uint32_t pack)
+static struct { uint32_t ent, frames, used; } g_frWait[FR_OTHERS + 1];   /* 1.0.5: worn packs whose unit does not read yet */
+static uint32_t g_frWaitTick;
+static void FrWait(uint32_t pack, int other)   /* said once a pack, after about a second: 1.0.4 waited without a word */
+{
+    int at = -1;
+    for (int i = 0; i <= FR_OTHERS && at < 0; i++) if (g_frWait[i].ent == pack) at = i;
+    if (at < 0)
+    {
+        at = 0;
+        for (int i = 1; i <= FR_OTHERS; i++) if (g_frWait[i].used < g_frWait[at].used) at = i;
+        g_frWait[at].ent = pack; g_frWait[at].frames = 0;
+    }
+    g_frWait[at].used = ++g_frWaitTick;
+    if (g_frWait[at].frames < AP_RETRY && ++g_frWait[at].frames == AP_RETRY)
+        FrLog("pack entity %u has no model here yet (%s back, %s): its frames wait for it", pack, other ? "on another player's" : "on your", FrOurs(pack) ? "ours to simulate" : "another machine's");
+}
+static void FrTrack(uint32_t pack, int other)
 {
     ApPack* slot = NULL;
     for (int i = 0; i < AP_PACKS; i++) if (g_frPacks[i].ent == pack) return;
     uint32_t ref = FrRefOf(pack);
-    if (!ref || (ref == g_frBadPackRef && ++g_frBadPackAge < AP_RETRY) || !FrPackFits(ref, pack)) return;   /* not the EXO-K unit: asked again each second */
+    if (!ref) { FrWait(pack, other); return; }
+    if ((ref == g_frBadPackRef && ++g_frBadPackAge < AP_RETRY) || !FrPackFits(ref, pack, other)) return;   /* not the EXO-K unit: asked again each second */
     for (int i = 0; i < AP_PACKS && !slot; i++) if (!g_frPacks[i].ent) slot = &g_frPacks[i];
     if (!slot)
     {
@@ -458,8 +496,8 @@ static void FrTrack(uint32_t pack)
         FrDrivePack(slot, 0, 0, 0, 1, 0.0f);
     }
     memset(slot, 0, sizeof *slot);
-    slot->ent = pack; slot->okRef = ref;
-    FrLog("pack entity %u is on your back: driving it (slot %d)", pack, (int)(slot - g_frPacks));
+    slot->ent = pack; slot->okRef = ref; slot->other = other != 0;
+    FrLog("pack entity %u is on %s back: driving it (slot %d, %s)", pack, other ? "another player's" : "your", (int)(slot - g_frPacks), FrOurs(pack) ? "ours to simulate" : "another machine's");
 }
 /* Every pack this frame, dt s after the last (the offline test _tools/attach-proof-test/test_mod.c calls this directly). */
 static void FrDriveAt(float dt)
@@ -474,8 +512,8 @@ static void FrDriveAt(float dt)
         uint64_t o = (uint64_t)InterlockedCompareExchange64(&g_frOthers[k], 0, 0);
         oAv[k] = (uint32_t)(o >> 32); oPack[k] = oAv[k] ? (uint32_t)o : 0;
     }
-    if (onYou) FrTrack(onYou);
-    for (int k = 0; k < FR_OTHERS; k++) if (oPack[k] && oPack[k] != onYou) FrTrack(oPack[k]);
+    if (onYou) FrTrack(onYou, 0);
+    for (int k = 0; k < FR_OTHERS; k++) if (oPack[k] && oPack[k] != onYou) FrTrack(oPack[k], 1);
     for (int i = 0; i < AP_PACKS && !g_frOff; i++)
     {
         ApPack* s = &g_frPacks[i];
@@ -484,6 +522,7 @@ static void FrDriveAt(float dt)
         uint32_t wearer = avatar;
         for (int k = 0; k < FR_OTHERS && !onBack; k++)
             if (oPack[k] && s->ent == oPack[k]) { onBack = 1; wearer = oAv[k]; local = 0; }
+        if (onBack) s->other = !local;   /* 1.0.5: a pack that changed backs */
         int keep = FrDrivePack(s, wearer, onBack, onBack && (follow || !local), local, dt);
         if (!keep) memset(s, 0, sizeof *s);
     }
@@ -504,7 +543,7 @@ static void FrStepDetour(void* app)
     if (g_frChecked && InterlockedCompareExchange(&g_frBusy, 1, 0) == 0)
     {
         if (!g_frOff && g_frLive) { if (g_frBefore) g_frBefore(); FrDrive(); if (g_frAfter) g_frAfter(); }
-        else if (g_frLastStep > 0) { memset(g_frPacks, 0, sizeof g_frPacks); memset(g_frOtherBody, 0, sizeof g_frOtherBody); g_frLastStep = 0; g_frBodyRef = g_frBadPackRef = 0; g_frBodyMissing[0] = 0; }   /* out of the mission: forget, touch nothing */
+        else if (g_frLastStep > 0) { memset(g_frPacks, 0, sizeof g_frPacks); memset(g_frOtherBody, 0, sizeof g_frOtherBody); memset(g_frWait, 0, sizeof g_frWait); g_frLastStep = 0; g_frBodyRef = g_frBadPackRef = 0; g_frBodyMissing[0] = 0; }   /* out of the mission: forget, touch nothing */
         InterlockedExchange(&g_frBusy, 0);
     }
     g_frStep(app);
@@ -580,7 +619,7 @@ static void FramesOthers(const uint32_t* avatars, const uint32_t* packs, int n)
         InterlockedExchange64(&g_frOthers[k], (LONG64)v);
         if ((uint32_t)v != (uint32_t)said[k] && !g_frOff)
         {
-            if ((uint32_t)v) FrLog("another player (Helldiver entity %u) wears an EXO-K (pack entity %u): its frames unfold on that player here too", (uint32_t)(v >> 32), (uint32_t)v);
+            if ((uint32_t)v) FrLog("another player (Helldiver entity %u) wears an EXO-K (pack entity %u): its frames are to unfold on that player here too (\"driving it\" follows)", (uint32_t)(v >> 32), (uint32_t)v);
             else if ((uint32_t)said[k]) FrLog("another player's EXO-K (pack entity %u) left that player's back", (uint32_t)said[k]);
         }
         said[k] = v;

@@ -131,7 +131,7 @@ static int Finite3(const float* v) { return isfinite(v[0]) && isfinite(v[1]) && 
  * own lookup follows the move (HellForge's docs/modding/hooks.md, "Fields a mod moved"); Attach Proof 0.5.2 found the
  * Helldiver and the pack through it in one of those missions. It is the function the lights' fill has called since
  * 0.0.17, compared with the same bytes first. */
-#define LF_DESCRIPTOR 0xFD9D40u   /* entity -> its record (+0x0 the resource, +0x8 the entity, +0xC the unit, +0x14 bit 0: it has one); proven in game by Veins Proof */
+#define LF_DESCRIPTOR 0xFD9D40u   /* entity -> its record (+0x0 the resource, +0x8 the entity, +0xC the unit, 0 none yet, +0x14 bit 0: this machine has AUTHORITY over it; until 1.0.4 read as "it has a unit"); proven in game by Veins Proof */
 #define LF_DESCRIPTOR_PIN "48 83 EC 08 3B 0D 02 9F 4A 02 0F 84 9B 00 00 00 4C 8B 15 41 22 49 02 45 33 C0 48 89 5C 24 10 48"
 typedef const uint8_t* (*LfDescriptorFn)(uint32_t entity);
 static LfDescriptorFn EntityRecord;   /* the game's, unless a test puts its own here */
@@ -1228,6 +1228,7 @@ static int g_slamRing, g_slamFired;   /* 0.0.37: the ring's blasts (0: one at th
 static int g_slamDrop;                /* 0.0.47: the ring's shots are fired down to the ground (slam_drop), fixed with the shot's row */
 static float g_slamRingD;             /* 0.0.37: how far out they sit */
 static double g_slamNext, g_slamAt = -100.0, g_slamGuardUntil = -100.0, g_slamShotAt;
+static float g_slamDown;   /* 1.0.6: how fast this landing was, for the message */
 static float g_slamPos[3], g_airFrom[3], g_airMove[3], g_airWent, g_slamFlown[3];
 /* 0.0.29: our shot's row: slow, short-lived, its impact and expiry explosion ours. 1 when it is set. */
 static void SlamShot(void)
@@ -1441,6 +1442,23 @@ static void DustSetup(void)
     Log("dust: ready: shot %u, looks %u %u %u %u (zero damage, no push, no shake, no sound); dust_look %d = %s", g_dustShot,
         g_dustExpl[0], g_dustExpl[1], g_dustExpl[2], g_dustExpl[3], g_set.dust_look, kDustSay[(g_set.dust_look - 1) & 3]);
 }
+/* The shockwave's blasts round a place (0.0.37: the ring, one shot after another), from the first that has not gone yet:
+ * HF_ACT_DONE all went, HF_ACT_WAITING its effect still loads (call again), 0 refused. */
+static int SlamRing(const float pos[3], int* fired)
+{
+    int n = g_slamRing ? g_slamRing : 1;
+    while (*fired < n)
+    {
+        float at[3];
+        ExoSlamRingPoint(pos, g_slamRing, g_slamRingD, *fired, at);
+        if (g_slamDrop) at[2] += EXO_SLAM_DROP_FROM - SLAM_LIFT;   /* 0.0.38: from over the feet, down to the ground (0.0.47: slam_drop 1 only) */
+        int r = hf->spawn_projectile(g_mod, g_slamShot, at, kSlamDown);
+        if (r != (int)HF_ACT_DONE && r != (int)HF_ACT_REQUESTED && r != (int)HF_ACT_QUEUED) return r == (int)HF_ACT_WAITING ? r : 0;
+        (*fired)++;
+    }
+    return HF_ACT_DONE;
+}
+#include "exo_net.h"   /* 1.0.6: co-op: the host does a joined wearer's fire and shockwave */
 /* At the slam's placed spot (the feet, 0.4 m up). Its own retries (DustTick) while its effect loads, up to half a second:
  * it never holds the shockwave back. */
 static float g_dustPos[3];
@@ -1450,11 +1468,8 @@ static void DustArm(const float feet[3]) { if (g_dustFired || g_dustPending) ret
 static int DustFire(const float feet[3], double since)
 {
     if (g_dustFired || !g_set.dust || !g_dustReady) return 1;
-    HfProjectileSettings* p = (HfProjectileSettings*)hf->projectile_row(g_dustShot);
     int look = (g_set.dust_look - 1) & 3;
-    if (p != NULL && p->type == g_dustShot) { p->impact_explosion = g_dustExpl[look]; p->expiry_explosion = g_dustExpl[look]; }
-    float at[3] = {feet[0], feet[1], feet[2] + EXO_SLAM_DROP_FROM - SLAM_LIFT};
-    int r = hf->spawn_projectile(g_mod, g_dustShot, at, kSlamDown);
+    int r = DustShoot(feet, g_avatar);
     if (r == (int)HF_ACT_WAITING && since < 0.5) return 0;
     g_dustFired = 1;
     if (g_dustLines++ < 60) Log("dust: %s (%s)", r == (int)HF_ACT_DONE || r == (int)HF_ACT_REQUESTED || r == (int)HF_ACT_QUEUED ? "a burst at your feet" :
@@ -1488,23 +1503,24 @@ static void SlamDrive(void)
         if (g_slamLines++ < 200) Log("slam: shockwave at %.1f, %.1f, %.1f, %.2f s after the landing (%s; the two are %.1f m apart)", (double)g_slamPos[0], (double)g_slamPos[1],
             (double)g_slamPos[2], g_elapsed - g_slamAt, place == 1 ? "where the game says you are" : haveRead ? "where the flight took you: the game's place stayed off" :
             "where the flight took you: the game's place does not read", haveRead && g_airFromHave ? (double)sqrtf(dx * dx + dy * dy + dz * dz) : 0.0);
+        int told = NetLandTell(g_slamPos, g_slamDown);   /* 1.0.6: nothing alone */
+        if (NetJoined())   /* the shockwave is the host's to set off; the dust here is drawn here */
+        {
+            DustArm(g_slamPos); DustTick();
+            g_slamWant = 0;
+            if (g_slamLines++ < 200) Log("slam: shockwave %s", told ? "asked of the host" : "not asked of the host: none");
+            return;
+        }
     }
     DustArm(g_slamPos); DustTick();   /* 0.0.86 */
     int n = g_slamRing ? g_slamRing : 1;   /* 0.0.37: the ring, one shot after another (a shot still loading: the rest next update) */
-    while (g_slamFired < n)
+    int r = SlamRing(g_slamPos, &g_slamFired);
+    if (r == (int)HF_ACT_WAITING && g_elapsed - g_slamShotAt < 0.5) return;
+    if (r != (int)HF_ACT_DONE)
     {
-        float at[3];
-        ExoSlamRingPoint(g_slamPos, g_slamRing, g_slamRingD, g_slamFired, at);
-        if (g_slamDrop) at[2] += EXO_SLAM_DROP_FROM - SLAM_LIFT;   /* 0.0.38: from over the feet, down to the ground (0.0.47: slam_drop 1 only) */
-        int r = hf->spawn_projectile(g_mod, g_slamShot, at, kSlamDown);
-        if (r == (int)HF_ACT_WAITING && g_elapsed - g_slamShotAt < 0.5) return;
-        if (r != (int)HF_ACT_DONE && r != (int)HF_ACT_REQUESTED && r != (int)HF_ACT_QUEUED)
-        {
-            g_slamWant = 0;
-            if (g_slamLines++ < 200) Log("slam: shockwave %s (%d of %d blast(s) went)", r == (int)HF_ACT_WAITING ? "skipped: its effect was still loading after half a second" : hf->last_log(g_mod), g_slamFired, n);
-            return;
-        }
-        g_slamFired++;
+        g_slamWant = 0;
+        if (g_slamLines++ < 200) Log("slam: shockwave %s (%d of %d blast(s) went)", r == (int)HF_ACT_WAITING ? "skipped: its effect was still loading after half a second" : hf->last_log(g_mod), g_slamFired, n);
+        return;
     }
     g_slamWant = 0;
     if (g_slamLines++ < 200)
@@ -1521,6 +1537,7 @@ static void Slam(float down)
     g_slamGuardUntil = g_elapsed + 0.6;
     if (down < g_set.slam_speed) return;
     for (int i = 0; i < 3; i++) g_slamFlown[i] = g_airFrom[i] + g_airMove[i];
+    g_slamDown = down;
     g_slamAt = g_elapsed; g_slamWant = 1; g_slamPlaced = 0; g_slamFired = 0; g_slamCount++; g_dustFired = 0; g_dustPending = 0;
     if (g_slamLines++ < 200) Log("slam: landed at %.1f m/s", (double)down);
     SlamDrive();
@@ -1533,7 +1550,7 @@ static void DamagePre(HfMod* mod, HfDamagePreEvent* e, void* user)
     if (!g_worn || g_avatar == 0 || d->target != g_avatar) return;
     /* 0.0.79: any fall's impact, worn (fall_guard), with or without the slam: before, a plain drop was left on, and slam 0 lost the landing's guard too */
     int fall = ExoFallCancels(g_set.fall_guard, g_worn, g_state.on, g_air, g_elapsed - g_landedAt, d->kind);
-    int guard = g_set.slam && SlamGuard(), shock = g_set.slam && g_elapsed - g_slamAt < SLAM_SETTLE + 0.8;   /* 0.0.29: the shot may wait for the place */
+    int guard = g_set.slam && SlamGuard(), shock = g_set.slam && g_elapsed - g_slamAt < SLAM_SETTLE + 0.8 + (NetJoined() ? NET_WAVE_LATE : 0.0);   /* 0.0.29: the shot may wait for the place */
     if (!guard && !shock && !fall) return;
     int why = ExoSlamCancels(guard, shock, d->kind, d->amount, SLAM_STANDARD);
     if (!why && fall) why = 3;
@@ -1890,8 +1907,9 @@ static int LightFill(float value)
         return FillStop("the engine's tables do not read");
     for (int i = 0; i < 5; i++) if (!Rd(f[i], &probe, 1)) return FillStop("an engine function does not read");
     const uint8_t* d = (LightDescriptor != NULL ? LightDescriptor : (LfDescriptorFn)(g_game + LF_DESCRIPTOR))(g_packEntity);
-    if (d == NULL || U32((uintptr_t)d + 0x8u, 0) != g_packEntity || !(U32((uintptr_t)d + 0x14u, 0) & 1u)) { g_fillSkips++; return 0; }   /* no unit (yet): asked again later */
-    uint32_t unit = U32((uintptr_t)d + 0xCu, 0xFFFFFFFFu);
+    if (d == NULL || U32((uintptr_t)d + 0x8u, 0) != g_packEntity) { g_fillSkips++; return 0; }
+    uint32_t unit = U32((uintptr_t)d + 0xCu, 0);
+    if (unit == 0 || unit == 0xFFFFFFFFu) { g_fillSkips++; return 0; }   /* no unit (yet): asked again later. 1.0.5: not +0x14 bit 0, which a pack a friend called in does not have here */
     int say = g_fillSaid < 2, set = 0;
     if (say)   /* before the calls, so the log names the step should the game stop in it */
     {
@@ -3013,6 +3031,7 @@ static double g_packFireNext;
 static int g_packFireLines, g_packFireRefused;
 static void BurnPack(void)
 {
+    if (NetJoined()) return;   /* 1.0.6: the host's, by NetBurnTell */
     if (!g_burntPack || !g_set.over_pack_fire || g_packFireRefused >= 3 || g_elapsed < g_packFireNext) return;
     g_packFireNext = g_elapsed + g_set.over_fire;
     if (hf->size < offsetof(HfApi, apply_status) + sizeof(void*) || !hf->apply_status) return;
@@ -3022,7 +3041,7 @@ static void BurnPack(void)
 static void Burn(uint32_t avatar)
 {
     if (!g_state.burnt || !g_worn || !avatar) { g_burnNext = 0; return; }
-    if (g_elapsed < g_burnNext) return;
+    if (NetJoined() || g_elapsed < g_burnNext) return;   /* 1.0.6: joined: the host's, by NetBurnTell */
     g_burnNext = g_elapsed + g_set.over_fire;
     if (hf->size < offsetof(HfApi, apply_status) + sizeof(void*) || !hf->apply_status) { if (g_burnLines++ < 1) Log("burn-out: this HellForge has no apply_status: no fire"); return; }
     if (!hf->apply_status(g_mod, avatar, HF_STATUS_FIRE, g_set.over_flame) && g_burnLines++ < 5) Log("burn-out: the fire was refused (%s); it is the host's", hf->last_log(g_mod));
@@ -3166,6 +3185,7 @@ static LONG g_slowSaid[72];
 static void StatusDetour(uintptr_t mgr, uint32_t entity, uint32_t status, uint32_t a4, float amount, uint32_t a6, uintptr_t a7)
 {
     uint32_t who = g_attrWho;
+    if (who && entity == who && status == HF_STATUS_FIRE) InterlockedIncrement(&g_netFireOnYou);   /* 1.0.6: counted only, for the co-op log */
     if (who && entity == who && ExoSlowBlocked(g_set.slow_guard, g_set.slow_when, g_attrCtx, status))
     {
         InterlockedIncrement(&g_slowN[status < 72u ? status : 0u]);
@@ -3580,7 +3600,7 @@ static uintptr_t AsSetDetour(uintptr_t unit, uintptr_t index, float value, uintp
     }
     return g_asSet(unit, index, value, d, a5, a6);
 }
-static uint32_t AsRefOf(uint32_t entity)   /* the entity's engine unit (as the frames driver reads it) */
+static uint32_t AsRefOf(uint32_t entity)   /* your Helldiver's engine unit (+0x14 bit 0, authority: always yours) */
 {
     if (!entity || !g_game) return 0;
     const uint8_t* d = (EntityRecord != NULL ? EntityRecord : (LfDescriptorFn)(g_game + LF_DESCRIPTOR))(entity);
@@ -3663,6 +3683,7 @@ static void Tick(HfMod* mod, float dt, void* user)
 
     uint32_t avatar = LocalAvatar();
     int action = KeyPressed(avatar);   /* 1.0.3: heard every update, so nothing waits for later */
+    NetDrive();   /* 1.0.6 */
     if (g_elapsed >= g_nextOthers)   /* 0.0.54: the EXO-K on the other players' backs, for their frames */
     {
         uint32_t av[FR_OTHERS], pk[FR_OTHERS];
@@ -3751,6 +3772,7 @@ static void Tick(HfMod* mod, float dt, void* user)
     Boost(ExoBoost(&g_state, &g_set));
     Burn(avatar);   /* 0.0.39 */
     BurnPack();     /* 0.0.41 */
+    NetBurnTell(avatar);   /* 1.0.6 */
     BurntLock();    /* 0.0.42 */
     if (g_state.over) g_overPhase += (double)(ExoOverPulse(&g_state, &g_set) * dt); else g_overPhase = 0.0;
     { int beep = ExoOverBeep(&g_state, &g_set, &g_overBeepWait, dt); if (beep >= 0) Sound(beep); }   /* 0.0.67 */
@@ -3826,6 +3848,7 @@ static void MissionStart(HfMod* mod, const HfStateEvent* e, void* user)
     HfSession session = {0};
     hf->session(g_mod, &session);
     ExoReset(&g_state);
+    NetReset();   /* 1.0.6 */
     g_burntPack = 0; g_packFireRefused = 0; g_packFireLines = 0; g_packFireNext = 0;   /* 0.0.41 */
     g_iaLines = 0;   /* 0.0.42 */
     g_jog.have = 0; g_sprint.have = 0; g_tired.have = 0; g_aim.have = 0; g_walk.have = 0; g_crouchAim.have = 0;
@@ -3863,6 +3886,7 @@ static void MissionEnd(HfMod* mod, const HfStateEvent* e, void* user)
     IconLoadReport("the mission");   /* 0.0.44 */
     g_attrWho = 0;
     g_burntPack = 0;   /* 0.0.41 */
+    NetReset();   /* 1.0.6 */
 }
 static void Spawned(HfMod* mod, const HfSpawnEvent* e, void* user)
 {

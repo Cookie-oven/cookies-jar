@@ -26,6 +26,7 @@ static struct
     uint32_t dWhite, dSplashWhite, dFusion, dBarks, dSeed, dSafe;      /* damage (the seeds' and the harmless nova's: none) */
     uint32_t xSplashWhite, xFusion, xBarks, xSafe;                     /* blasts */
     uint32_t white, seedFusion, seedBarks, seedSafe;                   /* rounds (the cold bolt is g_bolt) */
+    uint32_t dGhost, xGhost, seedGhost; int ghost;                     /* 0.8.0: a fusion blast that is only seen and heard (cerb_mate.h); ghost: its rows read and are written */
     int added, rows;             /* every row was taken; every row read and written */
     int hot;                     /* the record holds the white rounds */
     int looks;                   /* the white look is in its row (-1: not this session) */
@@ -62,6 +63,11 @@ static void ModesAdd(HfMod* mod)      /* at start, after the cold bolt */
     g_m.seedFusion = MRound(mod, "cookie/cerberus/seed_fusion", g_m.dSeed, 0, g_m.xFusion, g_m.xFusion); g_m.seedBarks = MRound(mod, "cookie/cerberus/seed_barks", g_m.dSeed, 0, g_m.xBarks, g_m.xBarks);
     g_m.seedSafe = MRound(mod, "cookie/cerberus/seed_barks_safe", g_m.dSeed, 0, g_m.xSafe, g_m.xSafe);
     g_m.added = g_m.dWhite && g_m.dSplashWhite && g_m.dFusion && g_m.dBarks && g_m.dSeed && g_m.dSafe && g_m.xSplashWhite && g_m.xFusion && g_m.xBarks && g_m.xSafe && g_m.white && g_m.seedFusion && g_m.seedBarks && g_m.seedSafe;
+    if (g_m.added)      /* 0.8.0: one that is refused takes nothing else with it */
+    {
+        g_m.dGhost = MDamage(mod, "cookie/cerberus/fusion_seen_damage", blast); g_m.xGhost = MBlast(mod, "cookie/cerberus/fusion_seen", HF_EXPLOSION_PLAS101_PURIFIER_IMPACT, g_m.dGhost, CERB_FUSION_INNER, CERB_FUSION_OUTER);
+        g_m.seedGhost = MRound(mod, "cookie/cerberus/seed_fusion_seen", g_m.dGhost, 0, g_m.xGhost, g_m.xGhost);
+    }
     if (!g_m.added || !g_buildOk) HF_API(mod)->log(mod, "modes: OFF (%s): the gun fires its plain bolt, as 0.4.3", g_buildOk ? HF_API(mod)->last_log(mod) : "another game build");
     else HF_API(mod)->log(mod, "modes: bolt %u (white %u), seeds %u and %u, blasts %u (fusion, at %d hits) %u (barks)", g_bolt, g_m.white, g_m.seedFusion, g_m.seedBarks, g_m.xFusion, CERB_FUSION_HITS, g_m.xBarks);
 }
@@ -105,7 +111,7 @@ static void Numbers(HfDamageInfo* d, int standard, int durable, uint32_t ap)
 static int ModesRows(HfMod* mod)
 {
     const HfApi* hf = HF_API(mod);
-    g_m.rows = 0; if (g_m.looks > 0) g_m.looks = 0;
+    g_m.rows = g_m.ghost = 0; if (g_m.looks > 0) g_m.looks = 0;
     if (!g_m.added || !g_buildOk) return 0;
     HfDamageInfo *dw = DamageRowOf(mod, g_m.dWhite), *ds = DamageRowOf(mod, g_m.dSplashWhite), *df = DamageRowOf(mod, g_m.dFusion),
                  *db = DamageRowOf(mod, g_m.dBarks), *dn = DamageRowOf(mod, g_m.dSeed), *dz = DamageRowOf(mod, g_m.dSafe);
@@ -124,6 +130,14 @@ static int ModesRows(HfMod* mod)
         HfProjectileSettings* s = k == 2 ? sz : k ? sb : sf;
         s->velocity = 10.0f; s->gravity = 0.0f; s->drag = 0.0f; s->lifetime = 0.05f; s->lifetime_variance = 0.0f; s->arming_distance = 0.0f;      /* half a metre up, then the blast */
     }
+    HfDamageInfo* dg = DamageRowOf(mod, g_m.dGhost); HfProjectileSettings* sg = RoundRow(mod, g_m.seedGhost);
+    if (g_m.dGhost && g_m.xGhost && g_m.seedGhost && dg && sg && BlastRow(mod, g_m.xGhost))
+    {
+        memset((uint8_t*)dg + 4, 0, sizeof *dg - 4);          /* all of it but its id: nothing it does is left */
+        if (CERB_STEADY) QuietBlast(mod, g_m.xGhost, "the fusion blast others see");
+        sg->velocity = 10.0f; sg->gravity = 0.0f; sg->drag = 0.0f; sg->lifetime = 0.05f; sg->lifetime_variance = 0.0f; sg->arming_distance = 0.0f; g_m.ghost = 1;
+    }
+    else hf->log(mod, "modes: the fusion blast others see is OFF: a row of it does not read");
     g_m.rows = 1;
     return 1;
 }
@@ -186,6 +200,21 @@ static uint64_t WhatIs(HfMod* mod, uint32_t entity)
     uint64_t resource = 0; uint32_t check = 0; HfFn_EntityDescriptor record = hf_fn_EntityDescriptor(mod);
     const uint8_t* d = record != NULL && entity != 0 && entity != 0xFFFFFFFFu ? record(entity) : NULL;
     return d != NULL && Rd(mod, (uintptr_t)d + 8, &check, 4) && check == entity && Rd(mod, (uintptr_t)d, &resource, 8) ? resource : 0;
+}
+/* A thing's network id, or 0x7FFF */
+static uint32_t NetOf(HfMod* mod, uint32_t entity)
+{
+    uint32_t id = 0x7FFFu; HfFn_EntityDescriptor record = hf_fn_EntityDescriptor(mod); const uint8_t* d = record != NULL && entity != 0 ? record(entity) : NULL;
+    return d != NULL && Rd(mod, (uintptr_t)d + 0x10u, &id, 4) && id != 0 && id < 0x7FFFu && NetEntity(mod, id) == entity ? id : 0x7FFFu;
+}
+/* 0.8.0: may a fusion blast be told to the others? In somebody else's lobby that is the only way to one: the host deals it (cerb_mate.h). */
+static int CanTell(void)
+{
+#if CERB_OWN_CABLE && CERB_FUMES
+    return CERB_MATE_FUSION && ModesOn() && g_cn.on;
+#else
+    return 0;
+#endif
 }
 /* On your own side (a sentry, a walker, a SEAF soldier): its faction mask shares a bit with your Helldiver's (the Sterilizer's read;
  * FactionManager +0x12050 entity -> index, +0x12078 a mask each). What does not read, or has no side, is not a friend. */
@@ -327,10 +356,14 @@ static void Hit(HfMod* mod, const HfDamageEvent* e, void* user)
     int byGun = dealer == g_m.lastGun, byMe = !byGun && g_heldGun != 0 && g_heat.shots != 0 && g_heat.sinceShot < 2.0f && (dealer == 0 ? e->creditor != 0 && e->creditor == g_m.peer : dealer == me);
     if (!byGun && !byMe) return;
     if (lines < 6) { lines++; HF_API(mod)->log(mod, "hit: %08x for %d, named %s", e->target, e->amount, byGun ? "the gun" : dealer ? "you" : "no dealer, your credit"); }
-    if (!CanBlast(mod)) return;
+    if (!CanBlast(mod) && !(g_m.joiner && CanTell())) return;
     uint64_t what = WhatIs(mod, e->target);
     if (what == HELLDIVER || Friend(mod, e->target)) return;
-    if (ChargeHit(&g_m.charge, e->target, what, CERB_FUSION_HITS)) Due(BLAST_FUSION, e->position);
+    if (!ChargeHit(&g_m.charge, e->target, what, CERB_FUSION_HITS)) return;
+    if (!g_m.joiner) Due(BLAST_FUSION, e->position);
+#if CERB_OWN_CABLE && CERB_FUMES
+    if (CanTell()) CnPut(g_cn.out, &g_cn.outN, 0, NetOf(mod, e->target), e->position);
+#endif
 }
 
 /* ---- the game thread, every update ---------------------------------------------------------------------------------------- */

@@ -1,4 +1,4 @@
-/* B/AR-23 Backtalk (cookie.backtalk) 0.4.5: a backpack with a self-aiming Liberator on a folding arm. HellForge, game build 25480438.
+/* B/AR-23 Backtalk (cookie.backtalk) 0.5.0: a backpack with a self-aiming Liberator on a folding arm. HellForge, game build 25480438.
  *
  * DESIGN.md stage 4: the arm unfolds when you use your backpack (the game's own action, any key), picks the nearest enemy all around you that it can see, follows it,
  * marks it with an orange rhombus and fires short bursts at it. With nothing to aim at it looks round. Empty or lying down: it folds.
@@ -9,6 +9,7 @@
  *   arm        bt_pose.h (the movement) and bt_aim.h (following a target), plain maths; bt_drive.h (the render step)
  *   eyes       bt_eyes.h: the enemies, the line of sight, the rhombus
  *   gun        bt_fire.h: the bursts, our own round, the flash, teammates; bt_sound.h: its shots
+ *   co-op      bt_net.h: messages, the host fires for everybody, the others see harmless rounds; bt_mates.h: the teammates' packs
  * Nothing of the game's own items is written: every record changed below is checked to be our copy's own first. */
 #include <math.h>
 #include <stddef.h>
@@ -25,7 +26,7 @@
 #include "bt_drive.h"
 #include "hd2_ground_icon.h"
 
-#define BT_VERSION "0.4.5"
+#define BT_VERSION "0.5.0"
 #define SUPPORT_HELLPOD 0x73F8498BFFDCF415ull
 #define JUMP_RACK 0x61353DF120F27732ull            /* the Jump Pack's hellpod rack: one item */
 #define AVATAR_RESOURCE 0x4D1C334D294DFA97ull      /* a Helldiver */
@@ -71,21 +72,21 @@ static uint64_t ResourceOf(HfMod* mod, uint32_t entity)
     const uint8_t* d = record != NULL && entity != 0 && entity != 0xFFFFFFFFu ? record(entity) : NULL;
     return d != NULL && Rd(mod, (uintptr_t)d + 8, &check, 4) && check == entity && Rd(mod, (uintptr_t)d, &resource, 8) ? resource : 0;
 }
-/* Your Helldiver while it is alive (Attach Proof 0.5.2's way), or 0. Lifecycle 2 = dead, waiting to be reinforced. */
+/* Player i's Helldiver while it is alive (Attach Proof 0.5.2's way), or 0. Lifecycle 2 = dead, waiting to be reinforced. */
+static uint32_t HelldiverAt(HfMod* mod, uintptr_t pm, uint32_t i)
+{
+    uint32_t life = 2, network = 0x7FFF;
+    if (!Rd(mod, pm + 0x2E0u + 0x38u * i, &life, 4) || life == 2 || !Rd(mod, pm + 0x3A8u + 0x20u * i, &network, 4) || network == 0x7FFF) return 0;
+    uint32_t e = HF_API(mod)->entity_of_network(mod, network);
+    return ResourceOf(mod, e) == AVATAR_RESOURCE ? e : 0;
+}
+/* Yours, or 0 */
 static uint32_t MyHelldiver(HfMod* mod)
 {
-    const HfApi* hf = HF_API(mod);
     uintptr_t pm = (uintptr_t)hf_global_PlayerManager(mod), user = (uintptr_t)hf_global_LocalUser(mod);
     uint64_t local = 0, peer = 0; uint32_t count = 99;
     if (!pm || !user || !Rd(mod, user + 0xB398u, &local, 8) || local == 0 || !Rd(mod, pm + 0x84u, &count, 4) || count > 4) return 0;
-    for (uint32_t i = 0; i < count; i++)
-    {
-        uint32_t life = 2, network = 0x7FFF;
-        if (!Rd(mod, pm + 0x2C8u + 0x38u * i, &peer, 8) || peer != local) continue;
-        if (!Rd(mod, pm + 0x2E0u + 0x38u * i, &life, 4) || life == 2 || !Rd(mod, pm + 0x3A8u + 0x20u * i, &network, 4) || network == 0x7FFF) return 0;
-        uint32_t e = hf->entity_of_network(mod, network);
-        return ResourceOf(mod, e) == AVATAR_RESOURCE ? e : 0;
-    }
+    for (uint32_t i = 0; i < count; i++) if (Rd(mod, pm + 0x2C8u + 0x38u * i, &peer, 8) && peer == local) return HelldiverAt(mod, pm, i);
     return 0;
 }
 /* The Backtalk on that Helldiver's back (its entity), or 0. */
@@ -106,12 +107,24 @@ static int RoundsIn(HfMod* mod, uint32_t pack, uintptr_t* where)
         !Rd(mod, *where = (uintptr_t)amounts + (uintptr_t)di * 8u, &have, 4) || have > 999u) return -1;
     return (int)have;
 }
-/* 1 while the pack on your back leans as when you lie, dive or are thrown about (the render step reads its place). */
-static int Lying(float dt)
+#include "bt_mates.h"
+/* Switched on, nothing keeps it folded, and still it does not move: say once a pack what each part of the mod sees. */
+static void StuckTell(HfMod* mod, uint32_t pack, int out, int rounds, float dt)
 {
-    static int lying; static float since; float up; ULONGLONG at;
-    AcquireSRWLockShared(&g_btLock); up = g_btPackPose.r[2][2]; at = g_btPackAt; ReleaseSRWLockShared(&g_btLock);
-    if (at == 0 || GetTickCount64() - at > 500) { since = 0; return lying = 0; }
+    static float since; static uint32_t said; static int lines;
+    if (!out || g_btStage > 1) { since = 0; return; }                       /* 1: folded, more: it moves */
+    since += dt > 0 && dt < 1.0f ? dt : 0;
+    if (since < 1.5f || said == pack || lines >= 10) return;
+    said = pack; lines++;
+    uint32_t ref = BtRefOf(pack);
+    HF_API(mod)->log(mod, "STUCK: Backtalk %u is switched on and stays folded: %s; its unit %08x %s, %d rounds, %d looks without our nodes", pack, g_btStage ? "it is driven" : "it is not driven", ref, BtUnitOf(ref) ? "is alive" : "does not read", rounds, g_btBadTries);
+}
+/* 1 while the pack on your back leans as when you lie, dive or are thrown about (the render step reads its place). */
+static int Lying(uint32_t mine, float dt)
+{
+    static int lying; static float since; float up; ULONGLONG at; uint32_t whose;
+    AcquireSRWLockShared(&g_btLock); up = g_btPackPose.r[2][2]; at = g_btPackAt; whose = g_btPackEnt; ReleaseSRWLockShared(&g_btLock);
+    if (whose != mine || at == 0 || GetTickCount64() - at > 500) { since = 0; return lying = 0; }
     since = (lying ? up > cosf(BT_STAND_AT * BT_RAD) : up < cosf(BT_LIE_AT * BT_RAD)) ? since + (dt > 0 && dt < 1.0f ? dt : 0) : 0;
     if (since > (lying ? BT_STAND_S : BT_LIE_S)) { lying = !lying; since = 0; }
     return lying;
@@ -122,8 +135,8 @@ static void Update(HfMod* mod, int mission, int presses, float dt)
     const HfApi* hf = HF_API(mod);
     static int unread, lines, whyWas, whys;
     if (!mission || !g_dataIn || !BtReady(mod, g_buildOk))
-    { InterlockedExchange(&g_btLive, 0); InterlockedExchange(&g_btPack, 0); InterlockedExchange(&g_btOn, 0); InterlockedExchange(&g_btOut, 0); InterlockedExchange(&g_btRounds, -1); g_wornWas = 0; BtKeyPresses(0); BtEyes(0, dt); BtFireForget(); return; }
-    uint32_t me = MyHelldiver(mod), pack = WornPack(mod, me); uintptr_t where = 0;
+    { InterlockedExchange(&g_btLive, 0); InterlockedExchange(&g_btPack, 0); InterlockedExchange(&g_btOn, 0); InterlockedExchange(&g_btOut, 0); InterlockedExchange(&g_btRounds, -1); g_wornWas = 0; BtKeyPresses(0); BtEyes(0, dt); BtFireForget(); BtNetForget(); BtMatesForget(); g_btMe = 0; return; }
+    uint32_t me = MyHelldiver(mod), pack = WornPack(mod, me); if (me) g_btMe = me; uintptr_t where = 0;
     int rounds = pack ? RoundsIn(mod, pack, &where) : -1, why = 0, left, used = BtKeyPresses(me);
     if (presses < 0) presses = used;
     if (pack != g_wornWas)                  /* put on, taken off, swapped, died: it always starts switched off */
@@ -144,10 +157,11 @@ static void Update(HfMod* mod, int mission, int presses, float dt)
         InterlockedExchange(&g_btOn, on);
         if (lines++ < 60) hf->log(mod, "switched %s by your backpack action", on ? "ON" : "OFF");
     }
-    if (pack && g_btOn) why = rounds == 0 ? 1 : Lying(dt) ? 2 : 0;       /* switched on, but folded for now */
+    if (pack && g_btOn) why = rounds == 0 ? 1 : Lying(pack, dt) ? 2 : 0;       /* switched on, but folded for now */
     if (why != whyWas && whys++ < 100) hf->log(mod, "%s", why == 1 ? "empty: it folds until a supply box fills it" : why ? "you lie down or are thrown about: it folds" : "it may come out again");
     whyWas = why;
     int out = pack != 0 && g_btOn && !why;
+    BtNetClock(mod, dt); BtMatesTick(mod, g_btMe, dt);
     BtEyes(out, dt);
     left = BtFire(mod, out, me, g_eye.hidden > 0 ? 0 : g_eye.t.ent, rounds, dt);
     if (left != rounds)
@@ -156,6 +170,7 @@ static void Update(HfMod* mod, int mission, int presses, float dt)
         if (hf->write(where, &now, 4) == 0) rounds = left;
         else if (!g_gun.off) { g_gun.off = 1; hf->log(mod, "fire: the pack's count cannot be written: it holds fire for this mission"); }
     }
+    BtNetState(mod, pack, out, g_eye.t.ent, rounds, dt); StuckTell(mod, pack, out, rounds, dt);
     InterlockedExchange(&g_btRounds, rounds); InterlockedExchange(&g_btOut, out);
 }
 static void Tick(HfMod* mod, float dt, void* user)
@@ -196,6 +211,10 @@ static void EntitiesReady(HfMod* mod, HfEvent event, void* user)
 static void ProjectilesReady(HfMod* mod, HfEvent event, void* user)
 {
     const HfApi* hf = HF_API(mod); (void)event; (void)user;
+    HfProjectileSettings* g = g_btGhost ? (HfProjectileSettings*)hf->projectile_row(g_btGhost) : NULL; HfDamageInfo* none = g_btGhostDamage ? (HfDamageInfo*)hf->damage_row(g_btGhostDamage) : NULL;
+    if (g != NULL && g->type == g_btGhost) { g->velocity = BT_BULLET_SPEED; g->impact_explosion = g->expiry_explosion = 0; }
+    if (none != NULL && none->id == g_btGhostDamage) memset((uint8_t*)none + 4, 0, sizeof *none - 4);      /* the ghosts' row: nothing at all */
+    hf->log(mod, "co-op: %s", BtHarmless(mod) ? "teammates' rounds are shown by a copy that does no damage" : "the harmless copy of the round is not there: teammates' rounds stay unseen");
     HfProjectileSettings* p = g_btRound ? (HfProjectileSettings*)hf->projectile_row(g_btRound) : NULL; HfDamageInfo* d = g_damage ? (HfDamageInfo*)hf->damage_row(g_damage) : NULL;
     if (p == NULL || d == NULL || p->type != g_btRound || d->id != g_damage) { hf->log(mod, "round: its rows do not read: it fires the Liberator's as it is"); return; }
     hf->log(mod, "round: the Liberator's: %d / %d durable, AP %u %u %u %u, demolition %u, stagger %u, push %u, %.0f m/s, %.2f g, drag %.2f, drop %.2f, lives %.1f s, explosion %u", d->standard_damage, d->durable_damage,
@@ -249,8 +268,13 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
         HfDamage hurt = {sizeof hurt}; hurt.base = HF_DAMAGE_AR23_LIBERATOR_AND_3_OTHERS; hurt.name = "cookie/backtalk/damage";
         HfProjectile round = {sizeof round}; round.base = HF_PROJECTILE_AR23_LIBERATOR; round.name = "cookie/backtalk/round";
         g_damage = hf->add_damage(mod, &hurt); round.damage = g_damage; g_btRound = g_damage ? hf->add_projectile(mod, &round) : 0;
+        HfDamage none = {sizeof none}; none.base = HF_DAMAGE_AR23_LIBERATOR_AND_3_OTHERS; none.name = "cookie/backtalk/nothing"; g_btGhostDamage = hf->add_damage(mod, &none);
+        HfProjectile ghost = {sizeof ghost}; ghost.base = HF_PROJECTILE_AR23_LIBERATOR; ghost.name = "cookie/backtalk/ghost"; ghost.damage = g_btGhostDamage; g_btGhost = g_btGhostDamage ? hf->add_projectile(mod, &ghost) : 0;
     }
     if (!g_btRound) hf->log(mod, "the round was refused (%s): it aims but does not fire", hf->last_log(mod));
+    g_net.on = g_btRound && hf->send != NULL && hf->session != NULL && hf->load_package != NULL && hf->subscribe != NULL && hf->subscribe(mod, HF_ON_MESSAGE, BtOnMessage, NULL, 0) == 1;
+    if (!g_net.on) hf->log(mod, "co-op: no messages between machines: it fires only when you host or play alone, and teammates do not see it move");
+    else if (hf_on_damage_pre(mod, BtOnHurt, NULL, 0) != 0) hf->log(mod, "co-op: a joined player's rounds could not be kept off that player's own body");
     hf->on(mod, HF_EVENT_PROJECTILES_READY, ProjectilesReady, NULL);
     hf->on(mod, HF_EVENT_ENTITIES_READY, EntitiesReady, NULL);
     if (hf_on_game_thread(mod, Tick, NULL) != 0) hf->log(mod, "no game-thread hook: the pack can be worn, the arm stays folded");

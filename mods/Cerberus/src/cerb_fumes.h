@@ -15,8 +15,8 @@
  * as the stock blast's it was made from), so it is made and forgotten, as the game does with its blasts. Its lightning's material is in
  * the Scorcher's package: without that none is made. A burst that cannot be made within NOVA_LATE is left out.
  *
- * Whose: yours (the mod's own count knows the lock), and another player's when their pack's count drops to nothing at once, which
- * is what the lock does to it. Whether that count is sent to other players is not known: if not, theirs simply shows no steam. */
+ * Whose: yours (the mod's own count knows the lock), and another player's when their mod says so (0.7.5, cerb_net.h; until then their
+ * pack's count dropping to nothing was to tell, which it did not in the first co-op play). */
 #ifndef CERB_FUMES_H
 #define CERB_FUMES_H
 #define STEAM_GUN "cookie/cerberus/fx/vent_gun"
@@ -60,7 +60,6 @@ typedef struct
     int was; float due;                          /* locked at the last look; seconds the burst may still come */
     int on; float left;                          /* steaming; seconds until the last smoke is taken away */
     uint32_t id[VENTS], unit[VENTS];             /* 0: none */
-    uint32_t pack, prev; float locked;           /* another player's: their pack's count at the last look; their lock's time left */
 } Steam;
 static Steam g_steam[DRAW_SLOTS];
 
@@ -139,22 +138,18 @@ static void Burst(HfMod* mod, Steam* S, uintptr_t world, uint32_t gun, uint32_t 
     const float P[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, W[12], W[13], W[14], 1};
     uint32_t id = g_fx.create(world, g_fx.nova, P); S->due = 0.0f;
     if (g_fx.bursts++ < 20) HF_API(mod)->log(mod, "burst: player %d: effect %08x at the %s, %.1f %.1f %.1f", (int)(S - g_steam), id, at == 1 ? "pack" : "gun", (double)W[12], (double)W[13], (double)W[14]);
+    if (S != &g_steam[0])                        /* a teammate's: heard from where you stand */
+    {
+        float M[16], metres = 12.0f; uint64_t what = 0;
+        if (g_steam[0].avatar != 0 && DrWorld(DrUnit(DrUnitRef(g_steam[0].avatar, &what)), 0, M)) metres = sqrtf((M[12] - W[12]) * (M[12] - W[12]) + (M[13] - W[13]) * (M[13] - W[13]) + (M[14] - W[14]) * (M[14] - W[14]));
+        CsFar(mod, metres);
+    }
 }
 static void SteamOne(HfMod* mod, Steam* S, uintptr_t world, float dt, uint32_t avatar, uint32_t held, int locked)
 {
     uint64_t res = 0;
-    if (avatar != S->avatar) { SteamOff(S, 1); memset(S, 0, sizeof *S); S->avatar = avatar; S->prev = CERB_UNKNOWN; S->was = locked > 0; }      /* a lock that goes on has had its burst */
+    if (avatar != S->avatar) { SteamOff(S, 1); memset(S, 0, sizeof *S); S->avatar = avatar; S->was = locked > 0; }      /* a lock that goes on has had its burst */
     if (held != 0) S->gun = held;                /* put away it stays on the back, and steams there */
-    if (locked < 0)                              /* another player's: told by their pack */
-    {
-        uint32_t pack = avatar ? WornPack(mod, avatar) : 0, have = CERB_UNKNOWN; uintptr_t at = pack ? CountAt(mod, pack) : 0;
-        if (at == 0 || !Rd(mod, at, &have, 4) || have > CERB_PACK_ROUNDS) have = CERB_UNKNOWN;
-        if (pack != S->pack || have == CERB_UNKNOWN) S->locked = 0.0f;
-        else if (have != 0) S->locked = 0.0f;
-        else if (S->prev != CERB_UNKNOWN && S->prev > 12u) S->locked = CERB_LOCK_SECONDS;     /* gunfire takes one at a time */
-        else S->locked = S->locked > dt ? S->locked - dt : 0.0f;
-        S->pack = pack; S->prev = have; locked = S->locked > 0.0f;
-    }
     if (!locked) S->due = 0.0f;
     else if (!S->was) S->due = NOVA_LATE;
     S->was = locked;
@@ -204,16 +199,16 @@ static void SteamTick(HfMod* mod, float dt, uint32_t mine, uint32_t held, int lo
     uintptr_t world = resident ? SteamWorld(mod) : 0;
     SteamOne(mod, &g_steam[0], world, dt, mine, held, locked != 0);
     for (int i = 1; i < DRAW_SLOTS; i++)
-        for (int k = 0; k < n; k++) if (others[k] != 0 && g_steam[i].avatar == others[k]) { seen[i] = 1; SteamOne(mod, &g_steam[i], world, dt, others[k], DrGunIn(mod, others[k]), -1); others[k] = 0; }
+        for (int k = 0; k < n; k++) if (others[k] != 0 && g_steam[i].avatar == others[k]) { seen[i] = 1; SteamOne(mod, &g_steam[i], world, dt, others[k], DrGunIn(mod, others[k]), CnLocked(others[k])); others[k] = 0; }
     for (int i = 1; i < DRAW_SLOTS; i++) if (!seen[i] && g_steam[i].avatar != 0) SteamOne(mod, &g_steam[i], world, dt, 0, 0, 0);
     for (int k = 0; k < n; k++)
         for (int i = 1; i < DRAW_SLOTS && others[k] != 0; i++)
-            if (g_steam[i].avatar == 0) { SteamOne(mod, &g_steam[i], world, dt, others[k], DrGunIn(mod, others[k]), -1); others[k] = 0; }
+            if (g_steam[i].avatar == 0) { SteamOne(mod, &g_steam[i], world, dt, others[k], DrGunIn(mod, others[k]), CnLocked(others[k])); others[k] = 0; }
 }
 static void SteamForget(HfMod* mod)
 {
     if (g_fx.state <= 0) return;
     SteamWorld(mod);
-    for (int i = 0; i < DRAW_SLOTS; i++) { SteamOff(&g_steam[i], 1); memset(&g_steam[i], 0, sizeof g_steam[i]); g_steam[i].prev = CERB_UNKNOWN; }
+    for (int i = 0; i < DRAW_SLOTS; i++) { SteamOff(&g_steam[i], 1); memset(&g_steam[i], 0, sizeof g_steam[i]); }
 }
 #endif

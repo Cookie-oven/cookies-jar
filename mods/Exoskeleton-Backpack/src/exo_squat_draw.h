@@ -137,6 +137,7 @@ typedef struct
     float orig[SP_N][16], last[SP_N][16];
     uint8_t wrote[SP_N];
     int checked;                          /* the chain was checked on this unit */
+    uint32_t odd;                         /* 1.0.5: another player's unit whose bones are not chained as read: not drawn on */
     uint8_t now;                          /* 0.0.65: drawn this render step: its bones given back after the frames read them */
     struct { unsigned frames, missed, restored, flips, kept; float d, lean, h, err, footErr, len[2][2]; int units, kind; } stat;
 } SdBody;
@@ -169,7 +170,7 @@ static void SdSend(int kind)
     m.windup = g_set.squat_windup; m.land = g_set.squat_land; m.dip = g_set.squat_dip; m.lean = g_set.squat_lean; m.landDip = g_set.squat_land_dip;
     int refused = hf->send(g_mod, HF_TO_ALL, &m, sizeof m) != 0;
     if (!refused) g_sdSent++;
-    if ((refused || g_sdSent <= 3) && g_sdNetLines++ < 40)
+    if (g_sdNetLines++ < 160)   /* 1.0.5: every one, up to a cap: the next co-op log is the proof */
         Log("squat pose: %s told to the other players%s", kind == 1 ? "your jump's squat" : kind == 2 ? "your landing" : "your jump going", refused ? ": REFUSED (HellForge's log says why)" : "");
 }
 /* the game thread: your squat begins (kind 1 the jump's wind-up, 2 the landing) */
@@ -185,13 +186,14 @@ static void SdJumped(void)
     if (g_sd[0].kind == 1 && g_sd[0].end < 0.0) { g_sd[0].end = SdNow() - g_sd[0].at; SdSend(3); }
 }
 static float SdSane(float v, float lo, float hi) { return isfinite(v) ? ExoClamp(v, lo, hi) : lo; }
+static int NetHear(const HfMessageEvent* e);   /* 1.0.6: exo_net.h: a burning pack, a landing */
 /* another machine's EXO-K: its player's squat (game thread) */
 static void SdOnMessage(HfMod* mod, const HfEventInfo* event, void* user)
 {
     (void)mod; (void)user;
     const HfMessageEvent* m = (const HfMessageEvent*)event;
     SdMsg q;
-    if (event->kind != HF_ON_MESSAGE || m->bytes < sizeof q) return;
+    if (event->kind != HF_ON_MESSAGE || NetHear(m) || m->bytes < sizeof q) return;
     memcpy(&q, m->data, sizeof q);
     if (q.magic != SD_MAGIC) return;
     if (q.version != SD_VERSION) { if (g_sdNetLines++ < 40) Log("squat pose: a message from another EXO-K of another version (%u): ignored", q.version); return; }
@@ -208,7 +210,7 @@ static void SdOnMessage(HfMod* mod, const HfEventInfo* event, void* user)
     if (q.kind == 3) { if (b->kind == 1 && b->end < 0.0) b->end = SdNow() - b->at; }
     else if (q.kind == 1 || q.kind == 2)
         SdBeginOn(b, q.kind, SdSane(q.windup, 0.0f, 1.5f), SdSane(q.land, 0.0f, 3.0f), SdSane(q.dip, 0.0f, 0.7f), SdSane(q.lean, 0.0f, 60.0f), SdSane(q.landDip, 0.0f, 0.7f));
-    if (g_sdGot <= 3 && g_sdNetLines++ < 40)
+    if (g_sdNetLines++ < 160)
         Log("squat pose: another player's %s (Helldiver entity %u): drawn on that player here", q.kind == 1 ? "jump squat" : q.kind == 2 ? "landing" : "jump going", av);
 }
 /* At load (exo_k.c's hellforge_mod_init): the mod channel. */
@@ -368,6 +370,7 @@ static void SdPoseBody(SdBody* b, uint32_t avatar, int local)
         if (!kind) SdReport(b, local);
         return;
     }
+    if (!local && ref == b->odd) { InterlockedCompareExchange(&b->kind, 0, kind); return; }   /* 1.0.5 */
     if (!SdNodes(b, ref)) { b->stat.missed++; return; }
     uintptr_t unit, locals, worlds, world = g_frWorld();
     float cur[SP_N][16], W[SP_N][16], game[SP_N][16], out[SP_N][16], root[16];
@@ -381,6 +384,13 @@ static void SdPoseBody(SdBody* b, uint32_t avatar, int local)
         if (!ours)
         {
             float miss = SdChain(cur, W);
+            if (miss > 0.02f && !local)   /* 1.0.5: theirs only: yours stays on */
+            {
+                b->odd = ref;
+                InterlockedCompareExchange(&b->kind, 0, kind);
+                if (g_sdLines++ < 60) FrLog("squat pose: another player's Helldiver (unit %08X): its bones are not chained as read (%.1f cm / %.3f off): the squat is not drawn on it", ref, 100.0 * miss, (double)miss);
+                return;
+            }
             if (miss > 0.02f)
             {
                 char why[160];

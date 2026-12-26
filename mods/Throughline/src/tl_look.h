@@ -11,7 +11,8 @@
  *           (own damage row, one hit per enemy per pulse) and plasma sparks crackling off it
  * Every look one is a projectile type of our own on that vanilla round (visual_from copies only the main effect, so the base IS
  * the look), damage all zero, no impact or expiry explosion, no bounce. Zero hits are ignored by OnDamage / OnDamagePre.
- * Host only (spawn_projectile): teammates see none of it. */
+ * The host's own call (spawn_projectile). 0.1.37 co-op: every machine draws every player's shot itself: a joined one with the game's
+ * FireProjectile, purely local, only ever our own zero-damage types (LookGhost). */
 enum { LK_BOLT, LK_PLASMA, LK_WAKE, LK_HAZE, LK_LINE, LK_CLOUD, LK_RISE, LK_SAG, LK_ZAP, LK_SURGE, LK_N };   /* 0.1.27: CLOUD..SURGE = the plasma field (Epoch ball looks) */
 static const uint32_t kLookBase[LK_N] = {HF_PROJECTILE_LAS99_QUASAR_CANNON, TL_SCORCHER_BOLT, TL_SCORCHER_BOLT, TL_RAILGUN_ROUND, TL_RAILGUN_ROUND, TL_RAILGUN_ROUND, TL_RAILGUN_ROUND, TL_RAILGUN_ROUND, TL_RAILGUN_ROUND, TL_RAILGUN_ROUND};
 static const char* const kLookName[LK_N] = {"bolt (Quasar)", "plasma (Scorcher)", "wake spark (Scorcher)", "heat haze (Railgun trail)", "line haze (Railgun round)", "plasma wisp, hanging (Epoch ball look)", "plasma wisp, rising", "plasma wisp, sagging", "plasma zap", "plasma surge"};
@@ -20,7 +21,8 @@ static const uint64_t kLookPkg[2] = {0xCF1ACDE501CCFA1Bull /* loadout/laser_cann
 static uint32_t g_look[LK_N], g_lookDamage;
 static uint32_t g_lingerDamage, g_lingerRound;      /* 0.1.14: the lingering beam's pulse (real damage, small) */
 static uint32_t g_p2Damage, g_p2Round;              /* 0.1.21: the second phase (the first pulse): ~1,000 to soft parts */
-static volatile LONG g_p2Pulse;                     /* the pulse number that is the second phase (0: none yet) */
+static volatile LONG g_p2PulseS[TL_SEATS];
+#define g_p2Pulse (g_p2PulseS[g_who])               /* the pulse number that is the second phase (0: none yet) */
 static int g_lookReady;
 
 static int LookCan(const HfApi* hf) { return hf->size >= offsetof(HfApi, spawn_projectile) + sizeof(void*) && hf->spawn_projectile != NULL; }
@@ -147,9 +149,30 @@ static void LookWarm(HfMod* mod, ULONGLONG now)
 
 static unsigned g_lookSeed = 0x5EEDu;
 static float LookRand(void) { g_lookSeed = g_lookSeed * 1664525u + 1013904223u; return (float)(g_lookSeed >> 8) / 16777216.0f; }
+/* 1: this look cannot hurt anything: our type, our damage row, no blast, and that row is all zeros. Read before every ghost */
+static int LookHarmless(HfMod* mod, int k)
+{
+    static const uint8_t none[sizeof(HfDamageInfo)]; const HfApi* hf = HF_API(mod);
+    if (g_look[k] == 0 || g_lookDamage == 0) return 0;
+    const HfProjectileSettings* p = (const HfProjectileSettings*)hf->projectile_row(g_look[k]); const HfDamageInfo* d = (const HfDamageInfo*)hf->damage_row(g_lookDamage);
+    return p != NULL && p->type == g_look[k] && p->damage == g_lookDamage && p->impact_explosion == 0 && p->expiry_explosion == 0 &&
+           d != NULL && d->id == g_lookDamage && memcmp((const uint8_t*)d + 4, none, sizeof *d - 4) == 0;
+}
+/* a joined machine's look round (Backhand's ghosts, played 12-26): the shooter's Helldiver fires it, so it never meets its own body */
+static int LookGhost(HfMod* mod, int k, V3 at, V3 dir)
+{
+    uintptr_t sys = (uintptr_t)hf_global_ProjectileSystem(mod); uint8_t running = 0; HfFn_FireProjectile fire = hf_fn_FireProjectile(mod);
+    uint32_t shooter = (uint32_t)g_avatarS[g_who];
+    if (shooter == 0 || fire == NULL || !g_net.packages || !LookHarmless(mod, k) || !Rd(mod, sys + 0x28u, &running, 1) || running != 1) return 0;
+    V3 u = vnorm(dir); float pos[3] = {at.x, at.y, at.z}, d[3] = {u.x, u.y, u.z};
+    if (!tl_fin(pos, 3) || !tl_fin(d, 3) || fabsf(vdot(u, u) - 1.0f) > 0.01f) return 0;
+    fire((void*)sys, g_look[k], pos, d, shooter, 0, 0);
+    return 1;
+}
 static int LookFire(const HfApi* hf, HfMod* mod, int k, V3 at, V3 dir)
 {
     if (g_look[k] == 0) return 0;
+    if (NetJoined()) return LookGhost(mod, k, at, dir);
     float pos[3] = {at.x, at.y, at.z}, d[3] = {dir.x, dir.y, dir.z};
     int res = hf->spawn_projectile(mod, g_look[k], pos, d);
     return res == (int)HF_ACT_DONE || res == (int)HF_ACT_REQUESTED;
@@ -157,8 +180,10 @@ static int LookFire(const HfApi* hf, HfMod* mod, int k, V3 at, V3 dir)
 
 /* 0.1.27 the plasma field (config.h TL_FIELD_*): spots along the line that boil curling wisps, zap to their neighbours, carry
  * surges racing down the line, and die one by one. Look only. Runs from the shot (t = 0) on the game thread's tick. */
-static struct { V3 at; float born, dies, next; } g_spot[TL_FIELD_SPOTS];
-static struct { int on, n, wisps, zaps, surges; long shot; float t, end, zapNext, surgeNext; V3 from, dir, right, up; } g_field;
+static struct { V3 at; float born, dies, next; } g_spotS[TL_SEATS][TL_FIELD_SPOTS];
+#define g_spot (g_spotS[g_who])
+static struct { int on, n, wisps, zaps, surges; long shot; float t, end, zapNext, surgeNext; V3 from, dir, right, up; } g_fieldS[TL_SEATS];
+#define g_field (g_fieldS[g_who])
 static V3 LookRandDir(void) { V3 o = v3(LookRand() - 0.5f, LookRand() - 0.5f, LookRand() - 0.5f); return vdot(o, o) > 1e-6f ? vnorm(o) : v3(0, 0, 1); }
 static void FieldStart(long shot, V3 from, V3 dir, V3 right, V3 up, float stop)
 {
@@ -234,9 +259,12 @@ static void LookWakeTick(HfMod* mod, float dt)
 }
 
 /* 0.1.14 the lingering beam: pulses down the line while the lance hangs and fades (window: tl_linger_window) */
-static struct { int on, done; float t, t0, t1, stop; V3 from, dir, right, up; } g_linger;
-static volatile LONG g_lingerPulse;                 /* pulse number: OnDamagePre keeps one hit per enemy per pulse */
-static volatile LONG64 g_lingerUntil;               /* GetTickCount64 until which hits on the line are the pulses' */
+static struct { int on, done; float t, t0, t1, stop; V3 from, dir, right, up; } g_lingerS[TL_SEATS];
+#define g_linger (g_lingerS[g_who])
+static volatile LONG g_lingerPulseS[TL_SEATS];
+#define g_lingerPulse (g_lingerPulseS[g_who])                 /* pulse number: OnDamagePre keeps one hit per enemy per pulse */
+static volatile LONG64 g_lingerUntilS[TL_SEATS];
+#define g_lingerUntil (g_lingerUntilS[g_who])               /* GetTickCount64 until which hits on the line are the pulses' */
 static void LingerStart(V3 from, V3 dir, V3 right, V3 up, float stop)
 {
     if (!TL_LINGER || g_lingerRound == 0) return;
@@ -245,7 +273,7 @@ static void LingerStart(V3 from, V3 dir, V3 right, V3 up, float stop)
     tl_linger_window(stop, TL_LANCE_SPEED, TL_LANCE_HOLD_S, TL_LANCE_FADE_S, (float)TL_DEDUP_MS / 1000.0f, &g_linger.t0, &g_linger.t1);
     if (g_linger.t1 < g_linger.t0 + TL_LINGER_LAST_S) g_linger.t1 = g_linger.t0 + TL_LINGER_LAST_S;   /* 0.1.26: the damage lasts as the clouds do */
 }
-static int LingerHit(ULONGLONG now) { return TL_LINGER && (LONG64)now < InterlockedCompareExchange64(&g_lingerUntil, 0, 0); }
+static int LingerHit(int who, ULONGLONG now) { return TL_LINGER && (LONG64)now < InterlockedCompareExchange64(&g_lingerUntilS[who], 0, 0); }
 static void LookLingerTick(HfMod* mod, float dt)
 {
     const HfApi* hf = HF_API(mod);
@@ -260,6 +288,7 @@ static void LookLingerTick(HfMod* mod, float dt)
         uint32_t round = g_linger.done == 1 && g_p2Round != 0 ? g_p2Round : g_lingerRound;   /* 0.1.21: the first pulse is the second phase */
         if (round == g_p2Round) InterlockedExchange(&g_p2Pulse, pulse);
         InterlockedExchange64(&g_lingerUntil, (LONG64)GetTickCount64() + 400);   /* 2000 m/s over 400 m = 0.2 s, + late frames */
+        if (NetJoined()) continue;                             /* 0.1.37: the host fires the pulses; here only their moment is kept (your own Helldiver is safe from them) */
         float pos[3], d[3] = {g_linger.dir.x, g_linger.dir.y, g_linger.dir.z}; int out = 0, asked = 1 + TL_LINGER_RING;
         if (TL_P2_RINGS != 0 && round == g_p2Round)
         {   /* 0.1.22: the second phase covers the whole drawn width: a core + rings out to the edge ring */

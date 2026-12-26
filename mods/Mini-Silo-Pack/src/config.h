@@ -53,6 +53,7 @@
 #define MS_BLAST_DYNAMITE 1                /* 0.6.0 (user 12-18: "demolition force like the dynamite"): the blast's damage row is a copy of the TED-63 Dynamite detonation's (its demolition, stagger and push), with our damage and AP on top; 0: the Recoilless impact's */
 
 /* Flight. Metres, seconds, degrees. */
+#define MS_MISSILE_PACKAGE 0x6CA87637EAEB5923ull  /* 1.1.0: the Recoilless Rifle's: what our missile and its blast look like (HellForge's references) */
 #define MS_SPEED 52.5f                     /* m/s (0.5.7, user 12-17: "slow the rocket down 25%": was 70) */
 #define MS_LIFE 30.0f                      /* seconds before it gives up (1.6 km at 52.5 m/s: "as far as the laser touches") */
 #define MS_LAUNCH_UP 0.75f                 /* no pack node 13 to read: this high over the pack's root (0.1.x) */

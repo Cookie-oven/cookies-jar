@@ -23,13 +23,13 @@ enum { TL_SND_CHARGE, TL_SND_READY, TL_SND_FIRE, TL_SND_EJECT, TL_SND_INSERT, TL
 static const char* const kTlSoundNames[TL_SND_COUNT] = {"tl_charge", "tl_ready", "tl_fire", "tl_eject", "tl_insert", "tl_cool"};
 
 #define TL_MIX_RATE 44100
-#define TL_MIX_VOICES 8
+#define TL_MIX_VOICES 16         /* 0.1.37: 8 -> 16 (teammates' guns) */
 #define TL_MIX_BLOCK 882          /* 20 ms */
 #define TL_MIX_BUFFERS 3
 #define TL_PLAY_QUEUE 32
-typedef struct TlPlay { int id; float gain; int stop; } TlPlay;          /* stop 1: fade out every voice of sound `id` */
+typedef struct TlPlay { int id; float gain; int stop, who; } TlPlay;          /* stop 1: fade out every voice of sound `id` of that player */
 typedef struct TlClip { const unsigned char* data; uint32_t frames; int stride; float rate; } TlClip;
-typedef struct TlVoice { int clip; double at; float step, gain; int fade, fadeLeft; } TlVoice;   /* clip < 0: free */
+typedef struct TlVoice { int clip; double at; float step, gain; int fade, fadeLeft, who; } TlVoice;   /* clip < 0: free */
 
 typedef MMRESULT (WINAPI* TlWaveOpen)(HWAVEOUT* out, UINT device, const WAVEFORMATEX* format, DWORD_PTR callback, DWORD_PTR instance, DWORD flags);
 typedef MMRESULT (WINAPI* TlWaveHeader)(HWAVEOUT out, WAVEHDR* header, UINT size);
@@ -93,14 +93,14 @@ static void TlVoiceStart(TlVoice* v, const TlPlay* p)
     if (p->id < 0 || p->id >= TL_SND_COUNT) return;
     if (p->stop)
     {   /* 120 ms fade */
-        for (int i = 0; i < TL_MIX_VOICES; i++) if (v[i].clip == p->id && v[i].fade == 0) { v[i].fade = TL_MIX_RATE * 12 / 100; v[i].fadeLeft = v[i].fade; }
+        for (int i = 0; i < TL_MIX_VOICES; i++) if (v[i].clip == p->id && v[i].who == p->who && v[i].fade == 0) { v[i].fade = TL_MIX_RATE * 12 / 100; v[i].fadeLeft = v[i].fade; }
         return;
     }
     const TlClip* c = &g_tlClips[p->id];
     if (!(p->gain > 0.0f)) return;
     if (!c->data || c->frames < 2) { InterlockedIncrement(&g_tlNoClip); return; }
     for (int i = 0; i < TL_MIX_VOICES; i++)
-        if (v[i].clip < 0) { v[i].clip = p->id; v[i].at = 0.0; v[i].step = c->rate; v[i].gain = p->gain < 4.0f ? p->gain : 4.0f; v[i].fade = v[i].fadeLeft = 0; InterlockedIncrement(&g_tlStarted); return; }
+        if (v[i].clip < 0) { v[i].clip = p->id; v[i].at = 0.0; v[i].step = c->rate; v[i].gain = p->gain < 4.0f ? p->gain : 4.0f; v[i].fade = v[i].fadeLeft = 0; v[i].who = p->who; InterlockedIncrement(&g_tlStarted); return; }
     InterlockedIncrement(&g_tlNoVoice);
 }
 static int TlMix(TlVoice* voices, int16_t* out, float master)
@@ -185,7 +185,7 @@ static void TlSound(const HfApi* hf, HfMod* mod, int id, float gain, int stop)
     }
     LONG head = g_tlHead, next = (head + 1) % TL_PLAY_QUEUE;
     if (next == g_tlTail) { InterlockedIncrement(&g_tlQueueFull); return; }
-    g_tlPlays[head] = (TlPlay){id, gain, stop};
+    g_tlPlays[head] = (TlPlay){id, gain, stop, g_who};
     InterlockedExchange(&g_tlHead, next);
     SetEvent(g_tlWake);
 }

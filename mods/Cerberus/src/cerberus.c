@@ -142,10 +142,15 @@ static void GiveBack(HfMod* mod, const char* why)
 
 #if CERB_OWN_CABLE
 #include "cerb_draw.h"           /* 0.4.0: our own cable code (uses Rd, Map, WornPack above) */
+#include "cerb_net.h"            /* 0.7.5: co-op, the lock told to the others */
+#include "cerb_sound.h"
 #include "cerb_fumes.h"          /* 0.4.0: steam from the vents while locked */
 #endif
 #include "cerb_sound.h"          /* 0.7.0: the overheat's build-up and explosion */
 #include "cerb_modes.h"          /* 0.5.0: Fusion, White Heat, the Barks */
+#if CERB_OWN_CABLE
+#include "cerb_mate.h"           /* 0.8.0: a joined player's nova, dealt by the host */
+#endif
 
 /* ---- the gun fires our bolt once the Scorcher's package (the bolt's effects, its sound) is in ------------------------------ */
 static int EnsureRound(HfMod* mod, const char* when)
@@ -359,7 +364,7 @@ static void Tick(HfMod* mod, float dt, void* user)
     if (CERB_HEAT && g_dataIn && !g_shared) { HeatTick(mod, dt); ModesTick(mod, dt); }
 #if CERB_OWN_CABLE
     if (g_dataIn && !g_shared) DrawTick(mod, (uint32_t)g_avatar, (uint32_t)g_heldGun);
-    if (CERB_FUMES && CERB_HEAT && g_dataIn && !g_shared) SteamTick(mod, dt, (uint32_t)g_avatar, (uint32_t)g_heldGun, g_heat.locked);
+    if (CERB_FUMES && CERB_HEAT && g_dataIn && !g_shared) { CnTick(mod, dt, g_heat.locked, g_heat.locks); MateTick(mod, dt); MateFuses(mod, dt); SteamTick(mod, dt, (uint32_t)g_avatar, (uint32_t)g_heldGun, g_heat.locked); CnAfter(dt); }
     QueryPerformanceCounter(&to);
     if (g_draw.qpf.QuadPart) SpeedTick(mod, (double)(to.QuadPart - from.QuadPart) / (double)g_draw.qpf.QuadPart);
 #else
@@ -431,7 +436,7 @@ static void MissionStarted(HfMod* mod, const HfStateEvent* e, void* user)
 }
 static void MissionEnded(HfMod* mod, const HfStateEvent* e, void* user) { (void)e; (void)user; ResetHeat(mod, "mission end");
 #if CERB_OWN_CABLE
-    DrawForget(); SteamForget(mod);
+    DrawForget(); SteamForget(mod); CnForget();
 #endif
 }
 static void StateChanged(HfMod* mod, const HfStateEvent* e, void* user) { (void)e; (void)user; EnsureRound(mod, "state change"); AskCable(mod, "the first state change after the data load"); }
@@ -524,6 +529,9 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
     hf_on_mission_end(mod, MissionEnded, NULL, 0);                 /* parked rounds go back while the pack still exists */
     if (refused) hf->log(mod, "%d of the 3 round re-checks could not be subscribed", refused);
     ModesListen(mod);
+#if CERB_OWN_CABLE
+    if (CERB_FUMES && CERB_HEAT) CnStart(mod);
+#endif
     hf->on(mod, HF_EVENT_ENTITIES_READY, EntitiesReady, NULL);
     hf->on(mod, HF_EVENT_PROJECTILES_READY, ProjectilesReady, NULL);
     hf->log(mod, "held weapon: %s", hf_on_weapon(mod, HeldChanged, NULL, 0) == 0 ? "watched" : "NOT watched: no heat, no lock");

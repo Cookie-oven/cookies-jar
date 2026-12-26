@@ -373,6 +373,7 @@
                                            * (user 2026-12-01: "Cannot fire at all"); the rod returns with the pack. 0: off */
 #define IMP_GAME_FEED 0                   /* 0: the spare rods are the gun's own magazines, reloadable only with the pack worn
                                            * (0.1.1; works). 1: the game's backpack feed (did NOT reach the Epoch copy, 2026-12-01) */
+#define IMP_MATE_ROD_MS 1550u              /* 0.1.63: how long a teammate's reload shows its new rod (ours: 1.53 and 1.58 s in the 12-26 log) */
 #define IMP_PACK_RODS 10                  /* rods the pack holds (11 in all with the loaded one) */
 #define IMP_PACK_START 10                 /* at call-in */
 #define IMP_PACK_RESUPPLY 5               /* rods a supply box adds */

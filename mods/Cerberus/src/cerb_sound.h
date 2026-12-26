@@ -1,7 +1,8 @@
 /* PLAS-3 Cerberus 0.7.0: the overheat's own sounds (2026-12-21; the user: "explosion sound and maybe a lead up to it").
  *   sounds\cerb_lead.wav  the build-up: from White Heat (68 of 90) to the lock, 2.2 s of held fire. Its place in the file follows the
  *                         heat, so it is always at its top when the gun is; let go and it winds down (slower, lower, gone in 0.35 s).
- *   sounds\cerb_boom.wav  the explosion, at every lock of yours: it cuts the build-up off.
+ *   sounds\cerb_boom.wav  the explosion, at every lock of yours: it cuts the build-up off. 0.7.5: a teammate's too, by the distance
+ *                         (CsFar), beside whatever yours is doing.
  * Both from port\plasma-minigun-model\sound\make_overheat.py. Played through Windows, not the game's sound engine, with the Hydra's
  * mixer (hy_sound.h, heard in game): only this machine hears them, the game's sliders count (hd2_volume.h), on top of our own (CERB_LEAD_VOLUME and
  * CERB_BOOM_VOLUME). 0.6.0 wrote an event of our bank into the nova's explosion row instead; the row it was made from has no sound
@@ -27,10 +28,10 @@ static const char* const kCsNames[CS_COUNT] = {"cerb_lead", "cerb_boom"};
 #define CS_DOWN (1.0f / (0.35f * CS_RATE))      /* wound down over 350, */
 #define CS_CUT (1.0f / (0.03f * CS_RATE))       /* cut off by the explosion over 30 */
 typedef struct CsClip { const unsigned char* data; uint32_t frames; int stride; float rate; } CsClip;
-typedef struct CsMixer { struct { double at; float gain; int cut; } lead; double boom; LONG booms; } CsMixer;      /* boom < 0: none */
+typedef struct CsMixer { struct { double at; float gain; int cut; } lead; double boom; LONG booms; double mate; float mateGain; LONG mates; } CsMixer;      /* boom, mate < 0: none */
 static CsClip g_csClips[CS_COUNT];
 static HANDLE g_csWake;
-static volatile LONG g_csLead, g_csBooms, g_csResult, g_csRefused;      /* lead: 0 off, else 1 + the milliseconds into the file */
+static volatile LONG g_csLead, g_csBooms, g_csFars, g_csResult, g_csRefused;      /* lead: 0 off, else 1 + the milliseconds into the file; fars: teammates' explosions x 1024 + the last one's gain in thousandths */
 static volatile LONG64 g_csBeat;
 static wchar_t g_csFolder[1024];
 static int g_csFailed;
@@ -94,7 +95,7 @@ static float CsSoftClip(float x)
 }
 static float CsSample(const CsClip* c, uint32_t k) { int16_t s; memcpy(&s, c->data + (size_t)k * (size_t)c->stride, 2); return (float)s; }
 static float CsAt(const CsClip* c, double at) { uint32_t k = (uint32_t)at; float a = CsSample(c, k); return a + (CsSample(c, k + 1) - a) * (float)(at - (double)k); }
-static void CsReset(CsMixer* m) { memset(m, 0, sizeof *m); m->boom = -1.0; }
+static void CsReset(CsMixer* m) { memset(m, 0, sizeof *m); m->boom = m->mate = -1.0; }
 /* One block. Returns whether anything still sounds. */
 static int CsMix(CsMixer* m, int16_t* out)
 {
@@ -102,6 +103,7 @@ static int CsMix(CsMixer* m, int16_t* out)
     LONG want = InterlockedCompareExchange(&g_csLead, 0, 0); const ULONGLONG beat = (ULONGLONG)InterlockedCompareExchange64(&g_csBeat, 0, 0);
     if (beat == 0 || CsNow() > beat + CS_STALE_MS) want = 0;
     if (booms != m->booms) { m->booms = booms; m->boom = 0.0; m->lead.cut = 1; want = 0; }
+    const LONG fars = InterlockedCompareExchange(&g_csFars, 0, 0); if (fars != m->mates) { m->mates = fars; m->mate = 0.0; m->mateGain = (float)(fars & 1023) * 0.001f; }
     float sum[CS_BLOCK]; memset(sum, 0, sizeof sum);
     const CsClip *l = &g_csClips[CS_LEAD], *b = &g_csClips[CS_BOOM];
     if (l->data && l->frames >= 2 && (want > 0 || m->lead.gain > 0.0f))
@@ -127,9 +129,15 @@ static int CsMix(CsMixer* m, int16_t* out)
         if (!(m->boom + 1.0 < (double)b->frames)) { m->boom = -1.0; break; }
         sum[i] += CsAt(b, m->boom) * CERB_BOOM_VOLUME; m->boom += (double)b->rate;
     }
+    if (m->mate >= 0.0 && !(b->data && b->frames >= 2)) m->mate = -1.0;
+    for (int i = 0; i < CS_BLOCK && m->mate >= 0.0; i++)
+    {
+        if (!(m->mate + 1.0 < (double)b->frames)) { m->mate = -1.0; break; }
+        sum[i] += CsAt(b, m->mate) * CERB_BOOM_VOLUME * m->mateGain; m->mate += (double)b->rate;
+    }
     const float player = Hd2Volume();          /* the game's own sliders */
     for (int i = 0; i < CS_BLOCK; i++) out[i] = (int16_t)(CsSoftClip(sum[i] * player / 32768.0f) * 32767.0f);
-    return want > 0 || m->lead.gain > 0.0f || m->boom >= 0.0;
+    return want > 0 || m->lead.gain > 0.0f || m->boom >= 0.0 || m->mate >= 0.0;
 }
 typedef MMRESULT (WINAPI* CsWaveOpen)(HWAVEOUT* out, UINT device, const WAVEFORMATEX* format, DWORD_PTR callback, DWORD_PTR instance, DWORD flags);
 typedef MMRESULT (WINAPI* CsWaveHeader)(HWAVEOUT out, WAVEHDR* header, UINT size);
@@ -190,6 +198,16 @@ static int CsRealStart(const HfApi* hf, HfMod* mod)
     return 1;
 }
 static int (*CsStart)(const HfApi* hf, HfMod* mod) = CsRealStart;        /* the bench swaps it: no thread, no device */
+/* A teammate's explosion, metres away. The game thread. */
+static void CsFar(HfMod* mod, float metres)
+{
+    static int lines; const HfApi* hf = HF_API(mod);
+    if (!CERB_OVERHEAT_SOUND || !CERB_MATE_BOOM) return;
+    const float gain = metres >= 0.0f && metres < 1e5f ? 1.0f / (1.0f + metres / 12.0f) : 0.0f;
+    const int can = gain > 0.06f && CsStart(hf, mod);
+    if (can) { InterlockedExchange(&g_csFars, (LONG)((((ULONG)g_csFars >> 10) + 1u) << 10 | (ULONG)(gain * 1000.0f))); if (g_csWake) SetEvent(g_csWake); }
+    if (lines++ < 20) hf->log(mod, "overheat sound: a teammate's explosion %.0f m away: %s", (double)metres, can ? "played" : gain > 0.06f ? "none, the player is not running" : "too far to hear");
+}
 /* The game thread, every update of the heat. Never waits. holding: the Cerberus is in your hands (the player starts then, so its files
  * are in long before the first build-up); boom: a lock has just begun. */
 static void CsTick(HfMod* mod, float heat, float sinceShot, int locked, int holding, int boom)

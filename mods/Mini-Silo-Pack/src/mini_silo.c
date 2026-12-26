@@ -9,7 +9,8 @@
  *
  * Firing: M1 (fire mode 0) = one missile a press: while the laser stays on it follows the laser, once it is off it keeps the last mark.
  *         M2 (fire mode 1) = every missile left, 0.2 s apart, onto a 1.2 m ring round the mark.
- * Each leaves the pack straight up, climbs 15 m, turns onto its mark. No mark nearer you than 15 m. Host or solo only in 0.1.
+ * Each leaves the pack straight up, climbs 8 m (15 m to a near mark), turns onto its mark.
+ * Co-op (1.1.0, ms_net.h / ms_mates.h): a joined player's missiles are fired and steered by the host, everyone sees everyone's.
  * Nothing of the game's own items is written: every record changed below is checked to be our copy's own first. */
 #include <math.h>
 #include <stddef.h>
@@ -26,7 +27,7 @@
 #include "hd2_ground_icon.h"
 #include "ms_enemies.h"
 
-#define MS_VERSION "1.0.7"
+#define MS_VERSION "1.1.0"
 #define SUPPORT_HELLPOD 0x73F8498BFFDCF415ull      /* the support-weapon hellpod (the Recoilless Rifle's) */
 #define RECOILLESS_RACK 0xDDEE9646723E09D3ull      /* weapon_rack_recoilless_rifle: the rifle and its backpack */
 #define AVATAR_RESOURCE 0x4D1C334D294DFA97ull      /* a Helldiver */
@@ -44,7 +45,7 @@
 #define PS_FLIGHT 0x3040u
 #define PS_TYPE 0xE5040u
 #define PS_SLOTS 2048u
-#define MS_AIR 24
+#define MS_AIR 48                                  /* 1.1.0: four packs' worth (was 24) */
 #define MS_RAD 0.017453293f
 
 static const char kDescription[] =
@@ -63,6 +64,8 @@ static uint64_t g_payload[2];
 static uint32_t g_stratagem, g_ablM1, g_ablM2, g_dmgHit, g_dmgBlast, g_boom, g_missile;
 static int g_dataIn, g_buildOk, g_ready;
 static uintptr_t g_game;
+static volatile LONG g_netRole;              /* 1.1.0: HF_SESSION_...: 0 alone, 1 hosting, 2 joined (ms_net.h keeps it) */
+static volatile LONG g_held;                 /* from the weapon event: what you hold */
 
 typedef void (*StartAbilityFn)(void* abilities, uint32_t entity, uint32_t ability, uint32_t mode, float speed);
 static StartAbilityFn g_startNext;
@@ -286,7 +289,11 @@ static void OnStartAbility(void* abilities, uint32_t entity, uint32_t ability, u
 {
     if (ability != 0 && (ability == g_ablM1 || ability == g_ablM2))
     {
-        InterlockedExchange(&g_ablEnt, (LONG)entity); InterlockedExchange(&g_ablId, (LONG)ability); InterlockedIncrement(&g_ablSeen);
+        /* 1.1.0: in co-op the game starts a teammate's fire modes here too: only the pointer in YOUR hand is your press */
+        if (g_netRole == 0 || (LONG)entity == g_held)
+        {
+            InterlockedExchange(&g_ablEnt, (LONG)entity); InterlockedExchange(&g_ablId, (LONG)ability); InterlockedIncrement(&g_ablSeen);
+        }
     }
     else if (ability == MS_USE_UP_ABILITY && Carries(entity))
     {
@@ -365,7 +372,7 @@ static int Coasts(const float at[3], const float aim[3], const float vel[3])
     if (dl < 0.05f) return 1;
     return vl > 1e-3f && (d[0] * vel[0] + d[1] * vel[1] + d[2] * vel[2]) > 0.866f * dl * vl;
 }
-typedef struct { int slot; float age, flown, from[3], at[3], mark[3], ring[3]; int follow, turned, chk, coast; float p0[3], a0, cmd, loft; uint32_t trackE; float trackOff[3], tPrev[3], tVel[3]; int tHave; } Missile;      /* slot -1: asked for, not seen yet */
+typedef struct { int slot; float age, flown, from[3], at[3], mark[3], ring[3]; int follow, turned, chk, coast; float p0[3], a0, cmd, loft; uint32_t trackE; float trackOff[3], tPrev[3], tVel[3]; int tHave; uint32_t type; uint64_t peer; } Missile;      /* slot -1: asked for, not seen yet; type: the real missile or the ghost; peer: 0 yours, else that teammate's */
 static Missile g_air[MS_AIR]; static int g_airN;
 static struct { uintptr_t sys; uint32_t counter; int held, lines; long ended; } g_pool;
 static int g_follow;                         /* the press the laser still steers (M1 held), 0 none */
@@ -429,6 +436,7 @@ static float Steer(float v[3], const float at[3], const float from[3], const flo
     if (have > 1e-3f && want > 1e-3f) for (int k = 0; k < 3; k++) v[k] *= want / have;
     return want;
 }
+#include "ms_net.h"
 static void Pool(float dt)
 {
     const HfApi* hf = HF_API(g_mod); uintptr_t sys = (uintptr_t)hf_global_ProjectileSystem(g_mod); uint8_t running = 0; uint32_t counter = 0;
@@ -440,8 +448,8 @@ static void Pool(float dt)
     for (uint32_t i = 0; i < n && g_airN > 0; i++)                           /* new shots: each takes the ask that left from nearest it */
     {
         int slot = (int)((from + i) & (PS_SLOTS - 1)), k = -1; uint32_t type = 0; float f[14], near_ = 12.0f + MS_SPEED * dt;
-        if (!Rd(sys + PS_TYPE + (uintptr_t)slot * 4u, &type, 4) || type != g_missile || !Rd(sys + PS_FLIGHT + (uintptr_t)slot * 0x70u, f, sizeof f) || !Finite(f, 6)) continue;
-        for (int j = 0; j < g_airN; j++) if (g_air[j].slot == -1) { float d = Dist3(g_air[j].from, f); if (d < near_) { near_ = d; k = j; } }
+        if (!Rd(sys + PS_TYPE + (uintptr_t)slot * 4u, &type, 4) || type == 0 || (type != g_missile && type != g_ghost) || !Rd(sys + PS_FLIGHT + (uintptr_t)slot * 0x70u, f, sizeof f) || !Finite(f, 6)) continue;
+        for (int j = 0; j < g_airN; j++) if (g_air[j].slot == -1 && g_air[j].type == type) { float d = Dist3(g_air[j].from, f); if (d < near_) { near_ = d; k = j; } }
         if (k < 0) continue;
         g_air[k].slot = slot; g_air[k].flown = f[12]; g_air[k].age = 0;
         if (g_pool.lines++ < 40) hf->log(g_mod, "missile: in the air (slot %d), %.0f m/s", slot, (double)Len3(f + 3));
@@ -455,18 +463,19 @@ static void Pool(float dt)
             if (m->age > 2.0f) { if (g_pool.lines++ < 120) hf->log(g_mod, "missile: one asked for never showed up"); g_air[i] = g_air[--g_airN]; continue; }
             i++; continue;
         }
-        if (!Rd(sys + PS_TYPE + (uintptr_t)m->slot * 4u, &type, 4) || type != g_missile || !Rd(sys + PS_FLAGS + (uintptr_t)m->slot * 2u, &flags, 2) || !(flags & 2) || (flags & 1) ||
+        if (!Rd(sys + PS_TYPE + (uintptr_t)m->slot * 4u, &type, 4) || type != m->type || !Rd(sys + PS_FLAGS + (uintptr_t)m->slot * 2u, &flags, 2) || !(flags & 2) || (flags & 1) ||
             !Rd(flight, f, sizeof f) || !Finite(f, 6) || !isfinite(f[12]) || f[12] < m->flown)
         {
             g_pool.ended++;
             /* review 12-16: where it ended against its mark (ahead of / short of it along its way, sideways, above / below), to see
              * whether a miss hit something on the way or flew past */
             float dx = m->at[0] - m->mark[0] - m->ring[0], dy = m->at[1] - m->mark[1] - m->ring[1], dz = m->at[2] - m->mark[2] - m->ring[2];
-            if (g_pool.lines++ < 200) hf->log(g_mod, "missile: ended after %.2f s, %.0f m flown, %.1f m from its mark (flat %.1f m, %+.1f m up), at (%.1f, %.1f, %.1f), mark (%.1f, %.1f, %.1f), left from (%.1f, %.1f, %.1f)%s, turned %d times (%ld so far)",
+            if (g_pool.lines++ < 200) hf->log(g_mod, "missile: ended after %.2f s, %.0f m flown, %.1f m from its mark (flat %.1f m, %+.1f m up), at (%.1f, %.1f, %.1f), mark (%.1f, %.1f, %.1f), left from (%.1f, %.1f, %.1f)%s, turned %d times (%ld so far)%s",
                 (double)m->age, (double)m->flown, (double)Dist3(m->at, m->mark), (double)sqrtf(dx * dx + dy * dy), (double)dz, (double)m->at[0], (double)m->at[1], (double)m->at[2],
-                (double)m->mark[0], (double)m->mark[1], (double)m->mark[2], (double)m->from[0], (double)m->from[1], (double)m->from[2], m->follow ? ", following the laser" : m->trackE ? ", riding on an enemy" : "", m->turned, g_pool.ended);
+                (double)m->mark[0], (double)m->mark[1], (double)m->mark[2], (double)m->from[0], (double)m->from[1], (double)m->from[2], m->follow ? ", following the laser" : m->trackE ? ", riding on an enemy" : "", m->turned, g_pool.ended, m->peer ? m->type == g_missile ? " [a teammate's, fired here]" : " [a teammate's, shown here]" : m->type != g_missile ? " [yours, the host's is the real one]" : "");
             { float r[3]; if (m->trackE && LockWorld(m->trackE, m->trackOff, r) && g_pool.lines++ < 200)          /* 0.5.6: how near the enemy it ended */
-                hf->log(g_mod, "missile: its enemy %u's locked point is %.1f m from where it ended (enemy moving %.1f m/s)", m->trackE, (double)Dist3(m->at, r), (double)Len3(m->tVel)); }
+                hf->log(g_mod, "missile: its enemy %u's locked point is %.1f m from where it ended (enemy moving %.1f m/s)", m->trackE, (double)Dist3(m->at, r), (double)Len3(m->tVel));
+              if (m->peer && m->type == g_missile && m->trackE && LockWorld(m->trackE, m->trackOff, r)) FriendEnded(Dist3(m->at, r) < 2.5f); }
             g_air[i] = g_air[--g_airN]; continue;
         }
         /* debug 12-17: no mod of ours ever wrote a speed other than its row's. Measured by where it goes (0.2 s after the boost): if
@@ -480,17 +489,20 @@ static void Pool(float dt)
             if (said++ < 12) hf->log(g_mod, "boost: a missile flies %.0f m/s %.2f s after it left (it was given %.0f)", (double)flies, (double)m->age, (double)given);
             if (flies < 0.6f * given && ++bad >= 2 && !g_noBoost)
             {
-                HfProjectileSettings* row = (HfProjectileSettings*)hf->projectile_row(g_missile);
+                HfProjectileSettings* row = (HfProjectileSettings*)hf->projectile_row(g_missile), *ghost = g_ghost ? (HfProjectileSettings*)hf->projectile_row(g_ghost) : NULL;
+                if (ghost != NULL && ghost->type == g_ghost) ghost->velocity = MS_SPEED;
                 g_noBoost = 1; if (row != NULL && row->type == g_missile) row->velocity = MS_SPEED;
                 hf->log(g_mod, "boost: the game does NOT keep the speed we write (%.0f m/s): OFF, missiles leave at %.0f m/s from now on%s", (double)flies, (double)MS_SPEED,
                     row != NULL && row->type == g_missile ? "" : " (its row does not read: they may stay slow)");
             }
         }
         m->flown = f[12]; memcpy(m->at, f, 12);
-        if (m->follow && m->follow == g_follow) { if (g_liveOk) { memcpy(m->mark, g_live, 12); m->loft = LoftOf(g_liveN); } }  /* M1 held: the live laser (a frame without it keeps the mark) */
+        MsMate* mate = m->peer ? MateOf(m->peer) : NULL;                                 /* 1.1.0: a teammate's missile follows THEIR laser */
+        if (m->peer && m->follow && mate && m->follow == mate->follow) { memcpy(m->mark, mate->live, 12); m->loft = mate->liveLoft; }
+        else if (!m->peer && m->follow && m->follow == g_follow) { if (g_liveOk) { memcpy(m->mark, g_live, 12); m->loft = LoftOf(g_liveN); } }  /* M1 held: the live laser (a frame without it keeps the mark) */
         else
         {
-            if (m->follow) { m->trackE = g_liveLock.e; memcpy(m->trackOff, g_liveLock.off, 12);              /* let go: it keeps the last mark, */
+            if (m->follow) { const MsLock* on = m->peer ? mate ? &mate->lock : NULL : &g_liveLock; m->trackE = on ? on->e : 0; if (on) memcpy(m->trackOff, on->off, 12);              /* let go: it keeps the last mark, */
                              if (m->trackE && g_pool.lines++ < 200) hf->log(g_mod, "missile: let go on enemy %u: it rides on it", m->trackE); }   /* on the enemy it was on */
             m->follow = 0;
         }
@@ -604,21 +616,36 @@ static int Launch(uint32_t me, uint32_t pack, const float mark[3], const float n
     else if (PlaceOf(me, at)) at[2] += 2.1f;
     else { if (g_aim.refusals++ < 10) AIM_LOG("fire: neither the pack nor you can be found in the world: nothing leaves"); return 0; }
     if (!told++ && PlaceOf(me, feet)) hf->log(g_mod, "fire: the first missile leaves cell %d's tube, %.2f m over your feet, heading (%.2f, %.2f, %.2f)", cell, (double)(at[2] - feet[2]), (double)up[0], (double)up[1], (double)up[2]);
-    int got = hf->spawn_projectile(g_mod, g_missile, at, up);
+    /* 1.1.0: joined to a friend, the host fires the real one (it is told, it answers); here flies a ghost of it that hurts nothing */
+    int joined = NetJoined(), flies = 1, got;
+    if (joined)
+    {
+        if (!NetHostFires()) { if (g_aim.refusals++ < 10) AIM_LOG("fire: the host's Hailstorm does not answer: nothing leaves, no missile is spent"); return 0; }
+        if (!NetShot(me, pack, at, up, mark, LoftOf(nrm), ring, follow, lock, *rounds - 1, cell)) { if (g_aim.refusals++ < 10) AIM_LOG("fire: the host could not be told: nothing leaves"); return 0; }
+        if (!(flies = GhostFire(at, up, me)) && !g_net.ghostSaid++) NET_LOG("co-op: your own missile could not be shown here (the host still fires it)");
+        got = HF_ACT_DONE;
+    }
+    else got = hf->spawn_projectile(g_mod, g_missile, at, up);
     if (got == HF_ACT_WAITING) return 2;                                      /* its packages are loading: ask again */
     if (got != HF_ACT_DONE && got != HF_ACT_REQUESTED && got != HF_ACT_QUEUED) { if (g_aim.refusals++ < 10) AIM_LOG("fire: refused (%d: %s)", got, hf->last_log(g_mod)); return 0; }
-    Missile* m = &g_air[g_airN++]; memset(m, 0, sizeof *m); m->slot = -1; memcpy(m->from, at, 12); memcpy(m->at, at, 12); memcpy(m->mark, mark, 12); m->loft = LoftOf(nrm);
+    if (flies)
+    {
+    Missile* m = &g_air[g_airN++]; memset(m, 0, sizeof *m); m->slot = -1; m->type = joined ? g_ghost : g_missile; memcpy(m->from, at, 12); memcpy(m->at, at, 12); memcpy(m->mark, mark, 12); m->loft = LoftOf(nrm);
     memcpy(m->ring, ring, 12); m->follow = follow;
     if (lock != NULL && lock->e) { m->trackE = lock->e; memcpy(m->trackOff, lock->off, 12); }
+    }
     uint32_t left = (uint32_t)(*rounds - 1);
     if (hf->write(where, &left, 4) != 0) AIM_LOG("fire: the pack's count cannot be written");
     *rounds = (int)left;
+    if (!joined) NetShot(me, pack, at, up, mark, LoftOf(nrm), ring, follow, lock, (int)left, cell);      /* hosting: the others see it (alone: nothing is sent) */
     if (haveVent) { static int said; if (!said++ && PlaceOf(me, feet)) hf->log(g_mod, "fire: the launch flash leaves the port under the pack, %.2f m over your feet (the tube mouth is %.2f m)", (double)(vent[2] - feet[2]), (double)(at[2] - feet[2])); }
-    if (MS_PUFF) Puff(haveVent ? vent : at);                                   /* 1.0.2: a round puff, not the cones */
+    if (joined) {}                                                              /* 1.1.0: explosions are the host's to spawn; asked here, one refusal would end the puff for good */
+    else if (MS_PUFF) Puff(haveVent ? vent : at);                              /* 1.0.2: a round puff, not the cones */
     else { TubeFlash(haveVent ? vent : at); Backblast(me); }
     { static unsigned clip; MsSound((int)(clip++ % MSS_CLIPS), 1.0f); }    /* 0.3.1: the launch heard (ms_sound.h) */
     return 1;
 }
+#include "ms_mates.h"
 /* Every game update with the pointer in hand (pointer 0: not in hand). */
 /* 0.3.3 (play 12-16: "laser pointer is on all the time"): you aim = the right mouse button held while the game's window is in front.
  * The beam and dot show only then; a press from the hip still fires at the crosshair. */
@@ -643,6 +670,7 @@ static void Aim(uint32_t me, uint32_t pack, uint32_t pointer, float dt)
         g_aim.pointer = pointer; g_aim.pressOpen = 0; g_aim.wasOn = 0; g_aim.have = 0; g_aim.haveMark = 0; g_follow = 0; g_liveOk = 0; g_aim.seen = (uint32_t)g_ablSeen;
     }
     g_aim.m1Wait -= dt; g_aim.salvoWait -= dt;
+    if (g_aim.salvoLeft > 0 && NetJoined() && !NetHostFires()) { AIM_LOG("M2: salvo stopped, the host's Hailstorm does not answer: %d missile(s) stay in the pack", rounds); g_aim.salvoLeft = 0; }
     /* an M2 salvo goes on while the pointer is out of hand too: it was ordered */
     if (g_aim.salvoLeft > 0 && g_aim.salvoWait <= 0 && pack && rounds > 0)
     {
@@ -743,7 +771,7 @@ static void Aim(uint32_t me, uint32_t pack, uint32_t pointer, float dt)
     if (!PlaceOf(me, feet)) { AIM_LOG("press %d: where you stand does not read: nothing leaves", g_aim.presses); return; }
     /* 0.5.0 (user 12-17: "ditch the safety lock on range completely"): no nearest mark any more; a mark inside the blast is your call */
     if (Dist3(feet, g_aim.last) < MS_BLAST_OUTER) AIM_LOG("press %d: the mark is %.1f m from you, inside the blast (%.0f m): it fires anyway", g_aim.presses, (double)Dist3(feet, g_aim.last), (double)MS_BLAST_OUTER);
-    { HfSession s = {0}; if (hf->session != NULL) hf->session(g_mod, &s); if (s.role == HF_SESSION_JOINER) { AIM_LOG("press %d: you joined a friend: 0.1 fires only when you host or play alone", g_aim.presses); return; } }
+    if (NetJoined() && !NetHostFires()) { AIM_LOG("press %d: the host's Hailstorm %s: nothing leaves, no missile is spent", g_aim.presses, g_net.hostAt ? "cannot fire for you right now" : "has not answered (does the host have this version?)"); return; }
     if (m2)
     {
         if (g_aim.salvoLeft > 0) return;
@@ -767,7 +795,6 @@ static void Aim(uint32_t me, uint32_t pack, uint32_t pointer, float dt)
 }
 
 /* ---- the game thread ---- */
-static volatile LONG g_held;                 /* from the weapon event: what you hold */
 static volatile LONG64 g_heldResource;
 static void OnWeapon(HfMod* mod, const HfWeaponEvent* e, void* user)
 {
@@ -909,7 +936,7 @@ static void Tick(HfMod* mod, float dt, void* user)
     static double linkCheck;
     if (g_dataIn && g_pointer && HF_API(mod)->game_state(mod) == HF_STATE_MISSION && clock >= linkCheck) { linkCheck = clock + 0.25; UnlinkLive(mod); }
     if (HF_API(mod)->game_state(mod) != HF_STATE_MISSION || !g_dataIn || !g_missile || !Ready())
-    { g_airN = 0; g_pool.held = 0; g_follow = 0; memset(&g_aim, 0, sizeof g_aim); memset(&g_liveLock, 0, sizeof g_liveLock); g_aim.seen = (uint32_t)g_ablSeen; wornWas = 0; g_lastMode = 0; DsOff(); AimForget(); g_ownAim = 0; g_beamOn = 0; return; }
+    { g_airN = 0; g_pool.held = 0; g_follow = 0; memset(&g_aim, 0, sizeof g_aim); memset(&g_liveLock, 0, sizeof g_liveLock); g_aim.seen = (uint32_t)g_ablSeen; wornWas = 0; g_lastMode = 0; DsOff(); AimForget(); g_ownAim = 0; g_beamOn = 0; NetForget(); return; }
     uint32_t me = MyHelldiver(), pack = WornPack(me), held = (uint32_t)g_held, pointer = held && (uint64_t)g_heldResource == (uint64_t)g_pointer && ResourceOf(held) == (uint64_t)g_pointer ? held : 0;
     static int packLines;
     if (pack != wornWas)
@@ -919,8 +946,11 @@ static void Tick(HfMod* mod, float dt, void* user)
         HF_API(mod)->log(mod, pack ? "pack %u on your back, %d missiles" : "the pack %u left your back", pack ? pack : wornWas, r); }
         wornWas = pack;
     }
+    NetClock(dt);                                                              /* 1.1.0: alone, hosting or joined */
     Pool(dt);
+    MatesTick(me, pack, dt);
     Aim(me, pack, pointer, dt);
+    NetLive(g_follow, g_liveOk, g_live, LoftOf(g_liveN), &g_liveLock, dt);
     /* 0.2.0: the live counters: the pack on your back shows its missiles, the pointer in your hand the same + its fire mode */
     {
         uintptr_t where = 0; uint32_t raw = 0; int rounds = pack ? RoundsIn(pack, &where) : -1, mode = pointer ? PointerMode(pointer, &raw) : -1;
@@ -929,6 +959,8 @@ static void Tick(HfMod* mod, float dt, void* user)
         if (pointer && raw != rawSaid && modeLines < 30) { modeLines++; rawSaid = raw; HF_API(mod)->log(mod, "display: pointer fire mode value %u (our slots %u / %u) = %s", raw, g_ptrModes[0], g_ptrModes[1], mode == 1 ? "M2" : mode == 0 ? "M1" : "unknown: the last press's mode shows"); }
         DsShare(pack, pack ? (rounds < 0 ? DS_UNKNOWN : rounds) : -1, pointer, pack ? (rounds < 0 ? DS_UNKNOWN : rounds) : -1, mode >= 0 ? mode : g_lastMode);
         DsShareLaser(pointer && g_beamOn, g_beamP);
+        NetState(pack, rounds, dt);
+        for (int i = 0; i < MS_SEATS; i++) DsShareMate(i, g_mates[i].pack, MateShows(&g_mates[i]));      /* 1.1.0: teammates' packs: digits and lids */
     }
 }
 
@@ -1096,6 +1128,13 @@ static void ProjectilesReady(HfMod* mod, HfEvent event, void* user)
         else { hf->log(mod, "backblast: its damage row does not read: OFF (it could hurt), tube flash too"); g_bbBlast = 0; g_tfBlast = 0; }
     }
     DamageRow("hit", g_dmgHit, MS_HIT, MS_HIT_DURABLE, MS_HIT_AP); DamageRow("blast", g_dmgBlast, MS_BLAST, MS_BLAST_DURABLE, MS_BLAST_AP);
+    /* 1.1.0: the ghost others see: flies as the real one, hurts nothing (its damage row all zeros) */
+    HfProjectileSettings* g = g_ghost ? (HfProjectileSettings*)hf->projectile_row(g_ghost) : NULL; HfExplosionSettings* ge = g_ghostBoom ? (HfExplosionSettings*)hf->explosion_row(g_ghostBoom) : NULL;
+    HfDamageInfo* gd = g_ghostDamage ? (HfDamageInfo*)hf->damage_row(g_ghostDamage) : NULL;
+    if (g != NULL && g->type == g_ghost) { g->velocity = BoostSpeed(0); g->gravity = 0; g->drag = 0; g->lifetime = MS_LIFE; g->lifetime_variance = 0; if (g->expiry_explosion) g->expiry_explosion = g_ghostBoom; }
+    if (ge != NULL && ge->damage == g_ghostDamage) ge->shrapnel_count = 0;
+    if (gd != NULL && gd->id == g_ghostDamage) memset((uint8_t*)gd + 4, 0, sizeof *gd - 4);
+    hf->log(mod, "co-op: %s", Harmless() ? "missiles of others are shown by a copy that does no damage" : "the harmless copy of the missile is not there: missiles of others stay unseen");
     HfProjectileSettings* p = g_missile ? (HfProjectileSettings*)hf->projectile_row(g_missile) : NULL;
     if (p == NULL || p->type != g_missile) { hf->log(mod, "missile: its row does not read: it flies as the Recoilless Rifle's"); return; }
     hf->log(mod, "missile: was %.0f m/s, gravity %.2f, drag %.3f, lives %.1f s, arms at %.1f m, blast %u / out of time %u; ours %.0f m/s out of the tube (%.0f m/s after %.2f s), no gravity or drag, %.0f s, blast %u",
@@ -1174,6 +1213,9 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
         HfProjectile missile = {sizeof missile}; missile.base = HF_PROJECTILE_GR8_RECOILLESS_RIFLE; missile.name = "cookie/mini-silo/missile";
         missile.damage = g_dmgHit; missile.impact_explosion = g_boom;
         g_missile = g_dmgHit && g_boom ? hf->add_projectile(mod, &missile) : 0;
+        HfDamage none = {sizeof none}; none.base = HF_DAMAGE_GR8_RECOILLESS_RIFLE; none.name = "cookie/mini-silo/nothing"; g_ghostDamage = hf->add_damage(mod, &none);
+        HfExplosion ghostBoom = boom; ghostBoom.name = "cookie/mini-silo/ghost_blast"; ghostBoom.damage = g_ghostDamage; g_ghostBoom = g_ghostDamage ? hf->add_explosion(mod, &ghostBoom) : 0;
+        HfProjectile ghost = missile; ghost.name = "cookie/mini-silo/ghost"; ghost.damage = g_ghostDamage; ghost.impact_explosion = g_ghostBoom; g_ghost = g_ghostBoom && g_missile ? hf->add_projectile(mod, &ghost) : 0;
         if (MS_BACKBLAST)
         {
             HfDamage bbd = {sizeof bbd}; bbd.base = HF_DAMAGE_MLS4X_COMMANDO_BACKBLAST; bbd.name = "cookie/mini-silo/backblast_damage";
@@ -1192,6 +1234,9 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
     }
     if (!g_missile) hf->log(mod, "the missile was refused (%s): the pointer aims but nothing leaves", hf->last_log(mod));
     if (hf_on_weapon(mod, OnWeapon, NULL, 0) != 0) hf->log(mod, "no weapon events: the pointer in your hand is not seen, nothing leaves");
+    g_net.on = hf->send != NULL && hf->session != NULL && hf->load_package != NULL && hf->subscribe != NULL && hf->subscribe(mod, HF_ON_MESSAGE, NetOnMessage, NULL, 0) == 1;
+    if (!g_net.on) hf->log(mod, "co-op: no messages between machines: it fires only when you host or play alone, and teammates do not see your missiles");
+    if (g_net.on && hf_on_damage(mod, NetOnDamage, NULL, 0) != 0) { g_friendOwns = 0; hf->log(mod, "co-op: damage is not heard: teammates' missiles are fired in the host's name"); }
     hf->on(mod, HF_EVENT_PROJECTILES_READY, ProjectilesReady, NULL);
     hf->on(mod, HF_EVENT_ENTITIES_READY, EntitiesReady, NULL);
     AimReady(hf);                                                              /* 0.3.1: the camera hook, asked for at load as the Auditor does */

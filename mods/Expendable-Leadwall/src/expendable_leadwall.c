@@ -34,7 +34,10 @@
  * 68 and the exosuit are not touched). Recoil stays as 1.1 (1.3.0 cut it; put back in 1.3.1: the user has no problem with it).
  *
  * 1.3.5 (the user: "could have more vertical climb when firing to make it feel heavier"): both upward recoil values
- * 40 -> 80 (config.h). Only the Leadwall's own WeaponData record is written, as before. */
+ * 40 -> 80 (config.h). Only the Leadwall's own WeaponData record is written, as before.
+ *
+ * 1.4.7 (after a co-op mission: "expandable leadwall makes rocket noises"): the copy kept the Commando's launch sound
+ * (event 25EC21EB). It now posts the Breakthrough flak gun's own shot, from the bank in the round's package (FlakSound). */
 #include <string.h>
 #include <windows.h>
 #include "hellforge_mod.h"
@@ -46,6 +49,12 @@
 #define COMMANDO_RACK 0xA0E691598F32932Full    /* MLS-4X Commando pod (references.json podRacks) */
 #define FLAK_ROUND 68u                          /* EXO-55 Breakthrough / right_gun's flak */
 #define FLAK_PACKAGE 0x7DE417DB7552D9FCull      /* its package (references.json projectiles) */
+
+/* 1.4.7: the shot sound. FNV-1 of "wep_combat_walker_breacher_flak_cannon_fire", in the banks content/audio/
+ * wep_combat_walker_breacher_flak_cannon and vehicle_combat_walker_breacher: both are in FLAK_PACKAGE, which every
+ * machine loads for the round anyway. */
+#define FLAK_SHOT 0x3B1A92BEu
+#define BREAKTHROUGH_FLAK_GUN 0xDF51FE8D62F294BEull   /* the exosuit's right arm: only read, for the log */
 
 static const char kDescription[] =
     "Twelve shots of flak in a launcher built to be thrown away. Each one puts a wall of heavy fragments where the "
@@ -102,6 +111,7 @@ static HfRef g_weapon, g_rack;
 static uint32_t g_stratagem;
 static uint32_t g_round;   /* 1.3.0: our own copy of the flak round (0: not added, the vanilla round 68 is fired) */
 #define PS_IMPACT_CLASS 0xACu    /* ProjectileSettings +0xAC: see ProjectilesReady (not in the SDK header) */
+#define PS_SOUNDS 0xC8u          /* ProjectileSettings +0xC8..+0xDC, six u32: see ProjectilesReady (not in the SDK header) */
 #define PS_FLIGHT_EFFECT 0x70u   /* ProjectileSettings +0x70: the round's second effect, its trail (SDK: HfProjectile.flight_effect) */
 static uint64_t g_payload[2];
 static HfEditorEntity g_editorEntities[2];
@@ -125,7 +135,8 @@ static int EnsureRound(HfMod* mod, const char* when)
         uint32_t was = gun->projectile;
         gun->projectile = round;
         InterlockedExchange(&g_roundOk, 1);
-        hf->log(mod, "%s: the launcher fired projectile %u; now the flak (%u%s)", when, was, round, g_round != 0 ? ", our own copy of 68" : "");
+        hf->log(mod, "%s: the launcher fired projectile %u; now the flak (%u%s); its package is resident, the shot sound %08x's bank with it", when,
+            was, round, g_round != 0 ? ", our own copy of 68" : "", gun->fire_single_audio_event);
         return 1;
     }
     if (noted++ < 8) hf->log(mod, "%s: the flak's package is not resident yet (state %d)", when, state);
@@ -359,6 +370,31 @@ static void NoStockSight(HfMod* mod)
         (unsigned long long)unitWas, gone, slotsGone);
 }
 
+/* 1.4.7: the Leadwall's firing sounds. The game posts +0x10C / +0x110 (fire modes 4 / 7), else +0x104, per shot, and in
+ * automatic fire only while the loop start (+0xFC) is empty; +0x218 replaces it on a silenced gun; +0x108 goes along with
+ * the round (game.dll+0x614A16, +0x615940). So: the flak shot in +0x104 and every other firing sound empty. Written at
+ * once, before the bank is in: a shot in those first seconds would be silent, never a rocket. The round's own flight
+ * sounds are in its row (ProjectilesReady). Casings and controller rumble are not touched. */
+static void FlakSound(HfMod* mod)
+{
+    const HfApi* hf = HF_API(mod);
+    HfProjectileWeapon* gun = hf_record(mod, g_weapon, HfProjectileWeapon);
+    if (gun == NULL) { hf->log(mod, "shot sound: no firing record of its own: the Commando's launch stays"); return; }
+    const HfProjectileWeapon* donor = hf_record(mod, BREAKTHROUGH_FLAK_GUN, HfProjectileWeapon);
+    const int state = hf->load_package(mod, FLAK_PACKAGE);
+    hf->log(mod, "shot sound: was %08x (loop %08x / %08x, with the round %08x, modes %08x / %08x, silenced %08x / %08x / %08x, MIDI %u); now %08x "
+        "(the Breakthrough's gun posts %08x, with the round %08x); its bank's package is %s", gun->fire_single_audio_event, gun->fire_loop_start_audio_event,
+        gun->fire_loop_stop_audio_event, gun->audio_event_108, gun->fire_single_audio_event_mode4, gun->fire_single_audio_event_mode7,
+        gun->silenced_fire_loop_start_audio_event, gun->silenced_fire_loop_stop_audio_event, gun->silenced_fire_single_audio_event, gun->use_midi_event_system,
+        FLAK_SHOT, donor != NULL ? donor->fire_single_audio_event : 0u, donor != NULL ? donor->audio_event_108 : 0u,
+        state == HF_PACKAGE_RESIDENT ? "resident" : state == HF_PACKAGE_LOADING ? "loading" : "REFUSED: the shot will be silent");
+    gun->use_midi_event_system = 0;
+    gun->fire_loop_start_audio_event = gun->fire_loop_stop_audio_event = gun->audio_event_108 = 0;
+    gun->fire_single_audio_event_mode4 = gun->fire_single_audio_event_mode7 = 0;
+    gun->silenced_fire_loop_start_audio_event = gun->silenced_fire_loop_stop_audio_event = gun->silenced_fire_single_audio_event = 0;
+    gun->fire_single_audio_event = FLAK_SHOT;
+}
+
 static void EntitiesReady(HfMod* mod, HfEvent event, void* user)
 {
     const HfApi* hf = HF_API(mod);
@@ -392,6 +428,7 @@ static void EntitiesReady(HfMod* mod, HfEvent event, void* user)
     }
     hf->log(mod, "launcher: %d of %d edits written (%d unexpected bases, %d without a record of its own)", done,
         (int)(sizeof kEdits / sizeof kEdits[0]), odd, missing);
+    FlakSound(mod);
     /* smoke wanted: our private explosion once it exists (0 until then: none), range as the Commando's; else as 1.1 */
     int bb = LW_BACKBLAST_SMOKE ? SetBackblast(mod, g_bbBlast)
         : EditUnmapped(mod, &kBackblast, kBackblastWords, sizeof kBackblastWords / sizeof kBackblastWords[0]);
@@ -409,10 +446,17 @@ static void EntitiesReady(HfMod* mod, HfEvent event, void* user)
     g_groundGun.next = 0.0;   /* entities (re)loaded: look for the marker record again at once */
 }
 
-/* The one game-thread tick (1.4.4-icon.2): the ground icon always, the backblast smoke when it is on. */
+/* The one game-thread tick (1.4.4-icon.2): the ground icon always, the backblast smoke when it is on; 1.4.7: and the round,
+ * twice a second until its package is in, so that no Leadwall can spawn before it. */
 static void GroundIconTick(HfMod* mod, float dt, void* user)
 {
+    static float roundRetry;
     g_groundClock += dt;
+    if (g_dataIn && !g_roundOk && (roundRetry -= dt) <= 0.0f)
+    {
+        roundRetry = 0.5f;
+        EnsureRound(mod, "tick");
+    }
     if (LW_GROUND_ICON) hgi_set(mod, &g_groundGun, g_weapon, g_groundClock);
     if (g_bbDamage != 0) BackblastTick(mod, dt, user);
 }
@@ -434,6 +478,18 @@ static void ProjectilesReady(HfMod* mod, HfEvent event, void* user)
         hf->log(mod, "flak round %u: trail effect %016llx taken off", g_round, (unsigned long long)trail);
     }
     else hf->log(mod, "flak round %u: trail effect %016llx %s", g_round, (unsigned long long)trail, trail ? "kept" : "(none)");
+    /* 1.4.7: the sounds a round makes itself, as sound keys (game.dll+0x13A9830, +0x13AC1F0): +0xC8 the crack as it passes,
+     * +0xCC a ricochet, +0xD0 / +0xD4 its flight sound's start / stop, +0xDC another one +0xD8 seconds into the flight. No
+     * whoosh on the Leadwall: the flight ones go, on our own row only. */
+    uint32_t snd[6];
+    memcpy(snd, (uint8_t*)row + PS_SOUNDS, sizeof snd);
+    hf->log(mod, "flak round %u: sounds crack %08x, ricochet %08x, flight %08x / %08x, later %08x: %s", g_round, snd[0], snd[1], snd[2], snd[3], snd[5],
+        !snd[2] && !snd[3] && !snd[5] ? "no flight sound" : LW_ROUND_FLIGHT_SOUND ? "kept (config)" : "flight sound taken off");
+    if (!LW_ROUND_FLIGHT_SOUND)
+    {
+        snd[2] = snd[3] = snd[5] = 0;
+        memcpy((uint8_t*)row + PS_SOUNDS, snd, sizeof snd);
+    }
     /* 1.3.3 (playtest: smoke where the flak lands): round 68 has no explosion; the dust downrange is its 40 pellets'
      * impact puffs. Row +0xAC is 4 on this round, 1 on shotgun buckshot, 3 on rifle bullets, 7 on explosive rounds (a
      * row dump of every projectile): taken for the impact class. An experiment: our copy gets the buckshot's. Only when

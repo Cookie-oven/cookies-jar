@@ -54,9 +54,6 @@ static HfRef g_weapon, g_rack;
 static uint32_t g_stratagem;
 static uint32_t g_dmgDirect, g_dmgBlast, g_blast, g_round;
 static uint32_t g_dmgNone, g_carrier;                /* 0.4.7: the dropped drum's carrier round and its zero damage (AD_DRUM_REAL) */
-/* 0.4.7: a real dropped drum asked for (ad_drive.h, where the drum leaves the gun) and fired from Tick on the game thread.
- * state: 0 none, 1 asked, 2 fired (the held drum stays hidden), 3 refused (the held drum shows) */
-static struct { volatile LONG state; float pos[3], dir[3]; int tries; } g_drumDrop;
 static uint64_t g_payload[2];
 static HfEditorEntity g_editorEntities[2];
 static HfEntityDef g_weaponDef, g_rackDef;
@@ -928,6 +925,7 @@ static void SpeedSay(HfMod* mod, LARGE_INTEGER from)
 #include "ad_reload.h"
 #include "ad_ikgrip.h"
 #include "ad_probe.h"
+#include "ad_mates.h"
 /* the drum of the Auditor in your hands: its unit from its record, checked alive, then ad_drive.h */
 static void DrumTick(HfMod* mod, float dt)
 {
@@ -935,60 +933,67 @@ static void DrumTick(HfMod* mod, float dt)
     if (!AD_OWN_MODEL || gun == 0 || g_shared || g_unitOf == NULL || !AdDrumReady(mod, g_buildOk) || EntityOf(mod, gun, &ref) == 0 || ref == 0) return;
     uintptr_t u = (uintptr_t)g_unitOf(ref);
     if (u == 0 || !Rd(mod, u + 0x8u, &back, 4) || back != ref) return;
-    AdDrumTick(mod, gun, ref, u, dt);
+    g_seat[0].led.locked = g_ledLock.locked; g_seat[0].led.build = g_ledLock.build; g_seat[0].led.range = g_ledLock.range;
+    AdDrumTick(mod, &g_seat[0], gun, ref, u, AdRounds(mod, gun), dt);
 }
 /* 0.2.4 (play 12-16: "bullets lag behind in the drum while moving"): the poses go in every frame just before the world's scene
  * update (EXO-K's proven way) and the unit is updated again right after it, so the rounds move with the gun in the same frame */
-static void DrumApply(HfMod* mod, int after)
+static void DrumApply(HfMod* mod, uintptr_t world, int after)      /* world: the one whose scene is updated (0: any) */
 {
-    uint32_t back = 0;
-    if (!g_adOut.ready || g_unitOf == NULL || (uintptr_t)g_unitOf(g_adOut.ref) != g_adOut.unit || !Rd(mod, g_adOut.unit + 0x8u, &back, 4) || back != g_adOut.ref) return;
-    AdDrumSend(after);
+    if (g_unitOf == NULL) return;
+    for (int k = 0; k < AD_SEATS; k++)
+    {
+        AdSeat* s = &g_seat[k]; uint32_t back = 0;
+        if (!s->out.ready || (uintptr_t)g_unitOf(s->out.ref) != s->out.unit || !Rd(mod, s->out.unit + 0x8u, &back, 4) || back != s->out.ref) continue;
+        if (k > 0 && world != 0 && !g_mateAnyWorld && RlPtr(s->out.unit + 0x18u) != world) continue;      /* a teammate's: once a frame, with the world it stands in */
+        LARGE_INTEGER a, b; if (k > 0) QueryPerformanceCounter(&a);
+        AdDrumSend(s, after);
+        if (k > 0) { QueryPerformanceCounter(&b); g_mateCost += b.QuadPart - a.QuadPart; g_mateSends++; }
+    }
 }
 /* 0.4.7: fires the dropped drum's carrier round where the drum left the gun (AD_DRUM_REAL) */
 /* 0.4.9: the dropped drum as a unit of its own in the world (AD_DRUM_UNIT, config.h): spawned once, posed from here, parked between */
-static struct { uint32_t handle; uintptr_t world; int lying; } g_dd;
-static uintptr_t DdObject(HfMod* mod)
+static uintptr_t DdObject(HfMod* mod, const AdSeat* s)
 {
-    uint32_t back = 0; uintptr_t u = g_dd.handle && g_unitOf != NULL ? (uintptr_t)g_unitOf(g_dd.handle) : 0;
-    return u && Rd(mod, u + 8u, &back, 4) && back == g_dd.handle ? u : 0;
+    uint32_t back = 0; uintptr_t u = s->dd.handle && g_unitOf != NULL ? (uintptr_t)g_unitOf(s->dd.handle) : 0;
+    return u && Rd(mod, u + 8u, &back, 4) && back == s->dd.handle ? u : 0;
 }
-static void DrumUnitTick(HfMod* mod)
+static void DrumUnitTick(HfMod* mod, AdSeat* s)
 {
     static int lines; static LARGE_INTEGER hz;
     const HfApi* hf = HF_API(mod);
-    if (!AD_DRUM_UNIT || g_ad.state <= 0 || g_ad.world == NULL) return;
+    if (!AD_DRUM_UNIT || g_ad.state <= 0 || g_ad.world == NULL || (s->drop.state != 1 && !s->dd.lying)) return;
     uintptr_t world = g_ad.world();
     if (!hz.QuadPart) QueryPerformanceFrequency(&hz);
-    if (g_drumDrop.state == 1)
+    if (s->drop.state == 1)
     {
-        uintptr_t o = world && world == g_dd.world ? DdObject(mod) : 0;
+        uintptr_t o = world && world == s->dd.world ? DdObject(mod, s) : 0;
         uint64_t res = hf->resource_hash("cookie/auditor/drum_unit");
         if (!o && world)
         {
             HfFn_WorldSpawnUnit spawn = hf_fn_WorldSpawnUnit(mod);
             uint64_t none = 0; uint32_t h = 0;
-            float m[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, g_drumDrop.pos[0], g_drumDrop.pos[1], g_drumDrop.pos[2], 1};   /* rows x, y, z, then the position */
+            float m[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, s->drop.pos[0], s->drop.pos[1], s->drop.pos[2], 1};   /* rows x, y, z, then the position */
             void* u = spawn != NULL ? spawn((void*)world, &res, &none, m, 0, 0, 1, 0) : NULL;
             if (u != NULL) Rd(mod, (uintptr_t)u + 8u, &h, 4);
-            g_dd.handle = h; g_dd.world = world; o = DdObject(mod);
+            s->dd.handle = h; s->dd.world = world; o = DdObject(mod, s);
             if (lines++ < 20) hf->log(mod, "drum unit: %s (resource %016llX, handle %08x)", o ? "spawned" : spawn == NULL ? "no spawn function: the held drum shows" : "the engine made nothing: the held drum shows", (unsigned long long)res, h);
         }
-        g_dd.lying = o != 0;
-        InterlockedCompareExchange(&g_drumDrop.state, o ? 2 : 3, 1);
-        if (o && lines++ < 20) hf->log(mod, "drum unit: falls from %.2f %.2f %.2f (ground %.2f)", (double)g_drumDrop.pos[0], (double)g_drumDrop.pos[1], (double)g_drumDrop.pos[2], (double)g_ddMove.ground);
+        s->dd.lying = o != 0;
+        InterlockedCompareExchange(&s->drop.state, o ? 2 : 3, 1);
+        if (o && lines++ < 20) hf->log(mod, "drum unit: falls from %.2f %.2f %.2f (ground %.2f)", (double)s->drop.pos[0], (double)s->drop.pos[1], (double)s->drop.pos[2], (double)s->move.ground);
     }
-    if (!g_dd.lying) return;
-    uintptr_t o = world && world == g_dd.world ? DdObject(mod) : 0;
-    if (!o) { g_dd.lying = 0; if (lines++ < 20) hf->log(mod, "drum unit: gone with its world (mission over?)"); return; }
+    if (!s->dd.lying) return;
+    uintptr_t o = world && world == s->dd.world ? DdObject(mod, s) : 0;
+    if (!o) { s->dd.lying = 0; if (lines++ < 20) hf->log(mod, "drum unit: gone with its world (mission over?)"); return; }
     LARGE_INTEGER now; QueryPerformanceCounter(&now);
-    float u = (float)((double)(now.QuadPart - g_ddMove.at.QuadPart) / (double)hz.QuadPart), q[16];
+    float u = (float)((double)(now.QuadPart - s->move.at.QuadPart) / (double)hz.QuadPart), q[16];
     AdXf rest, wd, root;
     AdXfFromPose(kAdDrumRest, &rest);
-    if (!AdSpentWorld(u, &g_ddMove.gun0, g_ddMove.ground, &rest, &wd))
+    if (!AdSpentWorld(u, &s->move.gun0, s->move.ground, &rest, &wd))
     {   /* sunk: parked far under the map till the next reload */
         memset(&root, 0, sizeof root); root.R[0][0] = root.R[1][1] = root.R[2][2] = 1.0f;
-        root.t[0] = g_ddMove.gun0.t[0]; root.t[1] = g_ddMove.gun0.t[1]; root.t[2] = g_ddMove.gun0.t[2] - 500.0f; g_dd.lying = 0;
+        root.t[0] = s->move.gun0.t[0]; root.t[1] = s->move.gun0.t[1]; root.t[2] = s->move.gun0.t[2] - 500.0f; s->dd.lying = 0;
         if (lines++ < 20) hf->log(mod, "drum unit: has sunk away (parked till the next reload)");
     }
     else
@@ -997,20 +1002,20 @@ static void DrumUnitTick(HfMod* mod)
         for (int j = 0; j < 3; j++) for (int k = 0; k < 3; k++) root.t[j] += (kAdDrumPivot[k] - rest.t[k]) * wd.R[k][j];
     }
     AdXfToPose(&root, kAdDrumRest, q);
-    g_ad.pose(g_dd.handle, 0, q); g_ad.update(world, o);
+    g_ad.pose(s->dd.handle, 0, q); g_ad.update(world, o);
 }
-static void DrumDropTick(HfMod* mod)
+static void DrumDropTick(HfMod* mod, AdSeat* s)
 {
     static int lines;
-    if (AD_DRUM_UNIT) { DrumUnitTick(mod); return; }
-    if (!AD_DRUM_REAL || g_drumDrop.state != 1) return;
+    if (AD_DRUM_UNIT) { DrumUnitTick(mod, s); return; }
+    if (!AD_DRUM_REAL || s->drop.state != 1) return;
     const HfApi* hf = HF_API(mod);
-    int r = hf->size >= offsetof(HfApi, spawn_projectile) + sizeof(void*) && hf->spawn_projectile != NULL ? hf->spawn_projectile(mod, g_carrier, g_drumDrop.pos, g_drumDrop.dir) : 0;
-    if (r == (int)HF_ACT_WAITING && g_drumDrop.tries++ < 30) return;       /* its packages are loading: again next update (ad_drive.h gives up after AD_DRUM_REAL_WAIT) */
+    int r = hf->size >= offsetof(HfApi, spawn_projectile) + sizeof(void*) && hf->spawn_projectile != NULL ? hf->spawn_projectile(mod, g_carrier, s->drop.pos, s->drop.dir) : 0;
+    if (r == (int)HF_ACT_WAITING && s->drop.tries++ < 30) return;       /* its packages are loading: again next update (ad_drive.h gives up after AD_DRUM_REAL_WAIT) */
     LONG to = r == (int)HF_ACT_DONE || r == (int)HF_ACT_REQUESTED || r == (int)HF_ACT_QUEUED ? 2 : 3;
-    InterlockedCompareExchange(&g_drumDrop.state, to, 1);
+    InterlockedCompareExchange(&s->drop.state, to, 1);
     if (lines++ < 20) hf->log(mod, "drum: real drop %s (carrier %u at %.2f %.2f %.2f, answer %d after %d wait(s))%s", to == 2 ? "fired" : "refused", g_carrier,
-        (double)g_drumDrop.pos[0], (double)g_drumDrop.pos[1], (double)g_drumDrop.pos[2], r, g_drumDrop.tries, to == 2 ? "" : ": the held drum shows instead (a client, or not in a mission?)");
+        (double)s->drop.pos[0], (double)s->drop.pos[1], (double)s->drop.pos[2], r, s->drop.tries, to == 2 ? "" : ": the held drum shows instead (a client, or not in a mission?)");
 }
 static void Tick(HfMod* mod, float dt, void* user)
 {
@@ -1029,9 +1034,14 @@ static void Tick(HfMod* mod, float dt, void* user)
     DrumTick(mod, dt);
     /* 0.3.0 debug: the gun left your hands mid-drop (weapon switch): its last poses go out once more with the drop off, so the drum is not
      * left hidden on your back (g_mag is off by now: the scene hook saw no Auditor in your hands) */
-    if (!g_adOut.ready && g_adOut.dropped && g_adOut.ref && !g_mag.on) g_adOut.ready = 1;
-    { static uint32_t lastScenes; if (g_rl.scenes == lastScenes) DrumApply(mod, 1); lastScenes = g_rl.scenes; }   /* no scene hook running: the old route */
-    DrumDropTick(mod);
+    MatesTick(mod, dt);
+    for (int k = 0; k < AD_SEATS; k++)
+    {
+        AdSeat* s = &g_seat[k];
+        if (!s->out.ready && s->out.dropped && s->out.ref && !s->mag.on) { if (AdTaken(s)) s->out.dropped = 0; else s->out.ready = 1; }
+    }
+    { static uint32_t lastScenes; if (g_rl.scenes == lastScenes) DrumApply(mod, 0, 1); lastScenes = g_rl.scenes; }   /* no scene hook running: the old route */
+    for (int k = 0; k < AD_SEATS; k++) DrumDropTick(mod, &g_seat[k]);
     SpeedSay(mod, from);
     { LONG why = InterlockedExchange(&g_hudHidden, 0); if (why) HF_API(mod)->log(mod, "hud: lock marks hidden (%s)", why == 1 ? "the game is not in front" : "a menu is up: the mouse cursor shows"); }
 }
@@ -1380,7 +1390,7 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
         s.editor_like = HF_STRATAGEM_MG206_HEAVY_MACHINE_GUN; s.editor_entities = g_editorEntities;
         g_stratagem = hf->add_stratagem(mod, &s);
     }
-    hf->log(mod, "MG-93 Auditor 0.6.3 (own model %s, drum %s): weapon %016llx, rack %016llx, stratagem type %u (0: not added, code " AD_CODE "); round %u, blast %u, damage %u / %u; game build %s",
+    hf->log(mod, "MG-93 Auditor 0.6.4 (own model %s, drum %s): weapon %016llx, rack %016llx, stratagem type %u (0: not added, code " AD_CODE "); round %u, blast %u, damage %u / %u; game build %s",
         AD_OWN_MODEL ? "on" : "off", AD_DRUM ? "on" : "off", (unsigned long long)g_weapon, (unsigned long long)g_rack, g_stratagem, g_round, g_blast, g_dmgDirect, g_dmgBlast,
         g_buildOk ? "as expected: rounds are steered" : "NOT " AD_GAME_BUILD ": nothing is steered, the rounds fly straight");
     if (g_stratagem == 0) return 1;
@@ -1395,6 +1405,7 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
     hf->log(mod, "safety: %s", hf_on_damage_pre(mod, OnDamagePre, NULL, 0) == 0 ? "our blasts spare you" : "NOT on: our blasts hurt you");
     hf->log(mod, "camera hook: %s", hf_hook_CameraWorldToScreen(mod, W2SHook, &g_w2sNext, 0) == 0 ? "asked for" : "refused: no lock");
     RlRegister(mod, g_buildOk);
+    NetInit(mod);
     /* 0.3.1: the first-person grip registers once the entities are ready (see EntitiesReady): at init the game's code is still packed */
     if (hf->on_game_thread(mod, Tick, NULL) == 0) hf->log(mod, "no game-thread hook: no lock, nothing steered");
     else HudRegister(mod);

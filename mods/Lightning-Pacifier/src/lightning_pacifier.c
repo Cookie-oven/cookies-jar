@@ -1,32 +1,24 @@
-/* Lightning Pacifier (cookie.lightning-pacifier) 0.3.0, HellForge SDK 16. 2026-11-18.
- *
- * Our Lua mod Lightning Pacifier 0.20 "Shock rounds", rebuilt:
- *   - an ammo switch in the reload menu (WeaponData.weapon_function_left = 8, ProgrammableAmmo, proven live in Lua 0.17):
+/* Lightning Pacifier (cookie.lightning-pacifier) 0.5.0, HellForge SDK 17. 2026-12-26.
+ *   - an ammo switch in the reload menu (WeaponData.weapon_function_left = 8, ProgrammableAmmo):
  *       STANDARD  our copy of the Pacifier round 98 (label STANDARD, single-fire glyph)
- *       ARC       our copy of 98 whose hits set off OUR zap explosion, armed from LP_ARMING_METERS (label ARC, ammo_stun)
+ *       ARC       our copy of 98 whose hits set off our zap: a small blast, and bolts that jump from enemy to enemy
  *   - 275 rpm and 66/12 bullets: ../hellforge-stats.json.
- *
- * 0.3.0: the ARC round no longer sets off the De-Escalator's explosion 41 itself (0.2.x did: full De-Escalator arcs
- * whenever the live cut missed them, which the playtest logs show it mostly did). It sets off a private copy of 41 made
- * through Explosives Library (hade.explosives-library, ElFind/register_explosion): own row, own damage row (a weak copy
- * of the arc row 201), smaller radii; see config.h. Row 41 and the De-Escalator's damage rows stay stock.
- * The copy keeps 41's arc type 15 (an explosion's arc type, the arc's damage row and its arc count are fields neither
- * the SDK nor EL can set), so the arcs of OUR explosion are still cut down live (HF_ON_DAMAGE_PRE): its first LP_ARCS arc
- * hits deal LP_ARC_SCALE, the rest none. They are now found by our explosion's own type and its owner, not by guessing
- * from De-Escalator/Pacifier entity lists, and enemy hits (melee near a blast) are no longer touched.
- *
- * Raw writes go only into this mod's OWN rows (projectile_row, damage_row; the SDK allows it). Offsets/ids: our Lua
- * mod's verified layout for the same game.dll (SHA-256 2E2C3B7C..., = build 25480438). */
-#include <math.h>
+ * 0.5.0: the zap, its arc and both damages are HellForge's own new types (add_explosion, add_arc, add_damage), so the
+ * lightning is back at our own numbers (config.h) and Explosives Library is no longer needed. The De-Escalator's rows are
+ * only copied, never written. An arc's hits do not pass HF_ON_DAMAGE_PRE (0.4.0's log), so what they do to a Helldiver is the
+ * arc's own small damage: hence LP_ARMING_METERS > LP_ARC_RANGE.
+ * Raw writes go only into this mod's OWN rows, each checked first to be the row we expect. */
+#include <stddef.h>
 #include <string.h>
 #include "hellforge_mod.h"
-#include "explosives_library.h"
+#include "hellforge_components.h"
 #include "config.h"
 #include "teammates.h"
 
-#define LP_VERSION "0.4.0"
+#define LP_VERSION "0.5.0"
 #define EXPLOSION_DEESCALATOR_IMPACT 41u
-#define PACKAGE_DEESCALATOR_IMPACT 0x4FEE9CC13C0B4CECull /* explosion 41's package (mappings/references.json) */
+#define ARC_DEESCALATOR 15u
+#define ARC_BURST 0x60u        /* ArcSettings: how many arcs one burst lets off (our Lua mod's verified layout; stock 15: 10) */
 #define DAMAGE_DEESCALATOR_ARC 201u                      /* the De-Escalator's arc row: electric, stun status 37 */
 #define FUNCTION_PROGRAMMABLE_AMMO 8u
 #define PS_NAME_TEXT 0x04u
@@ -46,34 +38,49 @@
 #define KIND_EXPLOSION 4u
 #define MAX_BLASTS 32
 
-static uint32_t g_normal, g_lightning, g_zapDamage, g_explosion;
-static int g_rowsReady, g_zapReady, g_elMissingSaid, g_stopped;
-static float g_retry, g_waited;
+static uint32_t g_normal, g_lightning, g_zapDamage, g_arcDamage, g_arc, g_explosion;
 static HfSet g_set[4];
 static HfEditDef g_edit;
-static struct { float pos[3]; float t; uint32_t source, owner; int hits; } blasts[MAX_BLASTS];
+static struct { float pos[3]; float t; uint32_t source, owner; } blasts[MAX_BLASTS];
 static int blastNext;
 static float now;
-static float g_arcScale = LP_ARC_SCALE;
-static int diagLeft, stat[5]; /* arcs scaled, arcs cancelled, zap hits, small hits left alone, blasts */
+static int diagLeft, stat[4]; /* zaps, zap hits, arc hits seen, hits on Helldivers cut */
 
 static void PutU32(uint8_t* r, uint32_t o, uint32_t v) { memcpy(r + o, &v, 4); }
 static void PutU64(uint8_t* r, uint32_t o, uint64_t v) { memcpy(r + o, &v, 8); }
 static void PutF32(uint8_t* r, uint32_t o, float v) { memcpy(r + o, &v, 4); }
 
-/* Our zap's damage row: the copy of row 201 add_damage made, set to config.h's numbers (status 1 = stun stays). */
-static int ConfigureZap(const HfApi* hf)
+/* One of our damage rows: the copy of row 201 add_damage made, set to config.h's numbers (status 1 = stun stays). */
+static int ConfigureDamage(const HfApi* hf, uint32_t id, int standard, int durable, int ap)
 {
-    HfDamageInfo* z = (HfDamageInfo*)hf->damage_row(g_zapDamage);
-    if (z == NULL || z->id != g_zapDamage) return 0;
-    z->standard_damage = LP_ZAP_STANDARD;
-    z->durable_damage = LP_ZAP_DURABLE;
-    for (int i = 0; i < 3; i++) z->armor_penetration[i] = LP_ZAP_AP;
+    HfDamageInfo* z = (HfDamageInfo*)hf->damage_row(id);
+    if (z == NULL || z->id != id) return 0;
+    z->standard_damage = standard;
+    z->durable_damage = durable;
+    for (int i = 0; i < 3; i++) z->armor_penetration[i] = ap;
     z->armor_penetration[3] = 0;
-    z->demolition = LP_ZAP_DEMOLITION;
-    z->stagger = LP_ZAP_STAGGER;
-    z->push_force = LP_ZAP_PUSH;
-    if (z->status_1_type != 0) z->status_1_strength = LP_ZAP_STUN;
+    z->demolition = LP_DEMOLITION;
+    z->stagger = LP_STAGGER;
+    z->push_force = LP_PUSH;
+    if (z->status_1_type != 0) z->status_1_strength = LP_STUN;
+    return 1;
+}
+/* Our arc's row, written only when it still looks like the De-Escalator's arc we copied. Otherwise the zap gets no arcs at
+ * all: a whole De-Escalator burst on every bullet is far too strong. */
+static int ConfigureArc(HfMod* mod)
+{
+    const HfApi* hf = HF_API(mod);
+    uint8_t* r = (uint8_t*)hf->arc_row(g_arc);
+    HfArcSettings* a = (HfArcSettings*)r;
+    uint32_t type = 0, burst = 0;
+    if (r == NULL) { hf->log(mod, "arc %u has no row", g_arc); return 0; }
+    memcpy(&type, r, 4); memcpy(&burst, r + ARC_BURST, 4);
+    hf->log(mod, "arc %u as copied: range %.1f m, chain %u, split %u, %u a burst, damage %u", type, (double)a->range, a->chain_count, a->max_split, burst, a->damage);
+    if (type != g_arc || a->damage != g_arcDamage || burst == 0 || burst > 64 || !(a->range > 0.5f && a->range < 200.0f) || a->chain_count > 64) return 0;
+    burst = LP_ARCS;
+    a->range = LP_ARC_RANGE;
+    a->chain_count = LP_ARC_CHAIN;
+    memcpy(r + ARC_BURST, &burst, 4);
     return 1;
 }
 
@@ -91,15 +98,15 @@ static void ProjectilesReady(HfMod* mod, HfEvent event, void* user)
     uint64_t icon = LP_ARC_ICON_OWN ? hf->resource_hash(LP_ARC_ICON) : ICON_AMMO_STUN;
     PutU64(l, PS_ICON, icon != 0 ? icon : ICON_AMMO_STUN);
     PutF32(l, PS_ARMING, LP_ARMING_METERS);
-    lp->impact_explosion = g_explosion; /* 0 until Explosives Library gives us our zap (a reload keeps ours) */
     hf->log(mod, "ARC round %u: label ARC, icon %016llx (%s), arming %.1f m", g_lightning, (unsigned long long)(icon != 0 ? icon : ICON_AMMO_STUN),
         LP_ARC_ICON_OWN ? LP_ARC_ICON : "ammo_stun", (double)LP_ARMING_METERS);
-    g_zapReady = ConfigureZap(hf);
-    if (g_zapReady)
-        hf->log(mod, "zap damage %u (copy of %u): %d/%d, AP %d, demolition %d, stagger %d, push %d, stun %.2f", g_zapDamage,
-            DAMAGE_DEESCALATOR_ARC, LP_ZAP_STANDARD, LP_ZAP_DURABLE, LP_ZAP_AP, LP_ZAP_DEMOLITION, LP_ZAP_STAGGER, LP_ZAP_PUSH,
-            (double)LP_ZAP_STUN);
-    else hf->log(mod, "zap damage %u has no row: the ARC round gets no zap", g_zapDamage);
+    int zap = g_explosion != 0 && hf->explosion_row(g_explosion) != 0 && ConfigureDamage(hf, g_zapDamage, LP_ZAP_STANDARD, LP_ZAP_DURABLE, LP_ZAP_AP);
+    int arc = zap && ConfigureDamage(hf, g_arcDamage, LP_ARC_STANDARD, LP_ARC_DURABLE, LP_ARC_AP) && ConfigureArc(mod);
+    if (!arc) g_explosion = 0;
+    lp->impact_explosion = g_explosion;
+    if (arc) hf->log(mod, "ARC zap: explosion %u, %d/%d within %.1f m; arc %u: %d bolts, %d enemies each, %.1f m a jump, %d/%d", g_explosion, LP_ZAP_STANDARD, LP_ZAP_DURABLE,
+        (double)LP_ZAP_OUTER, g_arc, LP_ARCS, LP_ARC_CHAIN, (double)LP_ARC_RANGE, LP_ARC_STANDARD, LP_ARC_DURABLE);
+    else hf->log(mod, "the zap or its arc is not as expected: ARC rounds fire plain bullets");
     if (g_normal != 0)
     {
         HfProjectileSettings* np = (HfProjectileSettings*)hf->projectile_row(g_normal);
@@ -112,61 +119,9 @@ static void ProjectilesReady(HfMod* mod, HfEvent event, void* user)
             hf->log(mod, "STANDARD round %u: label STANDARD, icon firemode_single", g_normal);
         }
     }
-    g_rowsReady = 1;
-    g_retry = 0;
 }
 
-/* Game thread: registers our zap with Explosives Library (it may need a few tries) and points the ARC round at it. */
-static void Tick(HfMod* mod, float dt, void* user)
-{
-    (void)user;
-    now += dt;
-    if (!g_rowsReady || !g_zapReady || g_explosion != 0 || g_stopped) return;
-    g_retry -= dt;
-    g_waited += dt;
-    if (g_retry > 0) return;
-    g_retry = 1.0f;
-    const HfApi* hf = HF_API(mod);
-    const ElApi* el = ElFind();
-    if (el == NULL)
-    {
-        if (g_waited >= LP_EL_WAIT && !g_elMissingSaid)
-        {
-            g_elMissingSaid = 1;
-            hf->log(mod, "Explosives Library (hade.explosives-library) not found: ARC rounds fire plain bullets until it loads");
-        }
-        return;
-    }
-    ElExplosion zap;
-    memset(&zap, 0, sizeof zap);
-    zap.size = sizeof zap;
-    zap.base = EXPLOSION_DEESCALATOR_IMPACT;
-    zap.damage = g_zapDamage;
-    zap.flags = EL_RADII | (LP_ZAP_ARCS ? 0 : EL_NO_ARC);
-    zap.name = "cookie/lightning_pacifier/arc_zap";
-    zap.package = PACKAGE_DEESCALATOR_IMPACT;
-    zap.inner_radius = LP_ZAP_INNER;
-    zap.outer_radius = LP_ZAP_OUTER;
-    zap.shockwave_radius = LP_ZAP_SHOCKWAVE;
-    uint32_t id = el->register_explosion(&zap);
-    if (id == 0)
-    {
-        if (g_waited >= LP_EL_WAIT && !g_elMissingSaid)
-        {
-            g_elMissingSaid = 1;
-            hf->log(mod, "Explosives Library refuses our zap so far (status: %s); still trying, ARC rounds fire plain bullets",
-                el->status ? el->status() : "?");
-        }
-        return;
-    }
-    HfProjectileSettings* lp = (HfProjectileSettings*)hf->projectile_row(g_lightning);
-    if (lp == NULL || lp->type != g_lightning) { g_stopped = 1; hf->log(mod, "ARC round %u lost its row: no zap", g_lightning); return; }
-    g_explosion = id;
-    lp->impact_explosion = id;
-    hf->log(mod, "ARC zap: explosion %u (private copy of %u), radii %.1f/%.1f/%.1f m, damage %u; arcs %d x %.2f", id,
-        EXPLOSION_DEESCALATOR_IMPACT, (double)LP_ZAP_INNER, (double)LP_ZAP_OUTER, (double)LP_ZAP_SHOCKWAVE, g_zapDamage,
-        LP_ARCS, (double)LP_ARC_SCALE);
-}
+static void Tick(HfMod* mod, float dt, void* user) { (void)mod; (void)user; now += dt; }
 
 static void Explosion(HfMod* mod, const HfEventInfo* e, void* u)
 {
@@ -177,8 +132,7 @@ static void Explosion(HfMod* mod, const HfEventInfo* e, void* u)
     blasts[i].t = now > 0 ? now : 1e-6f;
     blasts[i].source = x->source;
     blasts[i].owner = x->owner;
-    blasts[i].hits = 0;
-    stat[4]++;
+    stat[0]++;
 }
 
 /* Who dealt a hit: its dealer and owner as entities (NONE: not known here). */
@@ -232,21 +186,13 @@ static void DamagePre(HfMod* mod, const HfEventInfo* e, void* u)
     int mine;
     int b = NearestBlast(d->position, dealer, owner, &mine);
     if (b < 0) return;
-    /* our zap's own blast: kind 4 and no more than its row deals. Anything else ours of arc size is an arc. */
-    int zap = mine && d->kind == KIND_EXPLOSION && d->amount <= LP_ZAP_STANDARD;
-    int arc = mine && !zap && d->element == LP_ARC_ELEMENT && d->amount >= LP_ARC_MIN_AMOUNT;
-    /* the shooter caught in their own zap or its arcs: no damage (config.h LP_NO_SELF_DAMAGE) */
-    /* 0.3.5, after a review: an explosion-kind hit only counts as the zap's when it is no bigger than the zap can deal
-     * (a grenade or a barrel beside it is left alone); "its own shooter" is also a hit whose owner is the Helldiver
-     * it lands on, so it does not hang on what kind of id an explosion's owner is; Helldivers come from teammates.h
-     * (the avatar entity, not HF_ON_PLAYER_SPAWN's player entity). */
-    int ourKind = (d->kind == KIND_EXPLOSION && d->amount <= LP_ZAP_STANDARD) || d->element == LP_ARC_ELEMENT;
+    /* our zap's own blast: kind 4 and no more than its row deals. Arcs are not expected here (see the top); if they ever come, they
+     * already deal our own numbers. "Its own shooter" is also a hit whose owner is the Helldiver it lands on (teammates.h). */
+    int zap = d->kind == KIND_EXPLOSION && d->amount <= LP_ZAP_STANDARD, arc = d->element == LP_ARC_ELEMENT && d->amount <= LP_ARC_STANDARD;
     int ownHit = owner != NONE && owner == d->target && TmIs(d->target);
-    int self = LP_NO_SELF_DAMAGE && ourKind && ((mine && blasts[b].owner != 0 && d->target == blasts[b].owner) || ownHit);
-    /* 0.3.3: another Helldiver (teammates.h) caught in it takes LP_TEAMMATE_SHARE, using none of the zap's arcs */
-    int mate = LP_NO_SELF_DAMAGE && mine && !self && ourKind && TmIs(d->target);
-    const char* verdict = self ? "hit its own shooter: CANCELLED" : mate ? "hit a teammate: SHARE" : zap ? "zap (left)" : !mine ? "not ours (left)" : d->element != LP_ARC_ELEMENT ? "not an arc (left)" : !arc ? "small (left)"
-        : blasts[b].hits >= LP_ARCS ? "arc CANCELLED" : "arc SCALED";
+    int self = LP_NO_SELF_DAMAGE && (zap || arc) && ((mine && blasts[b].owner != 0 && d->target == blasts[b].owner) || (mine && ownHit));
+    int mate = LP_NO_SELF_DAMAGE && mine && !self && (zap || arc) && TmIs(d->target);
+    const char* verdict = self ? "hit its own shooter: CANCELLED" : mate ? "hit a teammate: SHARE" : !mine ? "not ours (left)" : zap ? "zap" : arc ? "arc" : "something else (left)";
     if (diagLeft > 0)
     {
         diagLeft--;
@@ -254,41 +200,15 @@ static void DamagePre(HfMod* mod, const HfEventInfo* e, void* u)
             d->target, TmIs(d->target), d->kind, d->element, d->amount, d->dealer, dealer, d->owner, owner, b, blasts[b].source,
             blasts[b].owner, TmIs(blasts[b].owner), TmCount(), verdict);
     }
-    if (self) { pre->cancel = 1; return; }
+    if (self) { pre->cancel = 1; stat[3]++; return; }
     if (mate)
     {
         int32_t share = TmShare(d->amount, LP_TEAMMATE_SHARE);
         if (share == 0) pre->cancel = 1; else d->amount = share;
+        stat[3]++;
         return;
     }
-    if (!mine) return;
-    if (zap) { stat[2]++; return; }
-    if (!arc) { stat[3]++; return; }
-    if (blasts[b].hits >= LP_ARCS) { pre->cancel = 1; stat[1]++; return; }
-    blasts[b].hits++;
-    int32_t amount = (int32_t)lroundf((float)d->amount * g_arcScale);
-    d->amount = amount < 1 ? 1 : amount;
-    stat[0]++;
-}
-
-/* 0.3.4: our arcs deal LP_ARC_STANDARD whatever the De-Escalator's arc row 201 says now (SSEO-Tuning buffs it; a
- * later change to it must not change the Pacifier). The row is read live at each mission start and the multiplier
- * worked out from it; standard and durable keep the row's own ratio. Not readable: LP_ARC_SCALE as before. */
-static void SetArcScale(HfMod* mod)
-{
-    const HfApi* hf = HF_API(mod);
-    HfField standard = HF_FIELD(DamageInfo, standard_damage);
-    HfLiveValue v;
-    memset(&v, 0, sizeof v);
-    if (hf->get_live == NULL || !hf->get_live(mod, DAMAGE_DEESCALATOR_ARC, &standard, &v) || v.now.number < 1.0)
-    {
-        g_arcScale = LP_ARC_SCALE;
-        hf->log(mod, "arcs: row %u not readable, multiplier %.2f as configured", DAMAGE_DEESCALATOR_ARC, (double)g_arcScale);
-        return;
-    }
-    g_arcScale = (float)LP_ARC_STANDARD / (float)v.now.number;
-    hf->log(mod, "arcs: the De-Escalator's arc row %u deals %d now; ours deal %d (x%.3f)", DAMAGE_DEESCALATOR_ARC,
-        (int)v.now.number, LP_ARC_STANDARD, (double)g_arcScale);
+    if (mine && zap) stat[1]++; else if (mine && arc) stat[2]++;
 }
 
 static void MissionStart(HfMod* mod, const HfEventInfo* e, void* u)
@@ -297,28 +217,47 @@ static void MissionStart(HfMod* mod, const HfEventInfo* e, void* u)
     memset(blasts, 0, sizeof blasts);
     memset(stat, 0, sizeof stat);
     diagLeft = LP_DIAG ? 24 : 0;
-    SetArcScale(mod);
-    HF_API(mod)->log(mod, "mission: ARC zap explosion %u (%s); arcs %d per hit at %d damage", g_explosion,
-        g_explosion ? "ready" : "NOT ready: plain bullets", LP_ARCS, LP_ARC_STANDARD);
+    HF_API(mod)->log(mod, "mission: ARC zap explosion %u (%s)", g_explosion, g_explosion ? "ready" : "NOT ready: plain bullets");
 }
 
 static void MissionEnd(HfMod* mod, const HfEventInfo* e, void* u)
 {
     TmClear();
     (void)e; (void)u;
-    HF_API(mod)->log(mod, "mission end: zaps %d; arcs scaled %d, cancelled %d; zap hits %d; small hits left %d",
-        stat[4], stat[0], stat[1], stat[2], stat[3]);
+    HF_API(mod)->log(mod, "mission end: zaps %d; zap hits %d; arc hits seen %d; hits on Helldivers cut %d", stat[0], stat[1], stat[2], stat[3]);
 }
 
 HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
 {
-    if (hf->version < 16) return 1;
+    if (hf->version < 17 || hf->size < offsetof(HfApi, arc_row) + sizeof hf->arc_row || hf->add_explosion == NULL || hf->add_arc == NULL)
+    {
+        hf->log(mod, "this HellForge cannot add explosions and arcs (it needs SDK 17): the Pacifier stays as it is");
+        return 1;
+    }
 
     HfDamage zapDamage = {sizeof zapDamage};
     zapDamage.base = DAMAGE_DEESCALATOR_ARC;
     zapDamage.name = "cookie/lightning_pacifier/arc_zap";
     g_zapDamage = hf->add_damage(mod, &zapDamage);
-    if (g_zapDamage == 0) hf->log(mod, "the zap damage was not added: %s (ARC rounds fire plain bullets)", hf->last_log(mod));
+    HfDamage arcDamage = {sizeof arcDamage};
+    arcDamage.base = DAMAGE_DEESCALATOR_ARC;
+    arcDamage.name = "cookie/lightning_pacifier/arc_jump";
+    g_arcDamage = hf->add_damage(mod, &arcDamage);
+    HfArc arc = {sizeof arc};
+    arc.base = ARC_DEESCALATOR;
+    arc.name = "cookie/lightning_pacifier/arc";
+    arc.damage = g_arcDamage;
+    if (g_arcDamage != 0) g_arc = hf->add_arc(mod, &arc);
+    HfExplosion blast = {sizeof blast};
+    blast.base = EXPLOSION_DEESCALATOR_IMPACT;
+    blast.name = "cookie/lightning_pacifier/zap";
+    blast.damage = g_zapDamage;
+    blast.inner_radius = LP_ZAP_INNER;
+    blast.outer_radius = LP_ZAP_OUTER;
+    blast.shockwave_radius = LP_ZAP_SHOCKWAVE;
+    blast.arc = g_arc;
+    if (g_zapDamage != 0 && g_arc != 0) g_explosion = hf->add_explosion(mod, &blast);
+    if (g_explosion == 0) hf->log(mod, "the zap was not added: %s (ARC rounds fire plain bullets)", hf->last_log(mod));
 
     HfProjectile lightning = {sizeof lightning};
     lightning.base = HF_PROJECTILE_AR32_PACIFIER;
@@ -352,12 +291,9 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
     hf->subscribe(mod, HF_ON_HEAL, TmHealed, NULL, 0);
     if (hf_on_game_thread(mod, Tick, NULL) != 0)
     {
-        hf->log(mod, "no game-thread tick: the zap cannot be registered, ARC rounds fire plain bullets");
-        g_stopped = 1;
+        hf->log(mod, "no game-thread tick: zaps are not matched to their shooter");
     }
-    hf->log(mod, "Lightning Pacifier " LP_VERSION ": STANDARD round %u, ARC round %u (armed %.0f m), zap damage %u; "
-        "zap = private copy of explosion %u via Explosives Library (radii %.1f/%.1f/%.1f, %d/%d); arcs %d x %.2f",
-        g_normal, g_lightning, (double)LP_ARMING_METERS, g_zapDamage, EXPLOSION_DEESCALATOR_IMPACT, (double)LP_ZAP_INNER,
-        (double)LP_ZAP_OUTER, (double)LP_ZAP_SHOCKWAVE, LP_ZAP_STANDARD, LP_ZAP_DURABLE, LP_ARCS, (double)LP_ARC_SCALE);
+    hf->log(mod, "Lightning Pacifier " LP_VERSION ": STANDARD round %u, ARC round %u (armed %.1f m), zap damage %u, arc damage %u, arc %u, explosion %u",
+        g_normal, g_lightning, (double)LP_ARMING_METERS, g_zapDamage, g_arcDamage, g_arc, g_explosion);
     return 0;
 }

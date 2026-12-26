@@ -14,7 +14,7 @@
  * nodes and one update_unit, in the engine's render step. Digits only on a change, a new unit, and every DS_RESEND frames.
  * The game thread names the pack on your back, the pointer in your hand and what they show (one word each) and the laser (a small
  * sequence-locked record); the render step stands still when it has heard nothing for DS_BEAT_MS (loading, the mod unloading).
- * Teammates' packs keep their ghost bars and shut lids. */
+ * 1.1.0: a teammate's pack shows its count and its lids too (seats 2..4, from ms_mates.h); their pointer keeps its dim bars. */
 #ifndef MS_DISPLAY_H
 #define MS_DISPLAY_H
 #include "ms_pack_digits.h"
@@ -51,12 +51,13 @@ typedef uint32_t (*DsNodeFn)(uint32_t unit, uint32_t name);
 typedef void (*DsStepFn)(void* app);
 static struct { int state; DsPoseFn pose; DsUpdateFn update; DsWorldFn world; DsHasFn has; DsNodeFn node; DsStepFn step; HfFn_UnitFromHandle unitOf; HfFn_EntityDescriptor desc; LARGE_INTEGER freq, last; } g_ds;
 /* game thread -> render step: bits 63-32 the entity (0 none), 15-0 what it shows + 1 (0: nothing yet) */
-static volatile LONG64 g_dsWord[2], g_dsBeat;
+#define DS_SEATS 5                           /* 0 your pack, 1 the pointer in your hand, 2..4 teammates' packs */
+static volatile LONG64 g_dsWord[DS_SEATS], g_dsBeat;
 static volatile LONG g_dsLive;
 /* the laser: written by the game thread between two increments of seq (odd = being written) */
 static volatile struct { LONG seq; LONG on; float p[3]; } g_dsLaser;
 typedef struct { uint32_t ent, ref; int shown, still, wait, tries, bad, lids, beam; float lid[MS_PACK_LIDS]; int lidSent; } DsUnit;
-static DsUnit g_dsU[2];
+static DsUnit g_dsU[DS_SEATS];
 static volatile LONG g_dsLines;
 #define DS_LOG(...) do { if (InterlockedIncrement(&g_dsLines) <= 300) HF_API(g_mod)->log(g_mod, __VA_ARGS__); } while (0)
 static const char* const kDsWhat[2] = {"pack", "pointer"};
@@ -186,9 +187,10 @@ static void DsFrame(void)
     g_ds.last = now; if (!(dt >= 0 && dt < 0.25f)) dt = 0.25f;
     if (!g_dsLive) { memset(g_dsU, 0, sizeof g_dsU); return; }      /* no mission: touch nothing, forget all */
     if ((LONG64)GetTickCount64() - g_dsBeat > DS_BEAT_MS) return;
-    for (int which = 0; which < 2; which++)
+    for (int seat = 0; seat < DS_SEATS; seat++)
     {
-        LONG64 w = g_dsWord[which]; uint32_t ent = (uint32_t)((uint64_t)w >> 32); int code = (int)(w & 0xFFFF) - 1; DsUnit* u = &g_dsU[which];
+        const int which = seat == 1;                                 /* what it is: 0 a pack, 1 the pointer */
+        LONG64 w = g_dsWord[seat]; uint32_t ent = (uint32_t)((uint64_t)w >> 32); int code = (int)(w & 0xFFFF) - 1; DsUnit* u = &g_dsU[seat];
         if (ent != u->ent)
         {
             /* the pointer leaves the hand (holstered, dropped): its beam goes first, if its unit still answers */
@@ -270,6 +272,12 @@ static void DsShare(uint32_t pack, int packCount, uint32_t pointer, int ptrCount
     InterlockedExchange64(&g_dsWord[1], pointer ? (LONG64)((uint64_t)pointer << 32 | (uint64_t)(qc * 2 + (mode == 1) + 1)) : 0);
     InterlockedExchange64(&g_dsBeat, (LONG64)GetTickCount64()); InterlockedExchange(&g_dsLive, 1);
 }
+/* game thread: a teammate's pack (0..2) and its count (DS_UNKNOWN: "--"); pack 0: none */
+static void DsShareMate(int i, uint32_t pack, int count)
+{
+    int c = count < 0 || count >= DS_UNKNOWN ? DS_UNKNOWN : count;
+    if (i >= 0 && i < DS_SEATS - 2) InterlockedExchange64(&g_dsWord[2 + i], pack ? (LONG64)((uint64_t)pack << 32 | (uint64_t)(c + 1)) : 0);
+}
 /* game thread: the laser of the pointer in hand (on, and the point it marks) */
 static void DsShareLaser(int on, const float p[3])
 {
@@ -277,5 +285,5 @@ static void DsShareLaser(int on, const float p[3])
     g_dsLaser.on = on && p != NULL; if (on && p != NULL) { g_dsLaser.p[0] = p[0]; g_dsLaser.p[1] = p[1]; g_dsLaser.p[2] = p[2]; }
     InterlockedIncrement(&g_dsLaser.seq);
 }
-static void DsOff(void) { InterlockedExchange(&g_dsLive, 0); InterlockedExchange64(&g_dsWord[0], 0); InterlockedExchange64(&g_dsWord[1], 0); DsShareLaser(0, NULL); }
+static void DsOff(void) { InterlockedExchange(&g_dsLive, 0); for (int i = 0; i < DS_SEATS; i++) InterlockedExchange64(&g_dsWord[i], 0); DsShareLaser(0, NULL); }
 #endif

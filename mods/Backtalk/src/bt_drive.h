@@ -6,8 +6,8 @@
  * and the target's (bt_eyes.h), to aim (bt_aim.h).
  *   game thread   BtTell: which pack is on your back, switched on or off, its rounds (the InterlockedExchange'd g_bt* words)
  *                 bt_fire.h: the rounds leave on this thread
- *   render step   BtFrame: the clock and the poses. Up to BT_PACKS packs: the one on your back, and ones folding after a drop,
- *                 a swap or a death; a pack is let go once it is folded and off your back. */
+ *   render step   BtFrame: the clock and the poses. Up to BT_PACKS packs: the one on your back, your teammates' (bt_mates.h), and ones
+ *                 folding after a drop, a swap or a death; a pack is let go once it is folded and off everybody's back. */
 #ifndef BT_DRIVE_H
 #define BT_DRIVE_H
 #include "bt_aim.h"
@@ -26,11 +26,12 @@
 #define UNIT_COUNT 0x4F8u                   /* Unit.num_scene_graph_items */
 #define BT_PARENT 13                        /* the pack's node all of ours hang on */
 
-#define BT_PACKS 3
+#define BT_PACKS 8                          /* yours, three teammates', and ones still folding */
 #define BT_MISS_FRAMES 60                   /* a pack whose unit does not read this many frames in a row is let go */
 #define BT_DT_MAX 0.1f                      /* a hitch slows the arm, it never skips ahead */
 #define BT_BARS 42                          /* 3 digits x 7 bars x amber / red */
 #define BT_GONE 0.001f                      /* a dark bar's size */
+#define BT_TRIES 5                          /* a unit without our nodes is looked at this often, 120 frames apart: it may still be loading */
 #define BT_RESEND 120                       /* standing still: the same poses again every so many frames */
 
 typedef void (*BtPoseFn)(uint32_t unit, int32_t node, const float* pose);
@@ -49,6 +50,7 @@ static struct
     uintptr_t codeLo, codeHi;               /* helldivers2.exe, where the engine's functions are */
     LARGE_INTEGER qpf, last;
 } g_bt;
+static volatile LONG g_btStage;             /* render step -> game thread: the pack on your back: 0 not driven, else its stage + 1 */
 static volatile LONG g_btLive, g_btPack, g_btOn, g_btOut, g_btRounds = -1;       /* in a mission; the pack on your back (0 none); switched on; on and nothing keeps it folded; its rounds (-1 unknown) */
 
 typedef struct { uint32_t ent; float was[3], vel[3], pack[3], run[3]; int have; } BtLead;       /* how fast the target and you move */
@@ -59,13 +61,14 @@ typedef struct
     BtAimer aim; uint32_t saw; float since; int said;       /* bt_aim.h; the target it turns to, for how long, whether it is told */
     BtLead lead; LONG shots; float ago;     /* bt_fire.h; the rounds seen fired, and how long ago the last one was */
     BtClock clock; int told;                /* the stage last logged */
+    int mate;                               /* on a teammate's back when last driven */
     int shown;                              /* the number on the display x 2 + red; -1 not set yet */
     unsigned sends;
 } BtPack;
 static BtPack g_btPacks[BT_PACKS];
-static uint32_t g_btBad;                    /* a unit that is not ours, said once */
+static uint32_t g_btBad, g_btBadLast; static int g_btBadWait, g_btBadTries;      /* a unit without our nodes (0: may be looked at again), the last such one, until when it is left alone, how often it was looked at */
 static int g_btLines, g_aimLines;
-#define BT_LOG(...) do { if (g_btLines < 120) { g_btLines++; HF_API(g_bt.mod)->log(g_bt.mod, __VA_ARGS__); } } while (0)
+#define BT_LOG(...) do { if (g_btLines < 200) { g_btLines++; HF_API(g_bt.mod)->log(g_bt.mod, __VA_ARGS__); } } while (0)
 
 static int BtRd(uintptr_t a, void* out, size_t n) { return a >= 0x10000 && HF_API(g_bt.mod)->read(a, out, n) == 0; }
 /* a unit by its reference, alive and the same one, or 0 */
@@ -84,23 +87,27 @@ static uint32_t BtRefOf(uint32_t entity)
     uintptr_t d = (uintptr_t)g_bt.desc(entity);
     return d != 0 && BtRd(d + 0x8u, &check, 4) && check == entity && BtRd(d + 0xCu, &ref, 4) ? ref : 0;
 }
+static int BtFinite(const float* p, int n) { for (int i = 0; i < n; i++) if (!isfinite(p[i])) return 0; return 1; }
 #include "bt_key.h"
 #include "bt_eyes.h"
 #include "bt_fire.h"
+/* A teammate's Backtalk, game thread -> render step, under g_btLock. pack 0: none. shots: rounds it has fired so far */
+typedef struct { uint32_t pack; int rounds, out; LONG shots; BtTarget t; } BtSeat;
+static BtSeat g_btSeats[BT_SEATS];
 /* 1: this unit carries all our nodes, each where the table says */
 static int BtFits(uint32_t ref, uint32_t ent)
 {
     for (int k = 0; k < BT_NODES; k++)
         if (!g_bt.has(ref, kBtId[k]) || g_bt.node(ref, kBtId[k]) != (uint32_t)(BT_NODE0 + k))
         {
-            if (g_btBad != ref) BT_LOG("arm: pack %u (unit %08x) has no node %s at %d: it is left alone", ent, ref, kBtName[k], BT_NODE0 + k);
-            g_btBad = ref;
+            if (ref != g_btBadLast) g_btBadTries = 0;          /* each unit has its own tries */
+            g_btBad = g_btBadLast = ref; g_btBadWait = BT_RESEND; g_btBadTries++;
+            BT_LOG("arm: pack %u (unit %08x) has no node %s at %d: %s", ent, ref, kBtName[k], BT_NODE0 + k, g_btBadTries < BT_TRIES ? "looked at again in a moment" : "it is left alone");
             return 0;
         }
     BT_LOG("arm: pack %u (unit %08x): all %d nodes in place", ent, ref, BT_NODES);
     return 1;
 }
-static int BtFinite(const float* p, int n) { for (int i = 0; i < n; i++) if (!isfinite(p[i])) return 0; return 1; }
 static void BtSendParts(uint32_t ref, const BtState* s)
 {
     ApXf out[BT_MOVING];
@@ -124,8 +131,8 @@ static void BtSendDigits(uint32_t ref, int rounds, int red)
 }
 static const char* BtStage(int mode) { return mode == BT_FOLDED ? "folded" : mode == BT_OPENING ? "unfolding" : mode == BT_SWEEP ? "out" : "folding"; }
 
-/* One pack this frame. 0: done with it. */
-static int BtDrive(BtPack* s, int worn, int on, int rounds, float dt)
+/* One pack this frame. worn: 0 on nobody's back, 1 on yours, 2 on a teammate's (mate says the rest). 0: done with it. */
+static int BtDrive(BtPack* s, int worn, int on, int rounds, const BtSeat* mate, float dt)
 {
     uint32_t ref = BtRefOf(s->ent); uintptr_t unit = ref ? BtUnitOf(ref) : 0;
     if (!unit) { if (++s->misses < BT_MISS_FRAMES) return 1; BT_LOG("arm: pack %u is gone (%s)", s->ent, BtStage(s->clock.mode)); return 0; }
@@ -140,16 +147,17 @@ static int BtDrive(BtPack* s, int worn, int on, int rounds, float dt)
     int held; memset(&t, 0, sizeof t);
     if ((held = worn && BtNodeWorld(ref, BT_PARENT, &pack)) != 0)
     {
-        AcquireSRWLockExclusive(&g_btLock); g_btPackPose = pack; g_btPackAt = GetTickCount64(); t = g_btTarget; ReleaseSRWLockExclusive(&g_btLock);
-        if (on && t.ent && s->clock.mode == BT_SWEEP && BtTargetPoint(&t, p) && ApInv(&pack, &inv)) { float q[3]; BtMove(p, &inv, q); at = BtToBuild(q); see = 1; BtMarkTick(p, t.size, pack.t, t.ent, s->aim.aimed, g_btShots); }
+        if (mate) t = mate->t; else { AcquireSRWLockExclusive(&g_btLock); g_btPackPose = pack; g_btPackAt = GetTickCount64(); g_btPackEnt = s->ent; t = g_btTarget; ReleaseSRWLockExclusive(&g_btLock); }
+        if (on && t.ent && s->clock.mode == BT_SWEEP && BtTargetPoint(&t, p) && ApInv(&pack, &inv)) { float q[3]; BtMove(p, &inv, q); at = BtToBuild(q); see = 1; if (!mate) BtMarkTick(p, t.size, pack.t, t.ent, s->aim.aimed, g_btShots); }
     }
     BtAimStep(&s->aim, &s->clock, worn && on, see ? t.ent : 0, at, dt, &st);
-    if (held) BtMuzzleTell(&s->lead, &s->aim, &pack, see ? t.ent : 0, p, dt);
-    if (worn && s->shots != g_btShots) { s->shots = g_btShots; s->ago = 0; } else s->ago += dt;
+    if (held && !mate) BtMuzzleTell(&s->lead, &s->aim, &pack, see ? t.ent : 0, p, dt);
+    LONG fired = mate ? mate->shots : g_btShots;
+    if (worn && s->shots != fired) { s->shots = fired; s->ago = 0; } else s->ago += dt;
     if (s->ago < 0.2f && s->clock.mode == BT_SWEEP) BtKick(&st, s->ago);
     if ((see ? t.ent : 0) != s->saw) { s->saw = see ? t.ent : 0; s->since = 0; s->said = 0; }
     s->since += dt;
-    if (s->saw && s->aim.aimed && !s->said)
+    if (s->saw && s->aim.aimed && !s->said && !mate)
     {
         s->said = 1;
         if (g_aimLines++ < 120) HF_API(g_bt.mod)->log(g_bt.mod, "aim: on %08x after %.2f s: turn %.0f, tilt %.0f, lift %.2f", s->saw, (double)s->since, (double)s->aim.yaw, (double)s->aim.pitch, (double)s->aim.lift);
@@ -165,28 +173,40 @@ static int BtDrive(BtPack* s, int worn, int on, int rounds, float dt)
     if (s->told != s->clock.mode)
     {
         s->told = s->clock.mode;
-        BT_LOG("arm: pack %u: %s (%s, display %d%s)", s->ent, BtStage(s->clock.mode), worn ? on ? "on your back, out" : "on your back, off or empty or lying down" : "off your back",
+        BT_LOG("arm: pack %u: %s (%s, display %d%s)", s->ent, BtStage(s->clock.mode), mate ? "on a teammate's back" : worn ? on ? "on your back, out" : "on your back, off or empty or lying down" : "off your back",
             s->shown < 0 ? -1 : s->shown / 2, s->shown >= 0 && (s->shown & 1) ? " red" : "");
     }
     return worn || s->clock.mode != BT_FOLDED;
 }
 static void BtFrame(float dt)
 {
-    uint32_t worn = (uint32_t)g_btPack; int on = g_btOut != 0, rounds = (int)g_btRounds, have = 0;
+    uint32_t worn = (uint32_t)g_btPack; int on = g_btOut != 0, rounds = (int)g_btRounds; LONG stage = 0; BtSeat seats[BT_SEATS];
     dt = !(dt > 0) ? 0 : dt > BT_DT_MAX ? BT_DT_MAX : dt;
-    if (!g_btLive) { memset(g_btPacks, 0, sizeof g_btPacks); g_btBad = 0; return; }      /* no mission: touch nothing, forget all */
-    for (int i = 0; i < BT_PACKS; i++) have |= worn != 0 && g_btPacks[i].ent == worn;
-    if (worn && !have)
+    if (!g_btLive) { memset(g_btPacks, 0, sizeof g_btPacks); g_btBad = g_btBadLast = 0; g_btBadWait = g_btBadTries = 0; InterlockedExchange(&g_btStage, 0); return; }      /* no mission: touch nothing, forget all */
+    if (g_btBadWait > 0 && --g_btBadWait == 0 && g_btBadTries < BT_TRIES) g_btBad = 0;
+    AcquireSRWLockShared(&g_btLock); memcpy(seats, g_btSeats, sizeof seats); ReleaseSRWLockShared(&g_btLock);
+    for (int w = 0; w <= BT_SEATS; w++)     /* yours, then the teammates': each gets a place here */
     {
-        uint32_t ref = BtRefOf(worn); int at = 0;
-        if (ref != 0 && ref != g_btBad)
+        uint32_t who = w ? seats[w - 1].pack : worn; int have = who == 0;
+        for (int i = 0; i < BT_PACKS; i++) have |= g_btPacks[i].ent == who;
+        if (have) continue;
+        uint32_t ref = BtRefOf(who); int at = 0;
+        if (ref != 0 && ref != g_btBad && BtUnitOf(ref) != 0)
         {
             while (at < BT_PACKS - 1 && g_btPacks[at].ent != 0) at++;       /* none free: the last one stays as it stands */
-            memset(&g_btPacks[at], 0, sizeof g_btPacks[at]); g_btPacks[at].ent = worn; g_btPacks[at].shown = -1; g_btPacks[at].told = -1; g_btPacks[at].shots = g_btShots; g_btPacks[at].ago = 9;
+            memset(&g_btPacks[at], 0, sizeof g_btPacks[at]); g_btPacks[at].ent = who; g_btPacks[at].shown = -1; g_btPacks[at].told = -1; g_btPacks[at].shots = w ? seats[w - 1].shots : g_btShots; g_btPacks[at].ago = 9;
         }
     }
     for (int i = 0; i < BT_PACKS; i++)
-        if (g_btPacks[i].ent && !BtDrive(&g_btPacks[i], g_btPacks[i].ent == worn, on, rounds, dt)) memset(&g_btPacks[i], 0, sizeof g_btPacks[i]);
+    {
+        BtPack* p = &g_btPacks[i]; const BtSeat* mate = NULL; int mine = p->ent == worn;
+        if (p->ent == 0) continue;
+        for (int k = 0; k < BT_SEATS && !mine; k++) if (seats[k].pack == p->ent) mate = &seats[k];
+        if (p->mate != (mate != NULL)) { p->mate = mate != NULL; p->shots = mate ? mate->shots : g_btShots; }        /* handed over: the other count of rounds */
+        if (!BtDrive(p, mine ? 1 : mate ? 2 : 0, mate ? mate->out && mate->rounds != 0 : on, mate ? mate->rounds : rounds, mate, dt)) memset(p, 0, sizeof *p);
+        else if (mine) stage = p->clock.mode + 1;
+    }
+    InterlockedExchange(&g_btStage, stage);
 }
 static void BtRenderStep(void* app)
 {

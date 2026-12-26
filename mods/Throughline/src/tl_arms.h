@@ -76,26 +76,28 @@ static void ArmApply(uintptr_t hdr, uintptr_t locals, uintptr_t worlds)   /* any
 }
 /* the held gun's own nodes into its solve (tl_fx.h GpPose): only that gun (its worlds pointer, set each tick), only a unit
  * with our node count, never blocking (busy: the locals keep last frame's poses, which are the unit's own and persist) */
-static void GpApply(uintptr_t hdr, uintptr_t locals, uintptr_t worlds)   /* any solve thread */
+static void GpApply(uintptr_t hdr, uintptr_t locals, uintptr_t worlds)   /* any solve thread: never g_who here */
 {
-    if (worlds == 0 || worlds != (uintptr_t)g_gpWorlds || hdr < 0x10000 || locals < 0x10000) return;
-    if (InterlockedCompareExchange(&g_gpBusy, 1, 0) != 0) return;
+    if (worlds == 0 || hdr < 0x10000 || locals < 0x10000) return;
+    TlGp* g = NULL;
+    for (int s = 0; s < TL_SEATS && g == NULL; s++) if (worlds == (uintptr_t)g_gpS[s].worlds) g = &g_gpS[s];
+    if (g == NULL || InterlockedCompareExchange(&g->busy, 1, 0) != 0) return;
     uint32_t count = *(const uint32_t*)hdr;
     uint32_t* bits = *(uint32_t* const*)(hdr + 0x40u);
-    if (count == (uint32_t)TL_UNIT_NODES)
+    if (count == (uint32_t)TL_UNIT_NODES && worlds == (uintptr_t)g->worlds)
     {
         int n = 0;
         for (int k = 0; k < GP_N; k++)
         {
-            if (!g_gpSet[k]) continue;
+            if (!g->set[k]) continue;
             uint32_t nd = (uint32_t)kGpNode[k];
-            memcpy((float*)locals + (size_t)nd * 16u, g_gp[k], 64); n++;
+            memcpy((float*)locals + (size_t)nd * 16u, g->m[k], 64); n++;
             if ((uintptr_t)bits >= 0x10000) bits[(nd + 1u) >> 5] |= 1u << ((nd + 1u) & 31u);
         }
         if (n && (uintptr_t)bits >= 0x10000) bits[0] |= 1u;
-        if (n) InterlockedIncrement(&g_gpHits);
+        if (n) InterlockedIncrement(&g->hits);
     }
-    InterlockedExchange(&g_gpBusy, 0);
+    InterlockedExchange(&g->busy, 0);
 }
 static void ArmSolveDetour(uintptr_t hdr, uintptr_t locals, uintptr_t types, uintptr_t worlds, uintptr_t p5)
 {
@@ -188,10 +190,20 @@ static int ArmStance(HfMod* mod, uint32_t bref, float* height)
     if (g_armLines < 40) HF_API(mod)->log(mod, "reload stance: no ground under the shoulder within 3 m (%.2f m over node 0): standing clip", (double)hips);
     return 0;
 }
+static int g_armProne;                       /* 0.1.37: the last reload began lying down (the game's own, no clip of ours) */
+/* how high the left shoulder is over the ground now; -1: not known. Says nothing in the log */
+static float ArmHeight(HfMod* mod, uint32_t avatar)
+{
+    float R[16], S[16]; SurfHit hit; uint32_t bref = ArmBody(mod, avatar);
+    if (!bref || g_armShoulder < 0 || !FxWorld(mod, bref, 0, R) || !FxWorld(mod, bref, g_armShoulder, S)) return -1.0f;
+    V3 up = vnorm(Row(R, 2));
+    return SurfCast(mod, vadd(Row(S, 3), vmul(up, 0.05f)), vmul(up, -1.0f), 3.0f, &hit) ? hit.distance - 0.05f : -1.0f;
+}
 /* the game thread, at the reload's start: 0 standing / 1 kneeling clip runs; -1 none (prone, not found) */
 static int ArmBegin(HfMod* mod, uint32_t avatar, int stageB)   /* 0.1.16: stageB 1 = the gun is empty: stage B (fetch + seat) */
 {
     const HfApi* hf = HF_API(mod);
+    g_armProne = 0;
     if (!TL_RELOAD_ARMS || g_armHooks <= 0) return -1;
     if (g_armStart != 0 && g_armStop == 0) return g_arm.stance;    /* one already runs: it goes on (its bases stay the game's) */
     uint32_t bref = ArmBody(mod, avatar);
@@ -201,6 +213,7 @@ static int ArmBegin(HfMod* mod, uint32_t avatar, int stageB)   /* 0.1.16: stageB
     uintptr_t worlds = ArmWorlds(mod, bref);
     if (stance == 2 || !worlds)
     {
+        g_armProne = stance == 2;
         if (g_armLines++ < 40) hf->log(mod, "reload arms: not played (%s, shoulder %.2f m up): the game's reload", stance == 2 ? "prone" : "the scene graph does not read", (double)hgt);
         return -1;
     }

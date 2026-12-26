@@ -24,7 +24,7 @@ typedef uint32_t (*BtCountFn)(uint32_t unit);
 
 static SRWLOCK g_btLock = SRWLOCK_INIT;     /* guards these four */
 static BtTarget g_btTarget;                 /* game thread -> render step; ent 0: none */
-static ApXf g_btPackPose; static ULONGLONG g_btPackAt;      /* render step -> game thread: the worn pack's frame in the world */
+static ApXf g_btPackPose; static ULONGLONG g_btPackAt; static uint32_t g_btPackEnt;      /* render step -> game thread: the worn pack's frame in the world */
 static BtMark g_btMark;                     /* render step -> overlay */
 
 /* ---- reading the world ------------------------------------------------------------------------------------------------ */

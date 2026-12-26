@@ -149,8 +149,13 @@ static void FxPark(HfMod* mod, FxCopy* c)
 }
 
 /* ---- the lance in flight -------------------------------------------------------------------------------------------- */
-static FxCopy g_lanceCopy;
-static struct { int on; float t, stop; V3 from, dir, right, up; } g_lance;
+/* 0.1.37 co-op: one of each per player (tl_coop.h seats). g_who = the seat the game thread is working for; the damage listeners run on
+ * any thread and name the seat themselves, never g_who */
+typedef struct TlLance { int on; float t, stop; V3 from, dir, right, up; } TlLance;
+static FxCopy g_lanceCopyS[TL_SEATS];
+static TlLance g_lanceS[TL_SEATS];
+#define g_lanceCopy (g_lanceCopyS[g_who])
+#define g_lance (g_lanceS[g_who])
 static void LanceStart(HfMod* mod, V3 muzzle, V3 dir, V3 up)
 {
     SurfHit hit;
@@ -204,9 +209,10 @@ static void LanceTick(HfMod* mod, float dt)
     if (!g_lance.on) return;
     if (!FxLive(mod, &g_lanceCopy)) { static int gone; if (gone++ < 4) HF_API(mod)->log(mod, "lance: its copy is gone mid-flight"); g_lance.on = 0; return; }
     static V3 askedAt; static float askedW, askedLen; static int frame;
-    if (g_lance.t == 0.0f) frame = 0;
+    if (g_who != 0) {}                                            /* the probe follows your own lance only */
+    else if (g_lance.t == 0.0f) frame = 0;
     else LanceProbe(mod, frame, askedAt, askedW, askedLen);       /* last frame's ask vs what the engine kept since */
-    frame++;
+    if (g_who == 0) frame++;
     g_lance.t += dt;
     float d = g_lance.t * TL_LANCE_SPEED, head = d < g_lance.stop ? d : g_lance.stop;
     float after = d > g_lance.stop ? (d - g_lance.stop) / TL_LANCE_SPEED : 0.0f;
@@ -232,16 +238,19 @@ static void LanceTick(HfMod* mod, float dt)
     LanceShow(g_lanceCopy.ref, TL_NODE_SWIRL, -1.3f * spin - 0.7f, hd, w * 1.05f, sy);
     LanceShow(g_lanceCopy.ref, TL_NODE_THREAD, 0.0f, hd, wt, ty);
     FxUpdate(mod, g_lanceCopy.ref);
-    askedAt = vadd(g_lance.from, vmul(g_lance.dir, head)); askedW = w; askedLen = sy;
+    if (g_who == 0) askedAt = vadd(g_lance.from, vmul(g_lance.dir, head)), askedW = w, askedLen = sy;
 }
 
 /* ---- the wide hit: parallel rounds round the line, each enemy once per shot ---------------------------------------- */
-static struct { int on, variant; float age; V3 muzzle, dir, up; } g_wideRetry;
-static volatile LONG g_wideOut;
+static struct { int on, variant; float age; V3 muzzle, dir, up; } g_wideRetryS[TL_SEATS];
+static volatile LONG g_wideOutS[TL_SEATS];
+#define g_wideRetry (g_wideRetryS[g_who])
+#define g_wideOut (g_wideOutS[g_who])
 static void WideFire(HfMod* mod, int variant, V3 muzzle, V3 dir, V3 up)
 {
     const HfApi* hf = HF_API(mod);
     static int lines;
+    if (NetJoined()) return;                       /* 0.1.37: the host fires them for you (tl_net.h) */
     if (!TL_WIDE || g_wide[variant] == 0 || hf->size < offsetof(HfApi, spawn_projectile) + sizeof(void*) || hf->spawn_projectile == NULL) return;
     V3 right = vnorm(vcross(dir, up)); up = vnorm(vcross(right, dir));
     V3 at0 = vadd(muzzle, vmul(dir, TL_WIDE_AHEAD));
@@ -267,6 +276,11 @@ static void WideFire(HfMod* mod, int variant, V3 muzzle, V3 dir, V3 up)
             ok += res == (int)HF_ACT_DONE || res == (int)HF_ACT_REQUESTED;
         }
     }
+    if (g_who != 0 && ok > 0)
+    {   /* a teammate's centre round is his machine's and cancelled there: the host fires one down the middle too */
+        float pos[3] = {at0.x, at0.y, at0.z}; int res = hf->spawn_projectile(mod, g_wide[variant], pos, d);
+        n++; ok += res == (int)HF_ACT_DONE || res == (int)HF_ACT_REQUESTED;
+    }
     g_wideOut = ok;   /* 0.1.33: PickHit may hold a hit back only when our rounds really leave (the host) */
     if (lines++ < 8) hf->log(mod, "wide hit: %d of %d parallel rounds out (type %u; not the host? then none: %s)", ok, n, g_wide[variant], ok ? "fine" : hf->last_log(mod));
 }
@@ -276,10 +290,11 @@ static void WideFire(HfMod* mod, int variant, V3 muzzle, V3 dir, V3 up)
  * Spread over a few frames (TL_RELAY_PER_TICK stages each). */
 /* 0.1.33 (played 0.1.32: "i did notice a lag between the visual effects now so just make them look like they used to"): the shot
  * leaves as in 0.1.30 again, all side rounds in the shot's tick; 0.1.31's best-hit choice is made in PickHit instead. */
-static struct { int on, variant, k, kmax; V3 at0, dir, right, up; } g_relay;
+static struct { int on, variant, k, kmax; V3 at0, dir, right, up; } g_relayS[TL_SEATS];
+#define g_relay (g_relayS[g_who])
 static void RelayStart(HfMod* mod, int variant, V3 muzzle, V3 dir, V3 up)
 {
-    if (!TL_RELAY || !TL_WIDE || g_wide[variant] == 0) return;
+    if (!TL_RELAY || !TL_WIDE || g_wide[variant] == 0 || NetJoined()) return;
     V3 right = vnorm(vcross(dir, up)); up = vnorm(vcross(right, dir));
     float reach = TL_PIERCE_RANGE; SurfHit hit;
     if (SurfCast(mod, muzzle, dir, TL_PIERCE_RANGE, &hit)) reach = hit.distance - 0.5f;
@@ -290,13 +305,14 @@ static void RelayStart(HfMod* mod, int variant, V3 muzzle, V3 dir, V3 up)
     if (lines++ < 8) HF_API(mod)->log(mod, "relay: %d volleys of %d rounds every %.0f m out to %.1f m (%s)", g_relay.on ? g_relay.kmax : 0, 1 + TL_RELAY_RING + TL_RELAY_RING2,
         (double)TL_RELAY_STEP, (double)reach, reach < TL_PIERCE_RANGE ? "a wall" : "its full reach");
 }
+static int g_relayLeft;   /* 0.1.37: the tick's volleys are shared by all seats, yours first: four shots at once load the host's frame no more than one */
 static void RelayTick(HfMod* mod)
 {
     const HfApi* hf = HF_API(mod);
     if (!g_relay.on) return;
     if (hf->size < offsetof(HfApi, spawn_projectile) + sizeof(void*) || hf->spawn_projectile == NULL) { g_relay.on = 0; return; }
     float d[3] = {g_relay.dir.x, g_relay.dir.y, g_relay.dir.z};
-    for (int n = 0; n < TL_RELAY_PER_TICK && g_relay.k <= g_relay.kmax; n++, g_relay.k++)
+    for (int n = 0; n < TL_RELAY_PER_TICK && g_relayLeft > 0 && g_relay.k <= g_relay.kmax; n++, g_relay.k++, g_relayLeft--)
     {
         V3 c = vadd(g_relay.at0, vmul(g_relay.dir, TL_RELAY_STEP * (float)g_relay.k));
         for (int j = 0; j <= TL_RELAY_RING + TL_RELAY_RING2; j++)
@@ -330,48 +346,52 @@ static void WideRetry(HfMod* mod, float dt)
  * and within TL_HIT_NEAR of the lance's line (the outer ring of rounds plus a body's reach) is the shot's. */
 #define TL_DEDUP_MS 600u
 #define TL_HIT_NEAR (TL_WIDE_R_EDGE + 0.9f)    /* the hit's edge ring (0.1.22; was the 1.75 m ring) + a body's reach */
-static volatile LONG g_lineShot;                         /* the shot whose line g_lance holds (0: none yet) */
-static float ShotLineOff(const float p[3], float* along)   /* 0.1.31: metres off the shot's line, and along it from the muzzle */
+static volatile LONG g_lineShotS[TL_SEATS];              /* the shot whose line that seat's lance holds (0: none yet) */
+#define g_lineShot (g_lineShotS[g_who])
+static float ShotLineOff(int who, const float p[3], float* along)   /* 0.1.31: metres off the shot's line, and along it from the muzzle */
 {
-    V3 q = vsub(v3(p[0], p[1], p[2]), g_lance.from);
-    float t = vdot(q, g_lance.dir); V3 r = vsub(q, vmul(g_lance.dir, t));
+    const TlLance* l = &g_lanceS[who];
+    V3 q = vsub(v3(p[0], p[1], p[2]), l->from);
+    float t = vdot(q, l->dir); V3 r = vsub(q, vmul(l->dir, t));
     *along = t; return sqrtf(vdot(r, r));
 }
-static int OnShotLine(const float p[3])
+static int OnShotLine(int who, const float p[3])
 {
-    float t, off = ShotLineOff(p, &t);
-    return t >= -1.0f && t <= g_lance.stop + 3.0f && off <= TL_HIT_NEAR;
+    float t, off = ShotLineOff(who, p, &t);
+    return t >= -1.0f && t <= g_lanceS[who].stop + 3.0f && off <= TL_HIT_NEAR;
 }
 /* targets already hit by shot `shot` (lance or parallel rounds): one hit per enemy per shot */
 static volatile LONG g_dedupBusy;
-static uint32_t g_dedup[128]; static int g_dedupHits[128]; static int g_dedupN; static long g_dedupShot = -1;
+static struct { uint32_t target[128]; int hits[128], n; long shot; } g_dedupS[TL_SEATS];   /* shot 0: none yet (keys start at 1) */
 /* 0.1.21: `max` hits per target per key (the second phase: TL_P2_HITS); returns 1 when this hit is one too many, and the
  * hit's number (1 ..) in *nth */
-static int DedupOver(long shot, uint32_t target, int max, int* nth)
+static int DedupOver(int who, long shot, uint32_t target, int max, int* nth)
 {
     int over = 0, i;
     while (InterlockedCompareExchange(&g_dedupBusy, 1, 0) != 0) Sleep(0);
-    if (shot != g_dedupShot) { g_dedupShot = shot; g_dedupN = 0; }
-    for (i = 0; i < g_dedupN; i++) if (g_dedup[i] == target) break;
-    if (i == g_dedupN && g_dedupN < 128) { g_dedup[g_dedupN] = target; g_dedupHits[g_dedupN++] = 0; }
-    if (i < g_dedupN) { if (g_dedupHits[i] >= max) over = 1; else g_dedupHits[i]++; if (nth) *nth = g_dedupHits[i] + over; }
+    uint32_t* t = g_dedupS[who].target; int* h = g_dedupS[who].hits; int* n = &g_dedupS[who].n;
+    if (shot != g_dedupS[who].shot) { g_dedupS[who].shot = shot; *n = 0; }
+    for (i = 0; i < *n; i++) if (t[i] == target) break;
+    if (i == *n && *n < 128) { t[*n] = target; h[(*n)++] = 0; }
+    if (i < *n) { if (h[i] >= max) over = 1; else h[i]++; if (nth) *nth = h[i] + over; }
     InterlockedExchange(&g_dedupBusy, 0);
     return over;
 }
 /* 0.1.33: which of a shot's many hits on an enemy is the one that counts (tl_logic.h tl_pick_*). All rounds arrive in the same
  * frame in no order: a hit near the aim counts at once; an outer one (a leg, a claw) is held TL_PICK_MS, and when nothing nearer came
  * its place gets one round of its own (PickTick). Hits come on any thread: the one-hit list's lock guards both. */
-static TlPick g_pick;
+static TlPick g_pickS[TL_SEATS];
+#define g_pick (g_pickS[g_who])
 static void PickStart(void)
 {
     while (InterlockedCompareExchange(&g_dedupBusy, 1, 0) != 0) Sleep(0);
     tl_pick_start(&g_pick);
     InterlockedExchange(&g_dedupBusy, 0);
 }
-static int PickHit(uint32_t target, float off, const float at[3], ULONGLONG now)
+static int PickHit(int who, uint32_t target, float off, const float at[3], ULONGLONG now)
 {
     while (InterlockedCompareExchange(&g_dedupBusy, 1, 0) != 0) Sleep(0);
-    int r = tl_pick_hit(&g_pick, target, off, at, now, TL_PICK_NEAR, g_wideOut > 0);
+    int r = tl_pick_hit(&g_pickS[who], target, off, at, now, TL_PICK_NEAR, g_wideOutS[who] > 0);
     InterlockedExchange(&g_dedupBusy, 0);
     return r;
 }
@@ -395,8 +415,11 @@ static void PickTick(HfMod* mod)
 
 /* ---- the battery: the reload's gun parts and the thrown burnt battery ----------------------------------------------- */
 enum { BAT_FRESH, BAT_BURNT, BAT_EMPTY };
-static FxCopy g_throwCopy;
-static struct { int on, landed; float t, heat, lie; V3 c, v, axis; float spin; V3 r0, r1, r2; } g_throw;   /* c: the battery's centre (world) */
+static FxCopy g_throwCopyS[TL_SEATS];
+#define g_throwCopy (g_throwCopyS[g_who])
+#define g_throw (g_throwS[g_who])
+static float g_seatGain[TL_SEATS] = {1.0f};               /* how loud that player's gun is here (tl_mates.h); yours 1 */
+static struct { int on, landed; float t, heat, lie; V3 c, v, axis; float spin; V3 r0, r1, r2; } g_throwS[TL_SEATS];   /* c: the battery's centre (world) */
 static const float kBattPivot[3] = TL_PIVOT_BATT, kBurntPivot[3] = TL_PIVOT_BBURNT, kLatR[3] = TL_PIVOT_LATR, kLatL[3] = TL_PIVOT_LATL;
 #ifdef TL_PIVOT_DOOR
 static const float kDoorPivot[3] = TL_PIVOT_DOOR;
@@ -428,7 +451,7 @@ static void ThrowTick(HfMod* mod, float dt)
             g_throw.landed = 1; g_throw.c = v3(hit.pos[0] + hit.normal[0] * 0.07f, hit.pos[1] + hit.normal[1] * 0.07f, hit.pos[2] + hit.normal[2] * 0.07f);
             V3 n = vnorm(v3(hit.normal[0], hit.normal[1], hit.normal[2])), fwd = vsub(g_throw.r1, vmul(n, vdot(g_throw.r1, n)));
             fwd = vnorm(fwd); g_throw.r2 = n; g_throw.r1 = fwd; g_throw.r0 = vnorm(vcross(fwd, n));
-            if (TL_OWN_SOUNDS) TlSound(HF_API(mod), mod, TL_SND_COOL, TL_SOUND_COOL_GAIN, 0);
+            if (TL_OWN_SOUNDS) TlSound(HF_API(mod), mod, TL_SND_COOL, TL_SOUND_COOL_GAIN * g_seatGain[g_who], 0);
             static int lines; if (lines++ < 6) HF_API(mod)->log(mod, "burnt battery: landed after %.2f s", (double)g_throw.t);
         }
         else if (g_throw.t > 3.0f || (g_surfState == -1 && g_throw.t > 0.45f)) g_throw.landed = 1;    /* nothing found under it: it stops where it is */
@@ -485,10 +508,21 @@ static void ThrowTick(HfMod* mod, float dt)
 static const float kGatePivot[3] = TL_PIVOT_GATE;   /* the handle hangs on the battery's own pivot (tl_handle = tl_batt's) */
 enum { GP_LATR, GP_LATL, GP_BBURNT, GP_BATT, GP_BURN, GP_HEAT, GP_WARM, GP_DOOR, GP_GATE, GP_HANDLE, GP_SOOTR, GP_SOOTL, GP_SOOTG, GP_N };
 static const int kGpNode[GP_N] = {TL_NODE_LATR, TL_NODE_LATL, TL_NODE_BBURNT, TL_NODE_BATT, TL_NODE_BURN, TL_NODE_HEAT, TL_NODE_WARM, TL_NODE_DOOR, TL_NODE_GATE, TL_NODE_HANDLE, TL_NODE_SOOTR, TL_NODE_SOOTL, TL_NODE_SOOTG};
-static float g_gp[GP_N][16]; static int g_gpSet[GP_N];
-static volatile LONG g_gpBusy; static volatile LONG64 g_gpWorlds;   /* the held gun's world poses (its solve's worlds) */
-static int g_gpSolve;                                              /* 1: GpApply poses them */
-static volatile LONG g_gpHits; static int g_gpOff;                 /* solves that posed them; 1: the solve never saw this gun, old way */
+typedef struct TlGp
+{
+    float m[GP_N][16]; int set[GP_N];
+    volatile LONG busy; volatile LONG64 worlds;                    /* this gun's world poses (its solve's worlds) */
+    int solve;                                                     /* 1: GpApply poses them */
+    volatile LONG hits; int off, ticks;                            /* solves that posed them; 1: the solve never saw this gun, old way */
+} TlGp;
+static TlGp g_gpS[TL_SEATS];                                       /* 0.1.37: the gun in each player's hands */
+#define g_gp (g_gpS[g_who].m)
+#define g_gpSet (g_gpS[g_who].set)
+#define g_gpBusy (g_gpS[g_who].busy)
+#define g_gpWorlds (g_gpS[g_who].worlds)
+#define g_gpSolve (g_gpS[g_who].solve)
+#define g_gpHits (g_gpS[g_who].hits)
+#define g_gpOff (g_gpS[g_who].off)
 static void GpPose(uint32_t ref, int k, const float rot9[9], V3 pos, V3 scale)
 {
     float p[16] = {rot9[0], rot9[1], rot9[2], rot9[3], rot9[4], rot9[5], rot9[6], rot9[7], rot9[8], pos.x, pos.y, pos.z, scale.x, scale.y, scale.z, TL_NODE_F15};
@@ -530,6 +564,7 @@ static void GunParts(HfMod* mod, uint32_t ref, float f, int st, int stance, floa
     /* the fresh battery: seated when fresh; in a reload, on the rails from frame 60, going home */
     float out = f >= 0 ? RlFreshOut(f) : (st == BAT_FRESH ? 0.0f : -1.0f);
     if (st == BAT_FRESH && f >= 0 && f < RL_KICK) out = 0.0f;
+    if (g_who != 0 && f >= 60.0f && out < 0.0f) out = 0.0f;   /* 0.1.37: a teammate's has no hand clip over it: pressed home (-2 mm) it must not blink out */
     GpPose(ref, GP_BATT, kI9, v3(pb.x, pb.y - (out > 0 ? out : 0), pb.z), out >= 0 ? v3(1, 1, 1) : v3(gone, gone, gone));
     /* 0.1.16: the top handle rides the battery, up until the palm presses it flush (95..101); the gate slides open for its posts */
     GpHandle(ref, kI9, v3(pb.x, pb.y - (out > 0 ? out : 0), pb.z), f >= 0 ? RlHdrop(f) : RL_HSINK, out >= 0);

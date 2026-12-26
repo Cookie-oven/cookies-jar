@@ -2,11 +2,11 @@
   "format": 1,
   "id": "cookie.lightning-pacifier",
   "name": "Lightning Pacifier",
-  "version": "0.4.0",
-  "description": "Hold reload to load ARC rounds in the AR-32 Pacifier: each one lets off a small electric zap with a light stun. Your own zap never hurts you, and teammates take a quarter. Needs Explosives Library.",
+  "version": "0.5.0",
+  "description": "Hold reload to load ARC rounds in the AR-32 Pacifier: each hit lets off lightning that jumps from enemy to enemy with a short stun. Rounds that land within 6.5 m make none. Mind your teammates.",
   "gameplay": true,
   "code": {
     "dll": "lightning_pacifier.dll",
-    "sdk": 16
+    "sdk": 17
   }
 }

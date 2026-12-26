@@ -24,10 +24,12 @@
 #include "hellforge_globals.h"
 #include "config.h"
 #include "tl_logic.h"
+#include "tl_coop.h"           /* 0.1.37 co-op: seats, messages, whose shot */
 static HfWeaponReload* g_ourReload;   /* 0.1.16: our gun's reload record (StartReloadHook sets its duration per stage) */
 #include "tl_reload_data.h"   /* TL_RL_T_END: the reload record lasts as long as our clip */
 #include "hd2_ground_icon.h"     /* the icon session's drop-marker and HUD-strip route (icons/shared) */
 #include "tl_nodes.h"
+static int g_who;                /* 0.1.37: the seat the game thread works for (0 you, 1..3 teammates; tl_coop.h). Never read on another thread */
 #include "tl_sound.h"
 #include "tl_beep.h"     /* 0.1.28 the warning-beep hunt, round 2 */
 
@@ -139,6 +141,16 @@ static void EntitiesReady(HfMod* mod, HfEvent event, void* user)
         c->level_1 = TL_CHARGE_S - 0.01f; c->level_2 = TL_CHARGE_S; c->level_3 = TL_HOLD_LIMIT_S - 1.0f;    /* nothing fires before TL_CHARGE_S */
         if (TL_FULL_OUT_OF_REACH) c->level_2 = TL_HOLD_LIMIT_S - 2.0f;   /* 0.1.30 beep test: the Epoch's warning beeps start at FULL charge (level 2); ours
                                                                           * fires at level 1 (= our round, x1, from TL_CHARGE_S) and never reaches "full" */
+        if (TL_CHARGE_MUTE)
+        {   /* 0.1.37 (co-op, user 12-26: "throughline beeps when overcharging, like the epoch warning sound but just for the people that arent
+             * wielding it"). PROVEN offline: the charge update (game.dll+0x73C8F0) posts, for every machine's copy of the gun, the sounds named
+             * here: +0x78 start, +0x7C stop, +0x80 level 1 reached, +0x84 level 2 reached: name hashes the game looks up (0x12556E0), all four
+             * Epoch sounds. The older hunts missed them because the words are not the events themselves. 0 = nothing is posted. The two LEVEL
+             * sounds go; start and stop stay as they were */
+            uint32_t* w = (uint32_t*)((uint8_t*)c + 0x78);
+            hf->log(mod, "charge sounds: start %08x, stop %08x (left), level 1 %08x, level 2 %08x: the level sounds are off on OUR gun", w[0], w[1], w[2], w[3]);
+            w[2] = w[3] = 0;
+        }
         c->damage_multiplier_min = c->damage_multiplier_overcharge = 1.0f;
         c->penetration_multiplier_min = c->penetration_multiplier_overcharge = 1.0f;
         c->auto_fire_at_full = 0; c->explode_at_overcharge = 0;
@@ -294,6 +306,7 @@ static struct { uint64_t rcx; uint32_t weapon, r8; uint8_t r9, on; } g_rmHeld;
 static int g_rmHold, g_rmLines, g_batEmpty;    /* g_rmHold: our clip runs and the battery is not seated yet; g_batEmpty: the held gun has no battery */
 static volatile DWORD g_tickThread;            /* the thread our Tick runs on (the game thread) */
 static ULONGLONG g_rmHeldAt;                   /* when the held refill came (ms) */
+static volatile LONG g_rmDrop, g_rmDropped;     /* 0.1.37: 1: the reload was begun lying down and left by getting up: its refill is dropped */
 static volatile LONG g_rmPassed, g_rmHeldN, g_rmWhy;   /* refills of our gun let through / held; why the last one was let through */
 /* 0.1.16 debug: a refill is HELD only when it is safe to make it ourselves later: our gun, our clip before the seat, called on
  * the same thread our Tick runs on, with the manager the game's own caller passes ([game+0x3326A70] on build 25480438). Anything
@@ -309,6 +322,7 @@ static void ReloadMagazineHook(uint64_t rcx, uint32_t weapon, uint32_t r8, uint8
 {
     if (weapon != 0 && weapon == (uint32_t)g_heldGunNow && g_rmOrig != NULL)
     {
+        if (g_rmDrop) { InterlockedExchange(&g_rmDrop, 0); InterlockedIncrement(&g_rmDropped); return; }
         int why = !g_rmHold ? 1 : GetCurrentThreadId() != g_tickThread ? 2 : !RmManagerOk(rcx) ? 3 : 0;
         if (why == 0)
         {
@@ -473,6 +487,7 @@ static int GaugeSet(HfMod* mod, uint32_t ref, const float fill[TL_GAUGES])
     return set > 0;
 }
 
+#include "tl_net.h"      /* 0.1.37 co-op: the wire */
 #include "tl_fx.h"
 #include "tl_arms.h"
 #include "tl_hud.h"
@@ -482,16 +497,16 @@ static int GaugeSet(HfMod* mod, uint32_t ref, const float fill[TL_GAUGES])
 /* which gun's solve GpApply poses: the held one's (its worlds) while the solve is hooked; a new gun starts clean */
 static void GpTarget(HfMod* mod, uint32_t ref)
 {
-    static int lines, ticks;
+    static int lines; int* ticks = &g_gpS[g_who].ticks;
     uintptr_t w = ref && g_armHooks > 0 && !g_gpOff ? ArmWorlds(mod, ref) : 0;
-    if (w && w == (uintptr_t)g_gpWorlds && ++ticks > 60 && g_gpHits == 0)
+    if (g_who == 0 && w && w == (uintptr_t)g_gpWorlds && ++*ticks > 60 && g_gpHits == 0)   /* a teammate's gun out of sight is simply not solved */
     {
         g_gpOff = 1; w = 0;
         HF_API(mod)->log(mod, "gun parts: the engine's solve never came by this gun in 60 ticks: posed from the game thread again");
     }
     if (w != (uintptr_t)g_gpWorlds)
     {
-        ticks = 0; InterlockedExchange(&g_gpHits, 0);
+        *ticks = 0; InterlockedExchange(&g_gpHits, 0);
         while (InterlockedCompareExchange(&g_gpBusy, 1, 0) != 0) Sleep(0);
         memset(g_gpSet, 0, sizeof g_gpSet); InterlockedExchange64(&g_gpWorlds, (LONG64)w);
         InterlockedExchange(&g_gpBusy, 0);
@@ -510,8 +525,10 @@ static void BurnShow(HfMod* mod, uint32_t ref, uintptr_t unit, float sc)
 /* ---- the shot counter (pierce study) ------------------------------------------------------------------------------------ */
 static volatile LONG g_winBusy;
 static TlWin g_win;
-static volatile LONG g_shotN, g_heldGun, g_heldAvatar;
-static volatile ULONGLONG g_shotAt;
+static volatile LONG g_shotNS[TL_SEATS], g_heldGun;      /* 0.1.37: shots per seat; your Helldiver: g_heldAvatar (tl_net.h) */
+static volatile ULONGLONG g_shotAtS[TL_SEATS];
+#define g_shotN (g_shotNS[0])
+#define g_shotAt (g_shotAtS[0])
 static int g_otherLines;
 static void WinLock(void) { while (InterlockedCompareExchange(&g_winBusy, 1, 0) != 0) Sleep(0); }
 static void WinUnlock(void) { InterlockedExchange(&g_winBusy, 0); }
@@ -521,11 +538,12 @@ static void WinLog(HfMod* mod, const TlWin* w)
         (double)g_pen[w->variant], w->targets, w->hits, w->helldivers ? ", one of them YOU" : "", (double)w->far_m, w->dealer);
 }
 static volatile LONG g_shotVariant;            /* the round the last shot fired */
-static int OurShotHit(ULONGLONG now, const float p[3])
+static int ShotHit(int who, ULONGLONG now, const float p[3])   /* 1: a hit there and now is that seat's shot */
 {
-    long n = (long)g_shotN;
-    return n > 0 && g_lineShot == n && now - g_shotAt < TL_DEDUP_MS && OnShotLine(p);
+    LONG n = g_shotNS[who];
+    return n > 0 && g_lineShotS[who] == n && now - g_shotAtS[who] < TL_DEDUP_MS && OnShotLine(who, p);
 }
+static int OurShotHit(ULONGLONG now, const float p[3]) { return ShotHit(0, now, p); }
 static void OnDamage(HfMod* mod, const HfDamageEvent* e, void* user)
 {
     (void)user;
@@ -552,25 +570,42 @@ static void OnDamagePre(HfMod* mod, HfDamagePreEvent* e, void* user)
     (void)user;
     if (e->damage.kind > 1u || (TL_LANCE_FX && e->damage.amount == 0)) return;   /* 0.1.12: a look round's zero hit never takes a target's one hit */
     ULONGLONG now = GetTickCount64();
-    /* 0.1.25: the side rounds start beside the shooter now: our shot's and pulses' hits on the shooter never land */
-    if (g_heldAvatar != 0 && e->damage.target == (uint32_t)g_heldAvatar && (OurShotHit(now, e->damage.position) || LingerHit(now)))
-    {   static volatile LONG selfLines; e->cancel = 1; if (InterlockedIncrement(&selfLines) <= 10) HF_API(mod)->log(mod, "our own round touched the shooter: cancelled"); return; }
-    if (!OurShotHit(now, e->damage.position))
+    /* 0.1.37 co-op: the host fires for teammates too, so it looks at every seat's line; a joined machine only at its own shot */
+    const float* at = e->damage.position; uint32_t target = e->damage.target; int seats = NetHost() ? TL_SEATS : 1;
+    /* 0.1.25: the side rounds start beside the shooter now: a shot's and its pulses' hits on its own shooter never land */
+    for (int s = 0; s < seats; s++)
+        if (g_avatarS[s] != 0 && target == (uint32_t)g_avatarS[s] && (ShotHit(s, now, at) || LingerHit(s, now)))
+        {   static volatile LONG selfLines; e->cancel = 1; if (InterlockedIncrement(&selfLines) <= 10) HF_API(mod)->log(mod, "%s own round touched the shooter: cancelled", s ? "a teammate's" : "our"); return; }
+    float off[TL_SEATS], poff[TL_SEATS], along[TL_SEATS] = {0}, t;
+    for (int s = 0; s < TL_SEATS; s++)
+    {
+        off[s] = s < seats && ShotHit(s, now, at) ? ShotLineOff(s, at, &along[s]) : -1.0f;
+        poff[s] = s < seats && LingerHit(s, now) && OnShotLine(s, at) ? ShotLineOff(s, at, &t) : -1.0f;
+    }
+    int who = tl_nearest_line(off), pw = tl_nearest_line(poff);
+    if (who >= 0 && pw >= 0 && pw != who && e->damage.amount < 2000) who = -1;   /* two players' lines at once: a small hit is the other one's pulse */
+    if (who < 0)
     {   /* 0.1.14: a lingering pulse's hit (after the shot's window, on its line): one hit per enemy per pulse */
-        if (LingerHit(now) && OnShotLine(e->damage.position))
+        if (pw >= 0)
         {   /* 0.1.21: the second phase's pulse lets TL_P2_HITS hits per enemy through (soft parts take them, armour shrugs) */
-            LONG pulse = g_lingerPulse; int p2 = TL_P2 && pulse == g_p2Pulse, nth = 0;
-            if (DedupOver(0x40000000L + (long)pulse, e->damage.target, p2 ? TL_P2_HITS : 1, &nth)) e->cancel = 1;
-            else if (p2) { static volatile LONG p2lines; if (InterlockedIncrement(&p2lines) <= 40) HF_API(mod)->log(mod, "second phase: target %u hit %d of %d (amount %d)", e->damage.target, nth, TL_P2_HITS, e->damage.amount); }
+            LONG pulse = g_lingerPulseS[pw]; int p2 = TL_P2 && pulse == g_p2PulseS[pw], nth = 0;
+            if (DedupOver(pw, 0x40000000L + (long)pulse, target, p2 ? TL_P2_HITS : 1, &nth)) e->cancel = 1;
+            else if (p2) { static volatile LONG p2lines; if (InterlockedIncrement(&p2lines) <= 40) HF_API(mod)->log(mod, "second phase: target %u hit %d of %d (amount %d)%s", target, nth, TL_P2_HITS, e->damage.amount, pw ? " for a teammate" : ""); }
         }
         return;
     }
+    if (NetJoined() && g_hostTook)
+    {   /* your centre round's hits are applied here, where the host's one-hit list cannot see them: the host's rounds give the main hit */
+        static volatile LONG given; e->cancel = 1;
+        if (InterlockedIncrement(&given) <= 60) HF_API(mod)->log(mod, "shot %ld: target %u: your centre round's hit (%d) is left to the host's rounds", (long)g_shotN, target, e->damage.amount);
+        return;
+    }
     /* 0.1.31: where the one hit that counts landed, and the ones it shut out (is the hit nearest the aim the one that counts?) */
-    static volatile LONG counted; float along, off = ShotLineOff(e->damage.position, &along); int ms = (int)(now - g_shotAt);
-    int pick = PickHit(e->damage.target, off, e->damage.position, now);
+    static volatile LONG counted; int ms = (int)(now - g_shotAtS[who]); const char* whose = who ? " for a teammate" : "";
+    int pick = PickHit(who, target, off[who], at, now);
     if (pick == 2) { e->cancel = 1; return; }   /* 0.1.33: held: a nearer hit, or a round of its own, follows */
-    if (pick == 1) { e->cancel = 1; if (InterlockedIncrement(&cancelled) <= 120) HF_API(mod)->log(mod, "target %u already hit by this shot: this hit is cancelled (one hit per enemy): %.2f m off the line, %.1f m out, %d ms", e->damage.target, (double)off, (double)along, ms); }
-    else if (InterlockedIncrement(&counted) <= 120) HF_API(mod)->log(mod, "MAIN HIT shot %ld: target %u took it %.2f m off the line, %.1f m out, %d ms after the shot, amount %d", (long)g_shotN, e->damage.target, (double)off, (double)along, ms, e->damage.amount);
+    if (pick == 1) { e->cancel = 1; if (InterlockedIncrement(&cancelled) <= 120) HF_API(mod)->log(mod, "target %u already hit by this shot: this hit is cancelled (one hit per enemy): %.2f m off the line, %.1f m out, %d ms%s", target, (double)off[who], (double)along[who], ms, whose); }
+    else if (InterlockedIncrement(&counted) <= 120) HF_API(mod)->log(mod, "MAIN HIT shot %ld%s: target %u took it %.2f m off the line, %.1f m out, %d ms after the shot, amount %d", (long)g_shotNS[who], whose, target, (double)off[who], (double)along[who], ms, e->damage.amount);
 }
 
 /* 0.1.21 kills within 3 s of our shot, for the log (did the Chargers die? which hit did it?) */
@@ -616,27 +651,34 @@ static int Map(HfMod* mod, uintptr_t header, uint32_t key, uint32_t* value)
     }
     return 0;
 }
-static void Tick(HfMod* mod, float dt, void* user)
+#include "tl_mates.h"     /* 0.1.37 co-op: teammates' guns and shots */
+/* your own gun (and every shot's effects) */
+static void GunTick(HfMod* mod, float dt)
 {
     const HfApi* hf = HF_API(mod);
-    (void)user;
     static uint32_t lastGun; static int32_t lastIn = -99; static float holdMax, still, prevT, sinceShot = 99.0f; static int heldLogged, releasePending, charging, readyPlayed;
     static float releaseT, releaseWait, lastFill[TL_GAUGES] = {-1.0f, -1.0f, -1.0f}, burnRefresh, soundReport;
     static uint32_t lastRef; static int batState = BAT_FRESH, ejected, inserted, booped, thrown, rlStance = -1; static LONG64 reloadSeen;
     static int busySeen, busyWas = -2; static float busyFor;   /* 0.1.16: the game's reload seen busy this reload (cancel = it stops before our end) */
+    static LONG canSeen; static int stalled, prone; static float proneUp, proneLook;   /* 0.1.37: the stock battery's spawns before this reload; a reload begun lying down */
     static LONG passedSeen, heldSeen; static float heldTc = -1.0f;   /* 0.1.18: when (clip s) the game's refill came this reload */
     g_tickThread = GetCurrentThreadId();
     if (g_rmPassed != passedSeen) { passedSeen = g_rmPassed; if (g_rmLines++ < 40) hf->log(mod, "reload: the game's refill of your gun went straight through (%s)", g_rmWhy == 1 ? "not during our clip, or after the seat" : g_rmWhy == 2 ? "it came on another thread than ours: not safe to hold" : "its manager is not the one we know: not safe to hold"); }
     { static LONG skipSeen; if (g_spawnSkips != skipSeen) { skipSeen = g_spawnSkips; if (g_rmLines++ < 40) hf->log(mod, "reload: the stock canister spawned (ignored: our clip began at the game's reload start)"); } }
+    { static LONG dropSeen; if (g_rmDropped != dropSeen) { dropSeen = g_rmDropped; hf->log(mod, "reload: the refill of the reload you left by getting up came and was dropped"); } }
     if (g_rmHeldN != heldSeen) { heldSeen = g_rmHeldN; if (g_rmLines++ < 40) hf->log(mod, "reload: the game's refill came and is HELD until the battery seats"); }
     ULONGLONG now = GetTickCount64();
     if (dt > 0.1f) dt = 0.1f;
-    ShotTick(mod);
-    RelayTick(mod);
-    WideRetry(mod, dt);
-    PickTick(mod);                                /* 0.1.33: held outer hits that nothing nearer replaced */
-    LookWakeTick(mod, dt > 0.1f ? 0.1f : dt);
-    LookLingerTick(mod, dt > 0.1f ? 0.1f : dt);   /* 0.1.14 lingering beam pulses */
+    ShotTick(mod); g_relayLeft = TL_RELAY_PER_TICK;
+    for (g_who = 0; g_who < TL_SEATS; g_who++)        /* 0.1.37: yours, then the teammates' (nothing on: a few tests) */
+    {
+        RelayTick(mod);
+        WideRetry(mod, dt);
+        PickTick(mod);                                /* 0.1.33: held outer hits that nothing nearer replaced */
+        LookWakeTick(mod, dt > 0.1f ? 0.1f : dt);
+        LookLingerTick(mod, dt > 0.1f ? 0.1f : dt);   /* 0.1.14 lingering beam pulses */
+    }
+    g_who = 0;
     {
         TlWin done; int close = 0;
         WinLock();
@@ -652,7 +694,7 @@ static void Tick(HfMod* mod, float dt, void* user)
         if (dt > 0.0f && dt < 5.0f) clock += dt;
         if (g_weapon != 0) { hgi_set(mod, &g_iconGround, (uint64_t)g_weapon, clock); hgi_hud_set(mod, &g_iconHud, (uint64_t)g_weapon, clock); }   /* cheap: each looks every 2 s */
     }
-    if (NodesReady(mod)) { LanceTick(mod, dt); ThrowTick(mod, dt); ArmHook(mod); }
+    if (NodesReady(mod)) { for (g_who = 0; g_who < TL_SEATS; g_who++) { LanceTick(mod, dt); ThrowTick(mod, dt); } g_who = 0; ArmHook(mod); }
     ArmTick(mod);
     uint32_t gun = (uint32_t)g_heldGun;
     {   /* 0.1.11 (user 12-17: "ditching the battery once when going down into crouch ... reload hitches"): the game's held-weapon
@@ -732,6 +774,7 @@ static void Tick(HfMod* mod, float dt, void* user)
             LookHaze(mod, W);                                      /* 0.1.13: heat haze off the back end */
             ShotAsk(mod, 120, "lance", "0.12 s after a shot: the lance in flight");
             ShotAsk(mod, 1300, "after-shot", "1.3 s after a shot: the lance fading, the gun's charred back");
+            NetShot(mod, gun, muzzle, dir, up, g_shotN);          /* 0.1.37: the teammates are told; joined, the host fires what hurts */
             InterlockedExchange(&g_wideOut, 0); PickStart();      /* 0.1.33 */
             InterlockedExchange(&g_lineShot, g_shotN);            /* the one-hit list and the hit count follow this line */
             WideFire(mod, v, muzzle, dir, up);
@@ -775,6 +818,7 @@ static void Tick(HfMod* mod, float dt, void* user)
         if (ra != 0 && ra != reloadSeen)
         {
             reloadSeen = ra; ejected = inserted = booped = 0; busySeen = 0; busyFor = 0.0f; busyWas = -2; heldTc = -1.0f;
+            canSeen = g_spawnSkips; stalled = 0; proneUp = proneLook = 0.0f; InterlockedExchange(&g_rmDrop, 0);   /* 0.1.37 */
             g_rmLines = 0;   /* 0.1.20: the reload lines count per reload (0.1.19's 40 for the whole mission hid a cut-short reload) */
             if (ArmTime() >= 0.0f)
             {   /* 0.1.20 (played 0.1.19: "bug during 2nd stage reload where animation does the eject battery and doesnt load the new
@@ -787,7 +831,7 @@ static void Tick(HfMod* mod, float dt, void* user)
             if (g_rmHeld.on) { g_rmHeld.on = 0; if (g_rmLines++ < 40) hf->log(mod, "reload: an old held refill dropped at a new reload's start"); }
             hf->log(mod, "reload: started (battery %s): %s", batState == BAT_BURNT ? "burnt" : batState == BAT_EMPTY ? "gone" : "fresh",
                 TL_TWO_STAGE && batState == BAT_EMPTY ? "STAGE B (the gun is empty: fetch + seat)" : "the full reload");
-            rlStance = ArmBegin(mod, (uint32_t)g_heldAvatar, TL_TWO_STAGE && batState == BAT_EMPTY);
+            rlStance = ArmBegin(mod, (uint32_t)g_heldAvatar, TL_TWO_STAGE && batState == BAT_EMPTY); prone = rlStance < 0 && g_armProne;
             {   /* photos: the clip's battery is out ~1.0 s, the hand at the bay ~2.4 s, the battery seated 3.4 s (frame 103) */
                 const char* st = rlStance == TL_RL_SLOT_FULL ? "full" : rlStance == TL_RL_SLOT_B ? "stageB" : "game";   /* 0.1.18: slots are stages now */
                 char t[40], w[96];
@@ -799,6 +843,16 @@ static void Tick(HfMod* mod, float dt, void* user)
             }
         }
         if (ra != 0) f = (float)((double)(now - (ULONGLONG)ra) / 1000.0) * RL_FPS;
+        if (f >= 0.0f && prone && in == 0 && TL_TWO_STAGE && (proneLook += dt) >= 0.1f)
+        {   /* 0.1.37 (user 12-26: "reload can be done walking if started prone and skipped"): the game roots you only as a reload starts. Begun
+             * lying down it ran on when you got up; now getting up before the battery is in ends it, as sprinting ends a kneeling one */
+            float h = ArmHeight(mod, (uint32_t)g_heldAvatar), step = proneLook; proneLook = 0.0f;
+            if (tl_rise(&proneUp, h, TL_PRONE_BELOW, step))
+            {
+                hf->log(mod, "reload: begun lying down, you got up %.2f s in (shoulder %.2f m): cancelled, its refill will be dropped (gun empty, spare kept)", (double)(f / RL_FPS), (double)h);
+                prone = 0; InterlockedExchange(&g_rmDrop, 1); InterlockedExchange64(&g_reloadAt, 0); f = -1.0f;
+            }
+        }
         if (f > RL_END + 30.0f) { f = -1.0f; InterlockedExchange64(&g_reloadAt, 0); if (in > 0) batState = BAT_FRESH; }
     }
     /* 0.1.16: ff = the full motion's frame the clip shows (stage B runs the fetch faster); events, clamps, slides read it */
@@ -813,7 +867,13 @@ static void Tick(HfMod* mod, float dt, void* user)
         /* a "not busy" within 0.4 s of the game's refill is the game finishing its own reload there, not a sprint: then we cannot
          * tell a cancel any more, so the held refill is made at the seat as usual (logged) */
         int atRefill = g_rmHeld.on && GetTickCount64() - g_rmHeldAt < 400u;
-        if (busy == 0 && !busySeen && tc > 0.35f)
+        if (rlStance >= 0 && tl_rl_stalled(rlStance == TL_RL_SLOT_B, g_spawnSkips != canSeen, g_rmHeld.on || heldTc >= 0.0f, tc) && !stalled)
+        {   /* 0.1.37: the game says it reloads, but nothing of its reload runs (12-26 19:16:23): our clip played on to its end while you could walk */
+            stalled = 1;
+            if (g_rmLines++ < 40) hf->log(mod, "reload: the game's own reload is not running (no battery of its own after %.2f s): our clip stops here; the old battery is %s", (double)tc, batState == BAT_EMPTY ? "out: press reload again for the new one" : "still in");
+            ArmStop(mod, "the game's reload does not run"); InterlockedExchange64(&g_reloadAt, 0); f = ff = tc = -1.0f; rlStance = -1;
+        }
+        else if (tl_never_busy(busy, busySeen, busyFor, tc))
         {   /* 0.1.19: StartReload came but the game never reloaded (full gun, no spare): no clip */
             if (g_rmLines++ < 40) hf->log(mod, "reload: the game never became busy (%.2f s): no reload, clip stopped", (double)tc);
             g_rmHeld.on = 0; ArmStop(mod, "the game did not reload"); InterlockedExchange64(&g_reloadAt, 0); f = ff = tc = -1.0f; rlStance = -1;
@@ -890,8 +950,22 @@ static void Tick(HfMod* mod, float dt, void* user)
     int anyFill = 0; for (int k = 0; k < TL_GAUGES; k++) anyFill |= fill[k] >= 0.0f;   /* 0.1.20: the heat screens too */
     if (anyFill)
         if (GaugeSet(mod, ref, fill)) for (int k = 0; k < TL_GAUGES; k++) if (fill[k] >= 0.0f) lastFill[k] = fill[k];
+    {   /* 0.1.37: how it stands, for the teammates (NetState sends it) */
+        float into = f >= 0.0f ? (rlStance >= 0 ? tc : f / RL_FPS) : -1.0f;
+        g_my.gun = NetTogether() ? NetIdOf(mod, gun) : TL_NO_NET; g_my.bat = (uint8_t)batState; g_my.flags = (uint8_t)((Burned(gun) ? TL_FLAG_BURNED : 0u) | (t > 0.0f && in > 0 ? TL_FLAG_CHARGING : 0u));
+        g_my.charge = t > 0.0f && t < 7200.0f ? t : 0.0f; g_my.since = sinceShot < 99.0f ? sinceShot : 99.0f; g_my.reload = into > 12.0f ? 12.0f : into;
+        g_my.stage = (uint8_t)(f < 0.0f ? TL_RLS_NONE : rlStance == TL_RL_SLOT_B ? TL_RLS_B : rlStance == TL_RL_SLOT_FULL ? TL_RLS_FULL : TL_RLS_GAME); g_my.shot = (uint16_t)g_shotN;
+    }
     if (Burned(gun) && (burnRefresh -= dt) <= 0.0f) { burnRefresh = 2.0f; BurnShow(mod, ref, unit, 1.0f); }
     else if (!g_gpSolve && g_ndUpdate != NULL && g_ndWorld != NULL) { uintptr_t w = g_ndWorld(); if (w) g_ndUpdate(w, unit); }
+}
+
+static void Tick(HfMod* mod, float dt, void* user)
+{
+    (void)user; float d = dt > 0.0f && dt < 1.0f ? dt : 0.0f;
+    g_who = 0; NetClock(mod, d); MatesTick(mod, d);      /* 0.1.37 co-op; alone: only the look at the lobby four times a second */
+    NetClearMine(); GunTick(mod, dt);
+    if (g_net.on) NetState(mod, d);
 }
 
 /* ---- re-checks of the round ------------------------------------------------------------------------------------------- */
@@ -901,7 +975,7 @@ static void MissionStarted(HfMod* mod, const HfStateEvent* e, void* user)
     EnsureRound(mod, "mission start");
     memset(g_burned, 0, sizeof g_burned);
     TlViewReset();
-    g_lance.on = 0; g_throw.on = 0; g_lanceCopy.ref = 0; g_throwCopy.ref = 0;   /* copies of the last mission's world are gone */
+    for (int k = 0; k < TL_SEATS; k++) { g_lanceS[k].on = 0; g_throwS[k].on = 0; g_lanceCopyS[k].ref = 0; g_throwCopyS[k].ref = 0; }   /* copies of the last mission's world are gone */
     if (TL_OWN_SOUNDS) { char s[160]; TlSoundState(s, sizeof s); HF_API(mod)->log(mod, "sounds: %s", s); }
 }
 static void PlayerSpawned(HfMod* mod, const HfPlayerEvent* e, void* user) { (void)e; (void)user; EnsureRound(mod, "a player dropped in"); }
@@ -933,6 +1007,7 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
         }
     }
     LookAdd(mod);   /* 0.1.12 look study (tl_look.h) */
+    NetInit(mod);
     g_weaponDef = (HfEntityDef){.size = sizeof(HfEntityDef), .name = "cookie/throughline/weapon", .base = HF_ENTITY_PLAS45_EPOCH,
         .unit = "cookie/throughline/gun", .own_all = 1, .title = "Throughline", .designation = TL_DESIGNATION, .description = kDescription};
     g_weapon = hf->register_entity(mod, &g_weaponDef);

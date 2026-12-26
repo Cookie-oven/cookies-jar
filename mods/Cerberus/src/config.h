@@ -90,6 +90,15 @@
 #define CERB_LEAD_VOLUME 0.65f             /* 0..1; the game's sliders count on top of this (hd2_volume.h). 0.65: as loud as the Impaler's charge */
 #define CERB_BOOM_VOLUME 0.75f             /* as loud as the Impaler's blast; the explosion is a heavier Epoch impact (user 2026-12-22) */
 #endif
+#define CERB_MATE_NOVA 1                   /* 0.8.0: 1: the host deals a joined player's nova for them, enemy by enemy (cerb_mate.h); 0: it is only a picture, as in 0.7.5 */
+#define CERB_MATE_GAP 12.0                 /* seconds between two such novas of one player: a gun needs 16 (7 locked, 9 of fire) */
+#define CERB_MATE_EVEN 0.65f               /* the share that goes through armour as strong as the nova's AP (the game's known rule; not read from its code) */
+#define CERB_MATE_FUSION 1                 /* 0.8.0: 1: fusion blasts are told to the others: all see them, and the host deals a joined player's (cerb_mate.h); 0: off for a joined player, unseen by the others */
+#define CERB_FUSE_BURST 4                  /* of one player: this many at once ... */
+#define CERB_FUSE_EVERY 2.0                /* ... then one in this many seconds (25 hits at 600 a minute take 2.5) */
+#define CERB_FUSE_REACH 400.0f             /* metres from the shooter: the bolt starts at 550 m/s and its drag stops it before 370 */
+#define CERB_FUSE_OFF 30.0f                /* metres from the enemy's own middle to where it was hit: the largest are some 20 long */
+#define CERB_MATE_BOOM 1                   /* 0.7.5: 1: a teammate's explosion is heard too, quieter with the distance (half at 12 m); their build-up never is */
 
 /* Sound: 0 = the Scorcher's own shot event, as it is; 1 = our bank's (take A "heavy"; not built yet) */
 #define CERB_OWN_SOUND 1          /* 1: our own bank (sound/build_bank.py, take A heavy); 0: the Scorcher's stock shot */

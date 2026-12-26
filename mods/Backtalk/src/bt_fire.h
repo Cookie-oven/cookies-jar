@@ -2,7 +2,8 @@
  *
  *   render step   BtMuzzleTell: where the barrel's mouth is in this frame, which way it looks, and whether it is on its target
  *   game thread   BtFire: short bursts at BT_RPM while the barrel is on the target, the line to it is clear and no teammate stands near it.
- *                 A round is the loader's spawn_projectile: yours, with the tracer and the hits of a real one. Host and solo only.
+ *                 A round is the loader's spawn_projectile: yours, with the tracer and the hits of a real one. That works on the host
+ *                 and alone; when you joined a friend the host fires it for you (bt_net.h).
  * Our own round and damage rows (copies of the Liberator's with fixed numbers): nothing here touches another gun.
  *
  * The flash is the Liberator's own effect, made in a copy of ours and set off through the engine's world functions, the table at
@@ -73,12 +74,12 @@ typedef void (*BtFxFire)(uintptr_t world, uint32_t id, uint32_t event, const flo
 typedef uint8_t (*BtFxAlive)(uintptr_t world, uint32_t id);
 typedef void (*BtFxAway)(uintptr_t world, uint32_t id);
 typedef uint8_t (*BtFxKnows)(uintptr_t world, uint64_t effect, uint32_t event);
-static struct { int state, in, lines; float wait; BtFxMake make; BtFxPlace place; BtFxFire fire; BtFxAlive alive; BtFxAway away; BtFxKnows knows; ULONGLONG born; uintptr_t game, world; uint64_t effect; uint32_t id; long made, shown; } g_fx;
+static struct { uint32_t mate[3]; ULONGLONG mateBorn[3]; int state, in, lines; float wait; BtFxMake make; BtFxPlace place; BtFxFire fire; BtFxAlive alive; BtFxAway away; BtFxKnows knows; ULONGLONG born; uintptr_t game, world; uint64_t effect; uint32_t id; long made, shown; } g_fx;
 static uintptr_t BtFxWorld(uint32_t most)   /* the world for effects now, or 0; another one than last time: what we made went with the old one */
 {
     uint64_t w = 0; uint32_t queued = 0;
     if (!BtRd(g_fx.game + G_FX_WORLD, &w, 8) || w < 0x10000 || (w & 7) != 0) w = 0;
-    if ((uintptr_t)w != g_fx.world) { g_fx.world = (uintptr_t)w; g_fx.id = 0; }
+    if ((uintptr_t)w != g_fx.world) { g_fx.world = (uintptr_t)w; g_fx.id = 0; memset(g_fx.mate, 0, sizeof g_fx.mate); }
     return w != 0 && BtRd((uintptr_t)w + FX_QUEUE, &queued, 4) && queued < most ? (uintptr_t)w : 0;
 }
 static int BtFxReady(HfMod* mod)
@@ -110,20 +111,37 @@ static void BtFxLoad(HfMod* mod, float dt)
     g_fx.in = 1; g_fx.effect = gun != NULL ? gun->muzzle_flash : 0;
     HF_API(mod)->log(mod, "flash: the Liberator's package is in, its flash is %016llx%s", (unsigned long long)g_fx.effect, g_fx.effect ? "" : ": none is shown");
 }
-static void BtFxShot(HfMod* mod, const BtMuzzle* m)
+static void BtFxFlash(HfMod* mod, const float pose[16], const float vel[3], uint32_t* id, ULONGLONG* born)
 {
     uintptr_t world = g_fx.state > 0 && g_fx.effect ? BtFxWorld(4000u) : 0;
     uint64_t system = 0;
     if (!world || !BtRd(world + FX_SYSTEM, &system, 8) || system < 0x10000) return;
-    if (g_fx.id == 0 || (GetTickCount64() - g_fx.born > 100 && !g_fx.alive(world, g_fx.id)))       /* just ordered: the engine has not made it yet */
+    if (*id == 0 || (GetTickCount64() - *born > 100 && !g_fx.alive(world, *id)))       /* just ordered: the engine has not made it yet */
     {
         if (!g_fx.knows(world, g_fx.effect, FX_EVENT)) { HF_API(mod)->log(mod, "flash: the engine does not know %016llx as a muzzle flash: none this session", (unsigned long long)g_fx.effect); g_fx.effect = 0; return; }
-        g_fx.id = g_fx.make(world, g_fx.effect, m->pose); g_fx.made++; g_fx.born = GetTickCount64();
-        if (g_fx.id == 0xFFFFFFFFu) g_fx.id = 0;
-        if (g_fx.lines++ < 6) HF_API(mod)->log(mod, "flash: ours %s (id %u)", g_fx.id ? "made" : "REFUSED by the engine", g_fx.id);
-        if (g_fx.id == 0) return;
+        *id = g_fx.make(world, g_fx.effect, pose); g_fx.made++; *born = GetTickCount64();
+        if (*id == 0xFFFFFFFFu) *id = 0;
+        if (g_fx.lines++ < 6) HF_API(mod)->log(mod, "flash: ours %s (id %u)", *id ? "made" : "REFUSED by the engine", *id);
+        if (*id == 0) return;
     }
-    g_fx.place(world, g_fx.id, m->pose); g_fx.fire(world, g_fx.id, FX_EVENT, NULL, m->vel); g_fx.shown++;
+    g_fx.place(world, *id, pose); g_fx.fire(world, *id, FX_EVENT, NULL, vel); g_fx.shown++;
+}
+static void BtFxShot(HfMod* mod, const BtMuzzle* m) { BtFxFlash(mod, m->pose, m->vel, &g_fx.id, &g_fx.born); }
+/* A teammate's flash (seat k): each gun has its own, so two never share one. dir: a unit vector */
+static void BtFxMateShot(HfMod* mod, int k, const float at[3], const float dir[3])
+{
+    static const float still[3]; float w[16] = {0}, l = sqrtf(dir[0] * dir[0] + dir[1] * dir[1]);
+    if (!(l > 1e-3f)) return;                                           /* straight up or down: the gun never points there */
+    w[0] = dir[1] / l; w[1] = -dir[0] / l; memcpy(w + 4, dir, 12);      /* right, ahead, up = right x ahead */
+    w[8] = w[1] * w[6]; w[9] = -w[0] * w[6]; w[10] = w[0] * w[5] - w[1] * w[4]; memcpy(w + 12, at, 12); w[15] = 1.0f;
+    BtFxFlash(mod, w, still, &g_fx.mate[k], &g_fx.mateBorn[k]);
+}
+static void BtFxMateStop(int k)
+{
+    if (g_fx.state <= 0 || g_fx.mate[k] == 0) return;
+    uintptr_t world = BtFxWorld(7900u);
+    if (world && g_fx.mate[k]) g_fx.away(world, g_fx.mate[k]);
+    g_fx.mate[k] = 0;
 }
 static void BtFxStop(void)                  /* off your back, or the mission is over */
 {
@@ -132,6 +150,8 @@ static void BtFxStop(void)                  /* off your back, or the mission is 
     if (world && g_fx.id) g_fx.away(world, g_fx.id);
     g_fx.id = 0;
 }
+
+#include "bt_net.h"
 
 /* ---- the trigger ----------------------------------------------------------------------------------------------------------- */
 static struct { float wait; int left, burst, refused, off, waited; uint32_t seed; int lines; long shots, held; const char* why; } g_gun;        /* game thread only */
@@ -169,16 +189,21 @@ static void BtBurstEnd(void)
     if (g_gun.burst > 0) { BtSound(BT_SHOTS + (int)(BtRandom() * BT_TAILS), 1.0f); if (g_gun.wait < BT_PAUSE) g_gun.wait = BT_PAUSE; }
     g_gun.burst = 0; g_gun.left = BT_BURST - 1 + (int)(BtRandom() * 3.0f);
 }
-static int BtShoot(HfMod* mod, const BtMuzzle* m)       /* 1: a round left the barrel */
+static int BtShoot(HfMod* mod, const BtMuzzle* m, uint32_t me, int left)       /* 1: a round left the barrel. left: the count after it */
 {
     const HfApi* hf = HF_API(mod); float d[3], a = 6.2831853f * BtRandom(), r = tanf(BT_SPREAD * BT_RAD) * sqrtf(BtRandom()), l = 0;
     for (int j = 0; j < 3; j++) { d[j] = m->dir[j] + r * cosf(a) * m->pose[j] + r * sinf(a) * m->pose[8 + j]; l += d[j] * d[j]; }
     l = sqrtf(l);
     for (int j = 0; j < 3; j++) d[j] /= l;
+    if (BtJoined())                                                         /* the host's is the one that hits; you see yours at once */
+    {
+        if (!BtNetShot(mod, m->pose + 12, d, me, m->ent, left)) { g_gun.wait = 0.15f; return 0; }
+        BtOwnRound(0, me, m->pose + 12); BtGhostFire(mod, m->pose + 12, d, me); return 1;
+    }
     uint32_t got = (uint32_t)hf->spawn_projectile(mod, g_btRound, m->pose + 12, d);
-    if (got == HF_ACT_DONE || got == HF_ACT_REQUESTED || got == HF_ACT_QUEUED) { g_gun.refused = 0; return 1; }
+    if (got == HF_ACT_DONE || got == HF_ACT_REQUESTED || got == HF_ACT_QUEUED) { g_gun.refused = 0; if (BtTogether()) BtNetShot(mod, m->pose + 12, d, me, m->ent, left); return 1; }
     if (got == HF_ACT_WAITING) { if (!g_gun.waited++) GUN_LOG("fire: its round is being loaded"); }
-    else if (++g_gun.refused >= 20) { g_gun.off = 1; GUN_LOG("fire: refused 20 times (%s): it holds fire for the rest of this mission. It can only fire when you host or play alone", hf->last_log(mod)); }
+    else if (++g_gun.refused >= 20) { g_gun.off = 1; GUN_LOG("fire: refused 20 times (%s): it holds fire for the rest of this mission", hf->last_log(mod)); }
     g_gun.wait = 0.15f;
     return 0;
 }
@@ -193,12 +218,13 @@ static int BtFire(HfMod* mod, int go, uint32_t me, uint32_t target, int rounds, 
     if (!go || g_btRound == 0 || g_gun.off || rounds <= 0 || target == 0 || m.ent != target || !m.aimed || GetTickCount64() - m.at > 150) { BtBurstEnd(); return rounds; }
     n = BtFriends(mod, me, friends, 4);
     for (int i = 0; i < n; i++) if (BtFriendNear(m.pose + 12, m.dir, m.len, friends[i])) why = "a teammate is near the line of fire";
+    if (BtJoined() && !BtHostHere()) why = "the host's Backtalk does not answer, and only the host can fire";
     if (why != g_gun.why) { g_gun.why = why; if (why) { g_gun.held++; GUN_LOG("fire: held: %s (%.1f m to the target)", why, (double)m.len); } }
     if (why) { BtBurstEnd(); return rounds; }
     for (int k = 0; k < 2 && g_gun.wait <= 0 && rounds > 0; k++)
     {
         if (g_gun.left <= 0) { BtBurstEnd(); break; }
-        if (!BtShoot(mod, &m)) break;
+        if (!BtShoot(mod, &m, me, rounds - 1)) break;
         g_gun.wait += 60.0f / BT_RPM; g_gun.left--; g_gun.burst++; g_gun.shots++; rounds--;
         InterlockedIncrement(&g_btShots);
         BtFxShot(mod, &m); BtSound((int)(g_gun.shots * 5 % BT_SHOTS), 0.92f + 0.12f * BtRandom());
