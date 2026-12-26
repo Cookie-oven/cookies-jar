@@ -1,0 +1,19 @@
+{
+  "name": "Bingus Shared Loader",
+  "revision": "loader-v20",
+  "display_version": "v20",
+  "steam_build": 25480438,
+  "exe_version": "1.8.46015.0",
+  "game_exe_sha256": "F5FEE03DCFDB2E553A4752C283590950AC13316B376D8196AA556FF0400D5F06",
+  "game_dll_sha256": "2E2C3B7C2500646DADD5F2B4C6E0504DBB7E7896139F64CDDC0D1813C718F51E",
+  "runtime_verified": true,
+  "files": {
+    "9ba626afa44a3aa3.patch_0": "B63CB72F653CEB83E1AC8BE47940DE6B56FDDCF365EA13E73FCCD55103DFF7E5",
+    "9ba626afa44a3aa3.patch_0.gpu_resources": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+    "9ba626afa44a3aa3.patch_0.stream": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+  },
+  "provides": {
+    "shared_loader_api": 1,
+    "addon_discovery": 1
+  }
+}

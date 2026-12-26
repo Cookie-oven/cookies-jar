@@ -38,7 +38,8 @@ Some mods use another one:
 |---|---|---|
 | `SEAF-Artillery-Loadout` | `Cookie-Overlay` | nothing shows on screen |
 | `Mini-Silo-Pack` | `Utility-Slot` | there is no slot for the missile pointer |
-| `Fire-Mortar`, `Sterilizer-Acid`, `Speargun-Gas-HE`, `Liberator-Explosive`, `Lightning-Pacifier`, `Expendable-Leadwall`, `Exoskeleton-Backpack` | `Explosives-Library-Fix` | some blasts are missing or plainer |
+| `Fire-Mortar`, `Sterilizer-Acid`, `Speargun-Gas-HE`, `Liberator-Explosive`, `Expendable-Leadwall`, `Exoskeleton-Backpack` | `Explosives-Library-Fix` | some blasts are missing or plainer |
+| `Driver-Hud` (optional) | `Bingus-Shared-Loader` (optional) | nothing shows on screen |
 | `More-Plasma-Stratagems` | `Explosives-Library-Fix` | its stratagems cannot be picked |
 | `SHODAN-Extras`, `SG-22-Heavy-Buckshot`, `Liberator-Explosive` | `SSEO-Tuning` | they load, but belong together: their numbers are tuned as one set |
 
@@ -60,9 +61,11 @@ Some mods use another one:
 
 **More Plasma Stratagems** is HadePasianax's mod. A newer version than ours stays; an older one is replaced and goes into the backup. Its two extra settings (mortar charge, barrage grouping) only show in the MODS menu if you also have Bingus Shared Loader; everything else works without it. Do not want it: `install.cmd -Skip More-Plasma-Stratagems`.
 
+**The HUD set** (`Bingus-Shared-Loader`, `Driver-Hud`, `Lua-Crash-Guard`) is added only by `2-ADD-HUD-DOUBLE-CLICK-ME.cmd`, or by name with `-Only`. Once it is there, `install.cmd` keeps it up to date. You already have that loader or DRIVER HUD switched on? Yours stays and ours is not added. Unlike our other mods, the loader replaces one of the game's own scripts, as every Lua loader does.
+
 **DiverKit** is tanau4's mod, brought to HellForge by BeelzebubSDS. A newer version than ours stays; an older one is replaced and goes into the backup. Your presets stay as they are. Do not want it: `install.cmd -Skip DiverKit`.
 
-**The game crashes when you select an operation?** Switch off Chef Shared Loader and Bingus Shared Loader if you have them. One player's crash went away with both of them and HellForge's own Vanilla Plus off; which of them causes it is not known yet. Nothing in this pack needs the two loaders, but your own Lua mods may.
+**Using Chef Shared Loader? Switch it off.** The game can crash when you pick an operation. One player had it with only that loader on; with it off the game ran normally. Why it happens is not known. Nothing in this pack needs it. Bingus Shared Loader is a different one: the optional DRIVER HUD uses it.
 
 **Do not run both:** the Lua versions of DiverKit, One Truest Flag, Refresh Operations or the Vanilla Plus Megapack beside the ones here; or our `Utility-Slot` and MajorXAce's Utility Support Slot do the same job. `Explosives-Library-Fix` has the same id as hade's Explosives Library, so it takes its place; `undo.cmd` brings yours back.
 
@@ -87,6 +90,15 @@ undo.cmd -Backup 20261224-180000-install
 Want everything copied, skins and all? `install.cmd -FullBackup` (this can take many GB). Another place for the backups: `install.cmd -BackupTo:C:\CookiesJar-backups` (with the colon, so the line cannot break in two when you paste it), and the same again for `undo.cmd`. A path with spaces needs quotes around it.
 
 Without any script: close the game and HellForge, delete the folders of our mods from `Documents\HellForge\mods`, copy the ones from the backup's `mods` folder back in (each sits in a numbered folder), and put the saved `hellforge-mods.json` back.
+
+## Balance it yourself, in the game (F8)
+
+HellForge has an editor of its own, and our new weapons and backpacks each have a page in it. Press **F8** in the game, find the weapon by name, change a number, then **APPLY** (F9). HellForge keeps your changes for the next start. EXPORT makes a preset you can give to a friend.
+
+- What is there: the numbers the game itself keeps for that gun, such as rate of fire, handling, cooldown, and flight and damage of its rounds. How many differ per weapon: a lot for the Impaler, Throughline, Cerberus and Mallet, only a few for the Backtalk and Backhand.
+- What is not there: what our own code decides (how the Backtalk picks a target, the Cerberus fusion, the Hydra's split). Those are in `src\config.h`, see below. Magazines and reloads of the two sidearms are not on their pages either.
+- Playing together: your changes are yours alone, unless the host shares theirs. Then everyone plays with the host's numbers and cannot change them there.
+- The editor is a mod of HellForge's own. If F8 does nothing, look on the Mods page whether it is switched on.
 
 ## Change a mod
 

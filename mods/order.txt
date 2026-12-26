@@ -19,6 +19,7 @@ MGX-42-Overhaul
 MG-93-Auditor
 Lumberer-Cremator-Flame-Effect
 Lua-Stat-Ports
+Lua-Crash-Guard
 Lightning-Pacifier
 Liberator-Explosive
 Laser-Sentry-Cooling
@@ -36,10 +37,12 @@ Expendable-Leadwall
 Exosuit-Heavy-Armor
 Exoskeleton-Backpack
 EXO-Beacon-Launcher
+Driver-Hud
 DiverKit
 Directional-Shield-Primaries
 Cookie-Overlay
 Cerberus
 BoomStick
+Bingus-Shared-Loader
 Backtalk
 Backhand

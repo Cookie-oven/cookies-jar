@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "cookie.lua-crash-guard",
+  "name": "Lua Crash Guard",
+  "version": "0.4.1",
+  "description": "For people who run Lua mods. Catches Lua errors that would otherwise close the game, and writes the guilty script into its log. Changes nothing in play.",
+  "gameplay": false,
+  "code": {
+    "dll": "lua_crash_guard.dll",
+    "sdk": 16
+  }
+}

@@ -32,6 +32,12 @@ order and switches are as they were.
 
 **Remove:** double-click `uninstall.cmd`. It removes only this pack's mods, after asking. Your other mods stay.
 
+## The HUD (optional)
+
+Double-click `2-ADD-HUD-DOUBLE-CLICK-ME.cmd`. It adds **DRIVER HUD** by **FireScallion** (hull, ammunition, reload, tires and seats while you sit in a tank
+or FRV), **Bingus Shared Loader** by **CowboyBingus**, which it needs, and our own Lua Crash Guard. Only you see it, friends need nothing.
+It is not in the normal install, because not everybody wants Lua mods. **Chef Shared Loader** must be off: with it on, the game can crash when you pick an operation.
+
 ## Playing together
 
 Everyone in the lobby needs the same HellForge and the same mods in the same versions: the easy way is that all of you install
@@ -46,6 +52,10 @@ change some, so a skin for the same thing can clash with them). The installer ch
 switches. Mods that change the *numbers* of the same weapons can overlap with our tuning mods: [MANUAL.md](MANUAL.md) says
 who wins and how to leave our tuning out.
 
+## Your own balance
+
+Press **F8** in the game: HellForge's own editor has a page for each of our new weapons and backpacks. Which numbers it reaches: [MANUAL.md](MANUAL.md).
+
 ## Do it yourself
 
 Only some of the mods, no scripts, changing the numbers, using our code: [MANUAL.md](MANUAL.md).
@@ -58,6 +68,9 @@ Not everything is ours. **Helldrivers Warbond** and **Scope of Authority** are m
 their permission. They bring two paid warbonds to HellForge, so **you need to own the warbond** in the real game: buy it there,
 then sync your account in HellForge (Profile > Account sync). Until then its weapons and gear stay locked. Don't want them?
 `install.cmd -Skip Helldrivers-Warbond,Scope-of-Authority`
+
+**[P-3 Triumvir and SG-22D BoomStick](MODS.md)** are built on guns from two warbonds. HellForge shows them only if your account owns
+**Steeled Veterans** (Triumvir) or **Viper Commandos** (BoomStick), and after an account sync (Profile > Account sync).
 
 **[More Plasma Stratagems](https://www.nexusmods.com/helldivers2/mods/18532)** is made by **HadePasianax** and is here with their permission, with
 models and textures by **Flash**, **TalismanH** and **Crusader555**. It needs no warbond.

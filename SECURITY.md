@@ -13,6 +13,8 @@
   `hf_shared_dispatcher.dll` is enochlophobianumerophobia's file, unchanged, with its source beside it.
   SHA-256 `6ba2d2c4cf30d0db9eabc20458311b6f2951fdef3c8a95432361a00ed78f8315`.
   Rather not? `install.cmd -Skip Vanilla-Plus-Megapack,Shared-Callback-Manager`
+- The optional HUD set brings Lua scripts packed the way the game keeps them: `Bingus-Shared-Loader` is CowboyBingus's v20, unchanged (its own manifest lists the
+  SHA-256), `Driver-Hud` is FireScallion's 1.5.1 with one fix by us. They are only added when you start `2-ADD-HUD-DOUBLE-CLICK-ME.cmd`.
 - There are no other ready-made programs in the pack (no `.exe`, no other `.dll`).
 - The helper scripts (`install`, `check-setup`, `undo`, `uninstall`, `collect-logs`) are plain PowerShell. They need no
   administrator rights and download nothing. `install`, `undo` and `uninstall` make a backup in

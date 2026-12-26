@@ -8,9 +8,9 @@ Co-op: *everyone needs it* = everyone in the lobby needs the same version. *your
 |---|---|---|---|---|---|
 | A/LAS-98 Laser Sentry - faster cooling | 0.1.0 | code | everyone needs it | Beta | `mods/Laser-Sentry-Cooling` |
 | AR-23E Liberator Explosive - HE / FLAK | 0.2.5 | code | everyone needs it | Beta | `mods/Liberator-Explosive` |
-| B/AR-23 Backtalk | 0.5.0 | model + code | everyone needs it | Stable | `mods/Backtalk` |
-| B/MLS-6 Backhand | 0.3.3 | model + code | everyone needs it | Stable | `mods/Backhand` |
-| Cookie Overlay | 1.1.0-cookie.1 | code | your own (HUD only) | Stable | `mods/Cookie-Overlay` |
+| B/AR-23 Backtalk | 0.5.1 | model + code | everyone needs it | Stable | `mods/Backtalk` |
+| B/MLS-6 Backhand | 0.3.4 | model + code | everyone needs it | Stable | `mods/Backhand` |
+| Cookie Overlay | 1.1.1 | code | your own (HUD only) | Stable | `mods/Cookie-Overlay` |
 | Directional Shield with all primaries | 0.2.0 | code | everyone needs it | Beta | `mods/Directional-Shield-Primaries` |
 | EXO-45 Patriot heavy minigun round (AP4) | 1.0.0 | code | everyone needs it | Beta | `mods/Patriot-AP4` |
 | EXO-K Destrier | 1.0.6 | model + code | everyone needs it | Stable | `mods/Exoskeleton-Backpack` |
@@ -18,7 +18,7 @@ Co-op: *everyone needs it* = everyone in the lobby needs the same version. *your
 | Fire Mortar Sentry | 2.5.1 | model + code | everyone needs it | Beta | `mods/Fire-Mortar` |
 | FLK-28 Mallet | 0.1.5 | model + code | everyone needs it | Stable | `mods/Flak-Cannon` |
 | Gas Barrage | 2.0.2 | code | everyone needs it | Beta | `mods/Gas-Barrage` |
-| IMP-45 Impaler | 0.1.63 | model + code | everyone needs it | Stable | `mods/Impaler` |
+| IMP-45 Impaler | 0.1.64 | model + code | everyone needs it | Stable | `mods/Impaler` |
 | LAS-98 Laser Cannon ramp | 0.1.0 | code | everyone needs it | Beta | `mods/LAS-98-Ramp` |
 | Laser Refit | 1.1.0 | numbers | your own numbers | Beta | `mods/Laser-Refit` |
 | Lightning Pacifier | 0.5.0 | code | everyone needs it | Beta | `mods/Lightning-Pacifier` |
@@ -72,6 +72,18 @@ Made by: More Plasma Stratagems by HadePasianax (https://www.nexusmods.com/helld
 | Vanilla Plus Megapack | 0.2.1-cookie.1 | code | everyone needs it | Beta | `mods/Vanilla-Plus-Megapack` |
 
 Made by: Explosives Library by hade and contributors (https://www.nexusmods.com/helldivers2/mods/18533), GPL-3.0 and MIT licence, with our fixes, EXO Beacon Launcher by enochlophobianumerophobia, MIT licence, Shared Callback Manager by enochlophobianumerophobia, MIT licence, Vanilla Plus Megapack by CowboyBingus (https://github.com/CowboyBingus/VanillaPlusMegapack), 0BSD licence.
+
+## Optional: the HUD set
+
+Not part of the normal install. Double-click `2-ADD-HUD-DOUBLE-CLICK-ME.cmd` to add all three.
+
+| Mod | Version | Kind | Co-op | Status | Folder |
+|---|---|---|---|---|---|
+| Bingus Shared Loader v20 | 20.0.0 | Lua | your own (HUD only) | Beta | `mods/Bingus-Shared-Loader` |
+| DRIVER HUD | 1.5.1-cookie.1 | Lua | your own (HUD only) | Beta | `mods/Driver-Hud` |
+| Lua Crash Guard | 0.4.1 | code | your own (HUD only) | Beta | `mods/Lua-Crash-Guard` |
+
+Made by: Bingus Shared Loader v20 by CowboyBingus (https://www.nexusmods.com/helldivers2/mods/16292), 0BSD licence, DRIVER HUD by FireScallion (https://www.nexusmods.com/helldivers2/mods/16358), MIT licence. The guard is ours.
 
 ## Rewritten by us from another player's mod
 

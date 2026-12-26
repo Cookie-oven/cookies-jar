@@ -76,6 +76,7 @@
 #define BH_FRIEND_GAP 1.0f                 /* it holds fire while a teammate is this near a rocket's way */
 #define BH_FRIEND_BLAST 4.0f               /* ... and leaves an enemy alone with a teammate this near it */
 #define BH_SAFE_MS 500u                    /* our own blasts spare every Helldiver this long after they go off */
+#define BH_PACK_PACKAGE 0x15EB7241C3616351ull        /* packages/generated/loadout/recoilless_rifle_backpack: our model, paint and materials are a patch in it (hellforge-data.json) */
 #define BH_ROCKET_PACKAGE 0x11BBDF8CE39E5FC5ull      /* the Rocket Sentry's: what our rocket and its blast look like (HellForge's references.json) */
 
 /* Its launches (sounds\launch_*.wav). The game's sliders count on top of this (hd2_volume.h): this is their volume, 0..1. 0 below: silent. */

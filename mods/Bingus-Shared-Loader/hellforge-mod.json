@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "id": "cookiesjar.bingus-shared-loader",
+  "name": "Bingus Shared Loader v20",
+  "version": "20.0.0",
+  "description": "By CowboyBingus. Runs Lua mods such as DRIVER HUD. Changes nothing by itself.",
+  "gameplay": false
+}

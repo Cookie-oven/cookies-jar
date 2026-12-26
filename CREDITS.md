@@ -38,6 +38,8 @@ The ideas and the originals are theirs. We found no licence with either and coul
 | Vanilla Plus Megapack | **CowboyBingus**, https://github.com/CowboyBingus/VanillaPlusMegapack | 0BSD | `mods/Vanilla-Plus-Megapack` (their 0.2.1 with 12 small changes by us, so it runs on HellForge 0.5) |
 | EXO Beacon Launcher | **enochlophobianumerophobia** | MIT | `mods/EXO-Beacon-Launcher` (adapted by us to HellForge 0.5, with a new icon) |
 | Shared Callback Manager | **enochlophobianumerophobia** | MIT | `mods/Shared-Callback-Manager` (unchanged) |
+| DRIVER HUD | **FireScallion**, https://www.nexusmods.com/helldivers2/mods/16358 | MIT | `mods/Driver-Hud` (their 1.5.1 with one fix by us for HellForge 0.5; its own credits are in `CREDITS.txt` there) |
+| Bingus Shared Loader | **CowboyBingus**, https://www.nexusmods.com/helldivers2/mods/16292 | 0BSD | `mods/Bingus-Shared-Loader` (v20, unchanged) |
 | Explosives Library | hade and contributors, https://www.nexusmods.com/helldivers2/mods/18533 | GPL-3.0 and MIT | `mods/Explosives-Library-Fix` (their mod with our fixes for our set) |
 | Dear ImGui | Omar Cornut and contributors | MIT | `mods/Cookie-Overlay/src/imgui` |
 | stb_truetype, stb_rect_pack, stb_textedit | Sean Barrett | public domain / MIT | inside Dear ImGui |

@@ -1,4 +1,4 @@
-/* B/MLS-6 Backhand (cookie.backhand) 0.3.1: a backpack with a battery of six homing rockets on a folding arm. HellForge, game build 25480438.
+/* B/MLS-6 Backhand (cookie.backhand) 0.3.4: a backpack with a battery of six homing rockets on a folding arm. HellForge, game build 25480438.
  * Made from the B/AR-23 Backtalk 0.4.1's own code; the two live side by side and share nothing. The rockets are guided our Hydra's way.
  *
  * Your backpack action (whatever it is bound to) unfolds it. It locks onto enemies by itself, the ones you look at first, then the rest ahead
@@ -26,7 +26,7 @@
 #include "bh_drive.h"
 #include "hd2_ground_icon.h"
 
-#define BH_VERSION "0.3.3"
+#define BH_VERSION "0.3.4"
 #define SUPPORT_HELLPOD 0x73F8498BFFDCF415ull
 #define JUMP_RACK 0x61353DF120F27732ull            /* the Jump Pack's hellpod rack: one item */
 #define AVATAR_RESOURCE 0x4D1C334D294DFA97ull      /* a Helldiver */
@@ -144,13 +144,28 @@ static void Update(HfMod* mod, int mission, int presses, float dt)
     InterlockedExchange64(&g_bhShare, BhShare(pack, rounds));
     InterlockedExchange(&g_bhOut, out);
 }
+/* For the log: which package the call-in names (once), and whether our model is loaded (when that changes). */
+static void ModelLog(HfMod* mod, int mission, float dt)
+{
+    static float next; static int here = -1, lines, told; const HfApi* hf = HF_API(mod); uint64_t package = 0;
+    if (!mission) { here = -1; next = 0; return; }
+    if ((next -= dt) > 0 || lines >= 20) return;
+    next = 2.0f;
+    uintptr_t row = !told && g_stratagem && hf->stratagem_row != NULL ? hf->stratagem_row(g_stratagem) : 0;
+    if (row && Rd(mod, row + 0xA8u, &package, 8)) { told = 1; hf->log(mod, "call-in: it brings package %016llx (%s)", (unsigned long long)package, package == BH_PACK_PACKAGE ? "our model's" : "NOT our model's"); }
+    HfFn_CanGetResource has = hf_fn_CanGetResource(mod);
+    if (has == NULL || hf->resource_hash == NULL) return;
+    int now = has(0xE0A48D0BE9A7453Full, hf->resource_hash(BH_PACK_UNIT)) != 0;                /* the type "unit" */
+    if (now != here) { lines++; hf->log(mod, "model: %s", now ? "loaded" : "not loaded (as it should be while nobody has picked the Backhand)"); }
+    here = now;
+}
 static void Tick(HfMod* mod, float dt, void* user)
 {
     static double clock;
     (void)user;
     if (dt > 0.0f && dt < 5.0f) clock += dt;
     Update(mod, HF_API(mod)->game_state(mod) == HF_STATE_MISSION, -1, dt);
-    BhMarkKeep(mod); BhSoundTell(mod);
+    BhMarkKeep(mod); BhSoundTell(mod); ModelLog(mod, HF_API(mod)->game_state(mod) == HF_STATE_MISSION, dt);
     if (g_dataIn && g_pack != 0) hgi_set(mod, g_wornWas ? &g_iconWorn : &g_iconGround, (uint64_t)g_pack, clock);
 }
 
@@ -242,7 +257,10 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
     s.cooldown = BH_COOLDOWN;
     s.payload = g_payload;
     s.payload_count = 2;
-    s.loads_item = HF_ITEM_GR8_RECOILLESS_RIFLE;                   /* its package holds the stock pack's materials, and our unit as a patch */
+    /* The two packages a call-in brings, paired as the Recoilless Rifle's own row pairs them. Up to 0.3.3 the first was left out, so the loader took the
+     * Jump Pack's (our rack is a copy of its rack) and our model came in only when another mod had asked for its package: else a purple question mark. */
+    s.package = BH_PACK_PACKAGE;                                   /* our model */
+    s.loads_item = HF_ITEM_GR8_RECOILLESS_RIFLE;                   /* the launcher's package (6CA87637EAEB5923): none of our model is in it; kept as it always was */
     s.selection_category = section;
     s.selection_order = BH_ORDER;
     s.flags = HF_TRAIT_HELLPOD | HF_TRAIT_BACKPACK;

@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "id": "cookiesjar.driver-hud",
+  "name": "DRIVER HUD",
+  "version": "1.5.1-cookie.1",
+  "description": "By FireScallion. Shows hull, ammunition, reload, tires and seats while you sit in a tank or FRV. Needs Bingus Shared Loader.",
+  "gameplay": false
+}

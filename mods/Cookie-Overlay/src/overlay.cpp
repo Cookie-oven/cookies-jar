@@ -3,7 +3,7 @@
  * How: the game's swap chain Present / Present1 / ResizeBuffers / ResizeBuffers1 and the command queue's
  * ExecuteCommandLists are hooked through HellForge's hook chain (the F8 editor, RTSS and ShadowPlay hook the same
  * functions; the chain keeps everyone's hook). The function addresses come from a throwaway device, queue and swap
- * chain made once at game load, at priority 100 so the overlay runs ahead of the F8 editor in each chain. When a mod has a layer to show, each Present records one command list on the game's
+ * chain made once the game is drawing (1.1.1, WaitToHook), at priority 100 so the overlay runs ahead of the F8 editor in each chain. When a mod has a layer to show, each Present records one command list on the game's
  * own direct queue (the one the presenting thread last used): back buffer PRESENT -> RENDER_TARGET, Dear ImGui's
  * draw lists, -> PRESENT. With nothing to show it does no work at all.
  *
@@ -32,7 +32,7 @@
 #include "imgui/imgui.h"
 #include "imgui/imgui_impl_dx12.h"
 
-#define VERSION "1.1.0-cookie.1"
+#define VERSION "1.1.1"
 #define HOOK_PRIORITY 100   /* ahead of the F8 editor (priority 0) in each shared chain */
 #define STALL_SECONDS 3.0f
 #define SLOTS 3          /* ImGui frames in flight: one command allocator and fence value each */
@@ -978,24 +978,27 @@ static float g_since, g_stallFor;
 static uint64_t g_lastFrames;                                          /* Present + Present1 at the last tick */
 static uint64_t g_seenPresent, g_seenPresent1, g_seenEcl, g_seenDraws; /* at the start of the 10 s window */
 static bool g_stallSaid;
-/* The swap chain's hooks, late. 1.0.0-cookie.3 and before hooked Present at game load, a minute before HellForge's editor.
- * The editor, joining our chain, wrote no jump of its own and took the jump it found (RivaTuner's by then) for its own:
- * its watchdog never moved in front, and neither it nor we got a frame (sessions 40b8d828, 36968928: Present 0, the
- * editor "in front already" at RivaTuner's address). Now only the queue is hooked at game load. The editor joining that
- * chain shows as our original pointer for it changing; two seconds later (it hooks the swap chain in the same breath)
- * ours go in, first in each chain. No editor: 60 s after the game's data is in, or 240 s after the game loaded. */
-struct Targets;
-static void HookSwapChain(HfMod* mod, const char* why);
-static EclFn g_eclAtHook;
-static float g_clock, g_joinSeenAt = -1.0f, g_dataAt = -1.0f;
-static int g_waitingToHook;
+/* When the hooks go in: START_AFTER_MS after the game's data is ready, all at once, on the game thread.
+ * 1.1.0 and before made the throwaway device and swap chain at HF_EVENT_GAME_LOADED. That runs on the loader's watch thread
+ * while the game's renderer thread is still making its own device, and the two now and then collided inside the graphics
+ * driver or a DXGI wrapper: the game died about 3 s after its start (sessions dab28ea1: nvwgf2umx.dll; 68b5b0d6: ReShade's
+ * dxgi.dll; both on the watch thread, both before the queue's hook). By now the game has been drawing for a while; it is
+ * also when HellForge's own overlay host makes its hooks (13 of 13 sessions without a fault).
+ * Five seconds, because HellForge's editor should have hooked first: 1.0.0-cookie.3 went in long before it, the editor took
+ * RivaTuner's jump for its own and neither got a frame (sessions 40b8d828, 36968928). It came 1.3 to 3.9 s after the data
+ * in 12 sessions. When it comes later than us, WatchOnce moves in front as for any other overlay. */
+#define START_AFTER_MS 5000
+#define START_ANYWAY_S 240.0f   /* the data event never came: this long after the game loaded */
+static void StartHooks(HfMod* mod, const char* why);
+static float g_clock;
+static std::atomic<uint64_t> g_dataAt{0};   /* GetTickCount64 at the data event; the event may come on another thread */
+static std::atomic<int> g_waitingToHook{0};
 static void WaitToHook(HfMod* mod, float dt)
 {
     g_clock += dt;
-    if (g_joinSeenAt < 0 && g_ecl != g_eclAtHook) g_joinSeenAt = g_clock;
-    if (g_joinSeenAt >= 0 && g_clock - g_joinSeenAt >= 2.0f) HookSwapChain(mod, "after HellForge's editor");
-    else if (g_dataAt >= 0 && g_clock - g_dataAt >= 60.0f) HookSwapChain(mod, "no editor seen for 60 s after the game's data");
-    else if (g_clock >= 240.0f) HookSwapChain(mod, "no editor seen for 240 s");
+    uint64_t data = g_dataAt;
+    if (data != 0 && GetTickCount64() - data >= START_AFTER_MS) StartHooks(mod, "the game's data is in and it is drawing");
+    else if (data == 0 && g_clock >= START_ANYWAY_S) StartHooks(mod, "no word of the game's data for 240 s");
 }
 
 static void Tick(HfMod* mod, float dt, void* user)
@@ -1038,23 +1041,22 @@ static void Tick(HfMod* mod, float dt, void* user)
     g_since = 0; g_seenPresent = p; g_seenPresent1 = p1; g_seenEcl = e; g_seenDraws = d;
 }
 
-static Targets g_targets;
+/* Nothing here may touch D3D or DXGI: the game is still making its own device (see START_AFTER_MS). */
 static void GameLoaded(HfMod* mod, HfEvent event, void* user)
 {
-    char why[160];
-    if (!FindTargets(&g_targets, why, sizeof why)) { Fail(why); return; }
-    if (Hook(mod, g_targets.ecl, (void*)EclDetour, (void**)&g_ecl) != 0) { Fail("could not hook the command queue (see the log)"); return; }
-    g_eclAtHook = g_ecl;
     g_waitingToHook = 1;
-    Status("waiting: hooked the command queue; the swap chain follows once HellForge's editor has hooked it");
+    Status("waiting: the game is loading; the overlay hooks in once it is drawing");
 }
-static void DataReady(HfMod* mod, HfEvent event, void* user) { if (g_dataAt < 0) g_dataAt = g_clock; }
+static void DataReady(HfMod* mod, HfEvent event, void* user) { if (g_dataAt == 0) g_dataAt = GetTickCount64(); }
 
-static void HookSwapChain(HfMod* mod, const char* why)
+static void StartHooks(HfMod* mod, const char* why)
 {
-    Targets t = g_targets;
     g_waitingToHook = 0;
-    hf->log(g_mod, "hooking the swap chain now (%s, %.0f s after the game loaded)", why, (double)g_clock);
+    hf->log(g_mod, "hooking the command queue and the swap chain now (%s, %.0f s after the game loaded)", why, (double)g_clock);
+    Targets t;
+    char failed[160];
+    if (!FindTargets(&t, failed, sizeof failed)) { Fail(failed); return; }
+    if (Hook(mod, t.ecl, (void*)EclDetour, (void**)&g_ecl) != 0) { Fail("could not hook the command queue (see the log)"); return; }
     if (Hook(mod, t.resize, (void*)ResizeDetour, (void**)&g_resize) != 0) { Fail("could not hook ResizeBuffers (see the log)"); return; }
     if (t.resize1 && Hook(mod, t.resize1, (void*)Resize1Detour, (void**)&g_resize1) != 0) { Fail("could not hook ResizeBuffers1 (see the log)"); return; }
     uint8_t beforePresent[8] = {0}, beforePresent1[8] = {0};

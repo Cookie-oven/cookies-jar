@@ -125,6 +125,87 @@ static void RowDump(HfMod* mod, const char* what, uintptr_t row, size_t n)
     }
 }
 
+/* 0.1.64 (player report 12-26, form J1aBENY: "a purple question mark that can't be picked up"): the pack's model is a patch in the
+ * Recoilless Rifle Backpack's package. Until 0.1.63 only this load_package brought it, and HellForge may refuse one (it holds 64 at most,
+ * and gives up after 90 s). Now the stratagem's row names that package, so the game itself loads it with the call-in; the request here is
+ * the second way in (it has the model ready early), asked until HellForge refuses. look: the pack is on its way or spawning, so the log
+ * says whether the model is loaded. */
+#define UNIT_TYPE 0xE0A48D0BE9A7453Full         /* the resource type "unit" */
+static struct { int state, lines, here, missing, row; } g_pm = {.state = -1, .here = -1};
+static void PackModel(HfMod* mod, const char* when, int look)
+{
+    const HfApi* hf = HF_API(mod);
+    if (!IMP_OWN_UNITS || g_pack == 0) return;
+    if (g_pm.state != 0)
+    {
+        int state = hf->load_package(mod, RR_PACK_PACKAGE);
+        if (state != g_pm.state && g_pm.lines++ < 8) hf->log(mod, "%s: the pack's package %016llx: state %d (%s)", when, (unsigned long long)RR_PACK_PACKAGE, state,
+            state == HF_PACKAGE_RESIDENT ? "in" : state == HF_PACKAGE_LOADING ? "loading" : "HellForge refused it, see the line above; the stratagem brings it on its own");
+        g_pm.state = state;
+    }
+    if (!look) return;
+    uintptr_t row = !g_pm.row && hf->stratagem_row != NULL && g_stratagem ? hf->stratagem_row(g_stratagem) : 0; uint64_t pkg = 0; uint32_t item = 0;
+    if (row && hf->read(row + 0xA8, &pkg, 8) == 0 && hf->read(row + 0xF8, &item, 4) == 0)
+    {
+        g_pm.row = 1;
+        hf->log(mod, "%s: the stratagem loads package %016llx (the pack's: %s) and item %08x's (the Epoch's, for the gun: %s)", when, (unsigned long long)pkg,
+            pkg == RR_PACK_PACKAGE ? "yes" : "NO", item, item == HF_ITEM_PLAS45_EPOCH ? "yes" : "NO");
+    }
+    HfFn_CanGetResource has = hf_fn_CanGetResource(mod);
+    if (has == NULL) return;
+    int here = has(UNIT_TYPE, hf->resource_hash("cookie/impaler/pack")) != 0;
+    if (!here && g_pm.missing++ < 12) hf->log(mod, "%s: the pack's model is NOT loaded: it would show as a purple question mark (HellForge's answer for its package: %d)", when, g_pm.state);
+    else if (here && g_pm.here != 1) hf->log(mod, "%s: the pack's model is loaded", when);
+    g_pm.here = here;
+}
+
+static int g_flashLevels;   /* 0.1.48: 1 once our charge record's level flashes are written (the shot photos' rail / arc tags hold only then) */
+/* The flashes our gun fires with. 0.1.64: written only once the Railgun's package is in (EnsureDart calls this with the dart in place): both
+ * are the Railgun's effect or a copy of it, and the stratagem no longer brings that package. Until then the Epoch's own flashes stay. */
+static void GunFlashes(HfMod* mod)
+{
+    const HfApi* hf = HF_API(mod);
+    /* 0.1.18 (user: "polish the particles" / "so build it"): the concept's arc burst at the muzzle = our copy of the RS-422 Railgun's
+     * muzzle flash, tinted electric blue-white (hellforge-data.json, in the gun's archive patch so it loads with the gun) */
+    HfProjectileWeapon* fxw = hf_record(mod, g_weapon, HfProjectileWeapon);
+    const HfProjectileWeapon* epw = hf_record(mod, HF_ENTITY_PLAS45_EPOCH, HfProjectileWeapon);
+    if (IMP_FX_ARC && fxw != NULL && fxw != epw)
+    {
+        uint64_t was = fxw->muzzle_flash, arc = hf->resource_hash("cookie/impaler/fx/arc_burst"), first = 0;
+        const HfWeaponCharge* in = hf_record(mod, g_weapon, HfWeaponCharge);
+        if (in != NULL) memcpy(&first, (const uint8_t*)in + IMP_FX_LEVEL_FX, 8);
+        if (first != 0 && first == (IMP_FX_FLASH_SPLIT ? IMP_FX_FLASH_RAIL : arc)) return;   /* written already */
+        /* muzzle_flash only has to be non-zero for a charged gun (the fire function, game.dll 0x615214, skips the flash when it is 0) */
+        fxw->muzzle_flash = IMP_FX_FLASH_SPLIT ? IMP_FX_FLASH_RAIL : arc;
+        hf->log(mod, "fx: muzzle flash %016llx -> %016llx (our arc burst is %016llx)", (unsigned long long)was, (unsigned long long)fxw->muzzle_flash, (unsigned long long)arc);
+        /* 0.1.48 (found reading the game's code before the 0.1.47 play): a CHARGED release never fires the record's muzzle_flash.
+         * The charge release (game.dll 0x7627B0) picks the level reached (0x762920: the highest whose time the hold has passed)
+         * and hands that level's effect to the fire function (0x6128B0, its 7th argument, by way of 0x741DF0); the fire function
+         * uses it whenever it is not 0 (0x615229) and muzzle_flash only then. A level is 24 bytes of the WeaponCharge record:
+         * +0 seconds, +4 projectile, +8 the effect. So since 0.1.18 every shot fired the Epoch's level effects (8b8a.. / 7102..),
+         * never our arc burst, and 0.1.47's writes to muzzle_flash changed nothing. The split is written where the game reads
+         * it: level 1 (below full charge) the Railgun's own flash, levels 2 and 3 (full charge on) our arc burst copy. Our own
+         * record only (never the Epoch's). */
+        HfWeaponCharge* fc = hf_record(mod, g_weapon, HfWeaponCharge);
+        const HfWeaponCharge* ec = hf_record(mod, HF_ENTITY_PLAS45_EPOCH, HfWeaponCharge);
+        if (fc != NULL && (const void*)fc != (const void*)ec && arc != 0)
+        {
+            _Static_assert(sizeof(HfWeaponCharge) >= 2 * IMP_FX_LEVEL_STEP + IMP_FX_LEVEL_FX + 8, "three charge levels fit the record");
+            for (int n = 0; n < 3; n++)
+            {
+                uint64_t lw = 0, want = IMP_FX_FLASH_SPLIT && n == 0 ? IMP_FX_FLASH_RAIL : arc;
+                uint8_t* at = (uint8_t*)fc + n * IMP_FX_LEVEL_STEP + IMP_FX_LEVEL_FX;
+                memcpy(&lw, at, 8); memcpy(at, &want, 8);
+                hf->log(mod, "fx: charge level %d (+0x%02X) flash %016llx -> %016llx (%s)", n + 1, n * IMP_FX_LEVEL_STEP + IMP_FX_LEVEL_FX, (unsigned long long)lw, (unsigned long long)want,
+                    want == arc ? "our arc burst" : "the Railgun's own flash");
+            }
+            g_flashLevels = 1;
+        }
+        else hf->log(mod, "fx: the charge levels' flashes are NOT written (our charge record %d, the Epoch's own %d, arc burst %016llx): shots fire the Epoch's level effects",
+            fc != NULL, fc != NULL && (const void*)fc == (const void*)ec, (unsigned long long)arc);
+    }
+}
+
 /* Writes our dart into the gun's records once the Railgun's package is resident. 1 when the records name it. */
 static int g_arcStudyPkg = -99;   /* 0.1.55 test: the Arc Thrower's package state (HF_PACKAGE_...), as EnsureDart last asked */
 static int EnsureDart(HfMod* mod, const char* when)
@@ -132,6 +213,7 @@ static int EnsureDart(HfMod* mod, const char* when)
     const HfApi* hf = HF_API(mod);
     static int noted;
     if (!g_dataIn || g_weapon == 0 || g_dart == 0) return 0;
+    PackModel(mod, when, 0);   /* first: a gun without its pack does not fire at all */
     BoomPackage(mod, when);
     ArcPackage(mod, when);
     if (IMP_ARC_STUDY)
@@ -149,14 +231,14 @@ static int EnsureDart(HfMod* mod, const char* when)
     if (charge->level_1_projectile == g_dart && charge->level_2_projectile == DartFull() && charge->level_3_projectile == DartFull())
     {
         InterlockedExchange(&g_dartOk, 1);
+        GunFlashes(mod);
         return 1;
     }
     int state = hf->load_package(mod, DART_PACKAGE);
-    int pack = hf->load_package(mod, RR_PACK_PACKAGE); /* the pack's base resources; the stratagem only loads the Epoch's */
     if (state == HF_PACKAGE_RESIDENT)
     {
-        hf->log(mod, "%s: charge levels fired projectiles %u / %u / %u; now our darts %u / %u / %u (the full-charge one lands with the arc blast; pack package state %d)", when,
-            charge->level_1_projectile, charge->level_2_projectile, charge->level_3_projectile, g_dart, DartFull(), DartFull(), pack);
+        hf->log(mod, "%s: charge levels fired projectiles %u / %u / %u; now our darts %u / %u / %u (the full-charge one lands with the arc blast)", when,
+            charge->level_1_projectile, charge->level_2_projectile, charge->level_3_projectile, g_dart, DartFull(), DartFull());
         charge->level_1_projectile = g_dart;
         charge->level_2_projectile = charge->level_3_projectile = DartFull();
         HfProjectileWeapon* gun = hf_record(mod, g_weapon, HfProjectileWeapon);
@@ -164,6 +246,7 @@ static int EnsureDart(HfMod* mod, const char* when)
         HfWeaponMagazine* mag = hf_record(mod, g_weapon, HfWeaponMagazine);
         if (mag != NULL) mag->first_projectile = g_dart;
         InterlockedExchange(&g_dartOk, 1);
+        GunFlashes(mod);
         return 1;
     }
     if (noted++ < 8) hf->log(mod, "%s: the dart's package is not resident yet (state %d); the gun still fires the Epoch's rounds", when, state);
@@ -206,7 +289,6 @@ static void GroundIconTick(HfMod* mod, float dt)
  * Epoch has (its charge glow and discharge) are taken out of OUR records (0 = none); the four it shares with other plasma
  * guns are logged and kept. Every find is logged with its record and offset; IMP_NO_CHARGE_FX 0 only logs. */
 static int Rd0(HfMod* mod, uintptr_t a, void* out, size_t n) { return a >= 0x10000 && HF_API(mod)->read(a, out, n) == 0; }
-static int g_flashLevels;   /* 0.1.48: 1 once our charge record's level flashes are written (the shot photos' rail / arc tags hold only then) */
 static void ChargeFx(HfMod* mod)
 {
     const HfApi* hf = HF_API(mod);
@@ -469,42 +551,6 @@ static void EntitiesReady(HfMod* mod, HfEvent event, void* user)
         {
             wd->crosshair_type = rd->crosshair_type;
             hf->log(mod, "crosshair: ours now %u (the Railgun's)", wd->crosshair_type);
-        }
-        /* 0.1.18 (user: "polish the particles" / "so build it"): the concept's arc burst at the muzzle = our copy of the RS-422 Railgun's
-         * muzzle flash, tinted electric blue-white (hellforge-data.json, in the gun's archive patch so it loads with the gun) */
-        HfProjectileWeapon* fxw = hf_record(mod, g_weapon, HfProjectileWeapon);
-        const HfProjectileWeapon* epw = hf_record(mod, HF_ENTITY_PLAS45_EPOCH, HfProjectileWeapon);
-        if (IMP_FX_ARC && fxw != NULL && fxw != epw)
-        {
-            uint64_t was = fxw->muzzle_flash, arc = hf->resource_hash("cookie/impaler/fx/arc_burst");
-            /* muzzle_flash only has to be non-zero for a charged gun (the fire function, game.dll 0x615214, skips the flash when it is 0) */
-            fxw->muzzle_flash = IMP_FX_FLASH_SPLIT ? IMP_FX_FLASH_RAIL : arc;
-            hf->log(mod, "fx: muzzle flash %016llx -> %016llx (our arc burst is %016llx)", (unsigned long long)was, (unsigned long long)fxw->muzzle_flash, (unsigned long long)arc);
-            /* 0.1.48 (found reading the game's code before the 0.1.47 play): a CHARGED release never fires the record's muzzle_flash.
-             * The charge release (game.dll 0x7627B0) picks the level reached (0x762920: the highest whose time the hold has passed)
-             * and hands that level's effect to the fire function (0x6128B0, its 7th argument, by way of 0x741DF0); the fire function
-             * uses it whenever it is not 0 (0x615229) and muzzle_flash only then. A level is 24 bytes of the WeaponCharge record:
-             * +0 seconds, +4 projectile, +8 the effect. So since 0.1.18 every shot fired the Epoch's level effects (8b8a.. / 7102..),
-             * never our arc burst, and 0.1.47's writes to muzzle_flash changed nothing. The split is written where the game reads
-             * it: level 1 (below full charge) the Railgun's own flash, levels 2 and 3 (full charge on) our arc burst copy. Our own
-             * record only (never the Epoch's). */
-            HfWeaponCharge* fc = hf_record(mod, g_weapon, HfWeaponCharge);
-            const HfWeaponCharge* ec = hf_record(mod, HF_ENTITY_PLAS45_EPOCH, HfWeaponCharge);
-            if (fc != NULL && (const void*)fc != (const void*)ec && arc != 0)
-            {
-                _Static_assert(sizeof(HfWeaponCharge) >= 2 * IMP_FX_LEVEL_STEP + IMP_FX_LEVEL_FX + 8, "three charge levels fit the record");
-                for (int n = 0; n < 3; n++)
-                {
-                    uint64_t lw = 0, want = IMP_FX_FLASH_SPLIT && n == 0 ? IMP_FX_FLASH_RAIL : arc;
-                    uint8_t* at = (uint8_t*)fc + n * IMP_FX_LEVEL_STEP + IMP_FX_LEVEL_FX;
-                    memcpy(&lw, at, 8); memcpy(at, &want, 8);
-                    hf->log(mod, "fx: charge level %d (+0x%02X) flash %016llx -> %016llx (%s)", n + 1, n * IMP_FX_LEVEL_STEP + IMP_FX_LEVEL_FX, (unsigned long long)lw, (unsigned long long)want,
-                        want == arc ? "our arc burst" : "the Railgun's own flash");
-                }
-                g_flashLevels = 1;
-            }
-            else hf->log(mod, "fx: the charge levels' flashes are NOT written (our charge record %d, the Epoch's own %d, arc burst %016llx): shots fire the Epoch's level effects",
-                fc != NULL, fc != NULL && (const void*)fc == (const void*)ec, (unsigned long long)arc);
         }
         /* 0.1.17 OVERLOAD (user: "separate firing option where it just overloads the backpack and explodes, ~1 second hold, different
          * sound, meant for extreme needs" + "the normal firing key, just that it doesnt shoot any bullet and just explodes"): a second
@@ -948,11 +994,14 @@ static void PlayerSpawned(HfMod* mod, const HfPlayerEvent* e, void* user) { (voi
 static void StratagemCalled(HfMod* mod, const HfStratagemEvent* e, void* user)
 {
     (void)user;
-    if (e->type == g_stratagem) EnsureDart(mod, "stratagem called");
+    if (e->type != g_stratagem) return;
+    EnsureDart(mod, "stratagem called");
+    PackModel(mod, "stratagem called", 1);
 }
 static void EntitySpawned(HfMod* mod, const HfSpawnEvent* e, void* user)
 {
     (void)user;
+    if (e->resource == g_pack) PackModel(mod, "a pack spawns", 1);
     if (e->resource == g_weapon && !g_dartOk) HF_API(mod)->log(mod, "an Impaler spawned before its dart was set: it fires the Epoch's rounds until the next one");
     if (g_dartOk) return;
     ULONGLONG now = GetTickCount64();
@@ -3781,7 +3830,7 @@ static int TrailFire(uintptr_t world, int kind, int slot, const float pose[16])
 /* The shot (the game thread, GunFx): the muzzle burst starts now; the line waits for the dart's hit. level: ImpChargeLevel. */
 static void TrailShot(HfMod* mod, uint32_t gunRef, int level)
 {
-    if (!IMP_TRAIL || level < 0 || gunRef == 0 || !TrailReady(mod)) return;
+    if (!IMP_TRAIL || level < 0 || gunRef == 0 || !g_dartOk || !TrailReady(mod)) return;   /* 0.1.64: no dart in the gun, no trail of one */
     ULONGLONG now = GetTickCount64();
     while (InterlockedCompareExchange(&g_stuckLock, 1, 0) != 0) Sleep(0);
     LONG seq = g_stuck.seq; ULONGLONG hitAt = g_stuck.at;
@@ -5069,7 +5118,7 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
         g_payload[0] = g_rack;
         g_payload[1] = SUPPORT_HELLPOD;
         HfStratagem s = {sizeof s};
-        s.base = HF_STRATAGEM_PLAS45_EPOCH; /* its package loads too: the gun's unit and animations */
+        s.base = HF_STRATAGEM_PLAS45_EPOCH;
         s.name = "cookie/impaler/stratagem";
         s.title = IMP_TITLE;
         s.description = kDescription;
@@ -5078,7 +5127,11 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
         s.cooldown = IMP_COOLDOWN;
         s.payload = g_payload;
         s.payload_count = 2;
-        s.loads_item = HF_ITEM_RS422_RAILGUN; /* the dart's package for the mission */
+        /* 0.1.64: a row loads two packages: its own (+0xA8) and its item's (+0xF8). They are the pack's and the gun's now; the dart's (the
+         * Railgun's) is asked for by EnsureDart, which waited for that answer before too. Not HF_ITEM_GR8_RECOILLESS_RIFLE: the game's
+         * console log shows it brings the launcher's package (6CA87637EAEB5923), never its backpack's. */
+        s.package = RR_PACK_PACKAGE;            /* the pack's model */
+        s.loads_item = HF_ITEM_PLAS45_EPOCH;    /* the gun's model and animations */
         s.selection_category = section;
         s.selection_order = 2;
         s.flags = HF_TRAIT_SUPPORT_WEAPON | HF_TRAIT_HELLPOD | HF_TRAIT_BACKPACK | HF_TRAIT_ANTI_TANK | HF_TRAIT_CHARGE;

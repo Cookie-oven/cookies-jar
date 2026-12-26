@@ -1,4 +1,4 @@
-/* B/AR-23 Backtalk (cookie.backtalk) 0.5.0: a backpack with a self-aiming Liberator on a folding arm. HellForge, game build 25480438.
+/* B/AR-23 Backtalk (cookie.backtalk) 0.5.1: a backpack with a self-aiming Liberator on a folding arm. HellForge, game build 25480438.
  *
  * DESIGN.md stage 4: the arm unfolds when you use your backpack (the game's own action, any key), picks the nearest enemy all around you that it can see, follows it,
  * marks it with an orange rhombus and fires short bursts at it. With nothing to aim at it looks round. Empty or lying down: it folds.
@@ -26,9 +26,10 @@
 #include "bt_drive.h"
 #include "hd2_ground_icon.h"
 
-#define BT_VERSION "0.5.0"
+#define BT_VERSION "0.5.1"
 #define SUPPORT_HELLPOD 0x73F8498BFFDCF415ull
 #define JUMP_RACK 0x61353DF120F27732ull            /* the Jump Pack's hellpod rack: one item */
+#define PACK_PACKAGE 0x15EB7241C3616351ull         /* the Recoilless Rifle Backpack's package: our unit and materials are a patch in it (data/) */
 #define AVATAR_RESOURCE 0x4D1C334D294DFA97ull      /* a Helldiver */
 
 static const char kDescription[] =
@@ -253,7 +254,11 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
     s.cooldown = BT_COOLDOWN;
     s.payload = g_payload;
     s.payload_count = 2;
-    s.loads_item = HF_ITEM_GR8_RECOILLESS_RIFLE;                   /* its package holds the stock pack's materials, and our unit as a patch */
+    /* 0.5.1: a row brings two packages: its own (+0xA8) and its item's (+0xF8). Until 0.5.0 the first was the base's, the Jump Pack's (3E78581FDAB81A73:
+     * HellForge finds none for our rack), and the second is the launcher's (6CA87637EAEB5923), never its backpack's: our model came only when something
+     * else had loaded it. The Jump Pack's holds its own model, sounds and flame, and no rack: nothing of ours is in it. */
+    s.package = PACK_PACKAGE;
+    s.loads_item = HF_ITEM_GR8_RECOILLESS_RIFLE;
     s.selection_category = section;
     s.selection_order = BT_ORDER;
     s.flags = HF_TRAIT_HELLPOD | HF_TRAIT_BACKPACK;

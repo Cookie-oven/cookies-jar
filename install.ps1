@@ -94,11 +94,13 @@ if (-not $List -and -not $CheckOnly -and -not (Enter-OnlyOne)) { Stop-WithMessag
 
 # which mods of the pack
 $order = @(Get-Content -LiteralPath $orderFile | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$optFile = Join-Path $modsDir 'optional.txt'      # the HUD set: only added when asked for by name
+$Optional = @(); if (Test-Path -LiteralPath $optFile) { $Optional = @(Get-Content -LiteralPath $optFile | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
 if ($List) {
     Write-Host "The mods of this pack ($($order.Count)). Use the names on the left with -Only or -Skip:"
     foreach ($name in ($order | Sort-Object)) {
         $j = Get-Content -LiteralPath (Join-Path (Join-Path $modsDir $name) 'hellforge-mod.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-        Write-Host ("  {0,-34} {1} {2}" -f $name, $j.name, $j.version)
+        Write-Host ("  {0,-34} {1} {2}{3}" -f $name, $j.name, $j.version, $(if ($Optional -contains $name) { '   (optional: 2-ADD-HUD-DOUBLE-CLICK-ME)' } else { '' }))
     }
     Finish 0
 }
@@ -181,7 +183,24 @@ if (-not $before) { Stop-WithMessage 'HellForge could not list your mods.' }
 $have = @{}
 foreach ($m in $before.mods) { $have[$m.id] = $m }
 $BondIds = @('giblett.helldrivers-warbond', 'giblett.scope-of-authority')      # made by BeelzebubSDS
-$GuestIds = $BondIds + @('hade.plasma-stratagems', 'giblett.diverkit', 'cowboybingus.vanilla-plus-megapack', 'local.exo-stratagem-launcher', 'local.hf-shared-dispatcher')      # made by others
+$GuestIds = $BondIds + @('hade.plasma-stratagems', 'giblett.diverkit', 'cowboybingus.vanilla-plus-megapack', 'local.exo-stratagem-launcher', 'local.hf-shared-dispatcher', 'cookiesjar.bingus-shared-loader', 'cookiesjar.driver-hud')      # made by others
+# the HUD set comes only when asked for; once it is there, updates reach it like every other mod
+$notAdded = @()
+foreach ($name in $Optional) {
+    if ($order -notcontains $name) { continue }
+    $id = switch ($name) { 'Bingus-Shared-Loader' { 'cookiesjar.bingus-shared-loader' } 'Driver-Hud' { 'cookiesjar.driver-hud' } 'Lua-Crash-Guard' { 'cookie.lua-crash-guard' } default { '' } }
+    if ($have[$id]) { continue }
+    if ($Only -notcontains $name) { $order = @($order | Where-Object { $_ -ne $name }); continue }
+    # a second loader or a second HUD beside the player's own would only get in its way
+    $like = switch ($name) { 'Bingus-Shared-Loader' { '(?i)^Bingus Shared Loader' } 'Driver-Hud' { '(?i)^DRIVER HUD(?!.*icon)' } default { '' } }
+    $own = @(); if ($like) { $own = @($before.mods | Where-Object { $_.enabled -and ("$($_.name)" -match $like -or ($name -eq 'Bingus-Shared-Loader' -and $_.id -eq 'pack.612eaf70-d682-43c7-9efd-16dcc695f977')) }) }
+    if ($own.Count) { $order = @($order | Where-Object { $_ -ne $name }); $notAdded += "You already have $($own[0].name): ours is not added." }
+}
+if ($Only -contains 'Bingus-Shared-Loader' -and @($before.mods | Where-Object { $_.enabled -and ("$($_.name)" -match '(?i)^Chef Shared Loader' -or $_.id -eq 'pack.2d6f0b8e-91c4-4a37-b5e2-7c0a94f13d58') }).Count) {
+    Stop-WithMessage 'Chef Shared Loader is switched on. The game can crash when you pick an operation with it, and the HUD brings another loader. Switch it off on HellForge''s Mods page, then try again. Nothing was changed.'
+}
+$notAdded | ForEach-Object { Write-Host "Note: $_" -ForegroundColor Yellow }
+if ($order.Count -eq 0) { Write-Host 'Nothing is left to add. Nothing was changed.' -ForegroundColor Green; Finish 0 }
 $plan = @()
 foreach ($name in $order) {
     if ($name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { Stop-WithMessage "mods\order.txt holds an unexpected line: $name" }
@@ -200,13 +219,12 @@ foreach ($name in $order) {
 $ids = @($plan | ForEach-Object { $_.Id })
 $toAdd = @($plan | Where-Object { $_.Do -eq 'add' }); $toReplace = @($plan | Where-Object { $_.Do -eq 'replace' }); $toKeep = @($plan | Where-Object { $_.Do -eq 'keep' })
 $othersNow = @($before.mods | Where-Object { $ids -notcontains $_.id })
-# one player's game crashed on selecting an operation until these were off (error 0xe24c4a02, a Lua error). Nothing in the pack needs them.
-$loadersOn = @($before.mods | Where-Object { $_.enabled -and ("$($_.name)" -match '(?i)^(Chef|Bingus) Shared Loader' -or @('pack.2d6f0b8e-91c4-4a37-b5e2-7c0a94f13d58', 'pack.612eaf70-d682-43c7-9efd-16dcc695f977') -contains "$($_.id)") } | ForEach-Object { if ("$($_.name)" -match '(?i)^(Chef|Bingus) Shared Loader') { $Matches[0] } else { "$($_.name)" } } | Select-Object -Unique)
+# one player's game crashed on selecting an operation with only this loader on (error 0xe24c4a02, a Lua error); cause not known. Nothing in the pack needs it.
+$chefOn = @($before.mods | Where-Object { $_.enabled -and ("$($_.name)" -match '(?i)^Chef Shared Loader' -or $_.id -eq 'pack.2d6f0b8e-91c4-4a37-b5e2-7c0a94f13d58') }).Count -gt 0
 function Show-LoaderNote {
-    if (-not $loadersOn.Count) { return }
-    $is = 'is'; $it = 'it'; if ($loadersOn.Count -gt 1) { $is = 'are'; $it = 'them' }
-    Write-Host "Note: $($loadersOn -join ' and ') $is switched on. If the game crashes when you select an operation, switch $it off on HellForge's Mods page." -ForegroundColor Yellow
-    Write-Host "  Nothing in this pack needs $it. Your own Lua mods may: those stop working while $(if ($loadersOn.Count -gt 1) { 'they are' } else { 'it is' }) off." -ForegroundColor Yellow
+    if (-not $chefOn) { return }
+    Write-Host 'Note: Chef Shared Loader is switched on. Switch it off on HellForge''s Mods page: the game can crash when you pick an operation.' -ForegroundColor Yellow
+    Write-Host '  Nothing in this pack needs it. Mods of your own that need it stop working while it is off.' -ForegroundColor Yellow
 }
 
 function Show-Notes {
@@ -216,7 +234,7 @@ function Show-Notes {
     if ($lib -and "$($lib.Old.version)" -notlike '*cookie*') { Write-Host "Note: your Explosives Library $($lib.Old.version) (by hade) is replaced by the copy adapted to this pack. Yours goes into the backup; undo.cmd brings it back." -ForegroundColor Yellow }
     $uss = $have['majorxace.utility-support-slot']
     if ($uss -and $uss.enabled -and ($ids -contains 'cookie.utility-slot')) { Write-Host 'Note: you also have Utility Support Slot switched on. It does the same job as our Utility Slot: switch one of the two off in HellForge.' -ForegroundColor Yellow }
-    $needLib = @('Fire-Mortar', 'Liberator-Explosive', 'Lightning-Pacifier', 'Speargun-Gas-HE', 'Sterilizer-Acid', 'Expendable-Leadwall', 'Exoskeleton-Backpack', 'More-Plasma-Stratagems' | Where-Object { $order -contains $_ })
+    $needLib = @('Fire-Mortar', 'Liberator-Explosive', 'Speargun-Gas-HE', 'Sterilizer-Acid', 'Expendable-Leadwall', 'Exoskeleton-Backpack', 'More-Plasma-Stratagems' | Where-Object { $order -contains $_ })
     if ($needLib.Count -gt 0 -and $order -notcontains 'Explosives-Library-Fix' -and -not $have['hade.explosives-library']) { Write-Host "Note: $($needLib -join ', ') use Explosives-Library-Fix. Without it some blasts are missing or plainer, and the plasma stratagems cannot be picked." -ForegroundColor Yellow }
     if ($order -contains 'Mini-Silo-Pack' -and $order -notcontains 'Utility-Slot' -and -not $have['cookie.utility-slot']) { Write-Host 'Note: Mini-Silo-Pack (MS-12 Hailstorm) keeps its pointer in our Utility-Slot. Add that mod too.' -ForegroundColor Yellow }
     if ($CheckOnly) { Show-LoaderNote }      # an install says it at the end, where it is seen
@@ -269,7 +287,8 @@ if ($go.Count -gt 0) {
     if ($exit -ne 0 -or $not.Count -gt 0) {
         Write-Host ''
         $out | Select-Object -Last 8 | ForEach-Object { Write-Host "    $_" }
-        if ($added + $replaced -eq 0) { Stop-WithMessage "HellForge refused the mods. Nothing was changed. Your backup: $backupPath" }
+        $why = ''; if ("$out" -match '(?i)denied') { $why = " Windows blocks the folder $hf (Controlled folder access or an antivirus): allow HellForge.Cli.exe there, then try again." }
+        if ($added + $replaced -eq 0) { Stop-WithMessage "HellForge refused the mods. Nothing was changed.$why Your backup: $backupPath" }
         Stop-WithMessage "not added: $($not -join ', '). Run install.cmd again to try once more, or undo.cmd to go back to how it was. Your backup: $backupPath"
     }
 }
@@ -306,6 +325,7 @@ $menuOnly = @($problems | Where-Object { "$_" -match '^More Plasma Stratagems(, 
 if ($menuOnly.Count) {
     $problems = @($problems | Where-Object { $menuOnly -notcontains $_ })
     Write-Host 'Note: HellForge will say that More Plasma Stratagems needs Bingus Shared Loader. That is only for two extra settings in the MODS menu. All its stratagems work without it, so do not add it just for that.'
+    if ($Optional.Count) { Write-Host '  It comes along if you add the HUD: 2-ADD-HUD-DOUBLE-CLICK-ME.' }
 }
 if ($problems.Count -gt 0) {
     Write-Host "HellForge reports $($problems.Count) problem(s) in the mod list:" -ForegroundColor Yellow
