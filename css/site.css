@@ -143,6 +143,21 @@ code{font:12.5px/1 Consolas,monospace;background:#161817;color:#fff7d0;padding:3
 .msent .count{font-size:34px;margin:0 6px 0 0;vertical-align:middle}.mread{margin-top:8px}.mread .count{font-size:22px;margin:0 6px 0 0;vertical-align:middle}
 .mside p{margin:8px 0 0;font-size:13px;color:#3d3f31}
 .mail.strip{margin:0 0 16px}.mail.strip .stats{margin:0;border-bottom:0;grid-template-columns:1fr 1fr}.mline{font:11.5px/1.3 Consolas,monospace;color:#5d5e4b;margin-top:7px}
+.news{border:2px solid #3b3d2e;background:#f4efe1;margin-top:20px;min-width:0}
+.news h2{margin:0;padding:12px 14px 11px;background:#1d1d1b;color:#f0c21b;font:900 15px/1 Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.news h2 small{display:block;margin-top:6px;font:11.5px/1.2 Consolas,monospace;letter-spacing:.03em;text-transform:none;color:#cfc8b0}
+.issue{border-bottom:1px dotted #9c9a84}.issue.now{box-shadow:inset 5px 0 0 #f0c21b}
+.issue summary,.older>summary{display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:pointer;list-style:none}.issue summary::-webkit-details-marker,.older>summary::-webkit-details-marker{display:none}
+.issue summary:hover,.older>summary:hover{background:#e6dfc9}.issue summary:focus-visible,.older>summary:focus-visible{outline:3px solid #b23a2a;outline-offset:-3px}
+.issue summary::before,.older>summary::before{content:"+";width:10px;font:700 15px/1 Consolas,monospace;color:#6b6c58}.issue[open] summary::before,.older[open]>summary::before{content:"\2212"}
+.issue summary b{font:900 15px/1 Consolas,monospace;color:#2f3a22}.issue summary i{font:700 10px/1 Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:3px 5px;background:#f0c21b;color:#1d1d1b}
+.older>summary{font:700 12.5px/1.2 Arial,sans-serif;color:#3b3d2e;border-bottom:1px dotted #9c9a84}.older .issue{padding-left:12px}.issue time,.older time{margin-left:auto;font:12px/1 Consolas,monospace;color:#5d5e4b}
+.issue ul{list-style:none;margin:0;padding:0 14px 12px}.issue li{margin:0 0 8px;font-size:13.5px;line-height:1.4}.issue li:last-child{margin-bottom:0}
+.issue p{margin:0 14px 12px;font:11.5px/1.4 Consolas,monospace;color:#5d5e4b}
+.issue li .nt{display:inline-block;margin:0 3px 0 0;padding:2px 5px;font:700 10px/1.1 Arial,sans-serif;letter-spacing:.07em;text-transform:uppercase;vertical-align:1px;color:#fff;background:#4a6b2f}
+.issue li .nt.new{background:#1f6478}.issue li .nt.better{background:#5d5e4b}.issue li .nt.changed{background:#8a5a12}.issue li .nt.open{background:#b23a2a}
+.news .all{display:block;padding:11px 14px;font:700 12px/1.2 Arial,sans-serif}
+@media (min-width:1480px){.frame.wide{max-width:1480px}.home{display:grid;grid-template-columns:minmax(0,1fr) 276px;grid-template-rows:auto 1fr;column-gap:28px}.home .ha{grid-area:1/1}.home .hb{grid-area:2/1;min-width:0}.home .news{grid-area:1/2/3/3;align-self:start;margin-top:0}}
 .gap{margin-top:14px}.more{margin-top:14px}
 .foot{margin-top:26px;border-top:3px double #3b3d2e;padding-top:10px;font:11.5px/1.5 Consolas,monospace;color:#5d5e4b}
 @media (max-width:900px){
