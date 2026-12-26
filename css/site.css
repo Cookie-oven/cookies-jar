@@ -172,7 +172,7 @@ code{font:12.5px/1 Consolas,monospace;background:#161817;color:#fff7d0;padding:3
  .ctop{align-items:flex-start}.ctop h1{font-size:24px}.t128{width:84px;height:84px}.card.gun .ctop{flex-direction:column;gap:12px}.stats.s3{grid-template-columns:1fr}.sidelist{display:none}.banner .ghost{margin-left:0}.tally{height:680px}
 }
 
-/* the Nerd spot: the water gets darker the deeper you go */
+/* the Nerd pool: the water gets darker the deeper you go */
 .nerd{--c:#49adc9;margin:18px 0 16px}.nerd.sentry{--c:#8cbf74}.nerd.orbital{--c:#de7b6c}.nerd.gun{--c:#ef8f3a}.nerd .plate{margin:0 0 8px}
 .deep{color:#e6f0f2;border:2px solid #0e2532;border-top-width:0}.nerd .plate+.deep{border-top-width:2px}
 .deep.knee{background:#24556c}.deep.waist{background:#173a4c}.deep.neck{background:#0d2230}.deep.snork{background:#3b3d2e;border-color:#26271f}
@@ -196,9 +196,9 @@ code{font:12.5px/1 Consolas,monospace;background:#161817;color:#fff7d0;padding:3
 @media (max-width:900px){.nw div{grid-template-columns:minmax(0,1fr);gap:2px}.nt,.nt.n4{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}.dw .swipe{display:block}}
 
 .box+.chips{margin-top:14px}.npic em{font:700 17px/1 Arial,sans-serif;color:#ef8f3a}
-.nitem{margin:8px 0 0}.nitem>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;background:#f4efe1;border:2px solid #3b3d2e;padding:0 12px 0 0;min-height:54px}.nitem>summary::-webkit-details-marker{display:none}
+.nitem{margin:8px 0 0}.nitem>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;background:#f4efe1;border:2px solid #3b3d2e;padding:0 12px 0 0;min-height:64px}.nitem>summary::-webkit-details-marker{display:none}
 .nitem>summary:hover{background:#fbf8ee}.nitem>summary:focus-visible{outline:3px solid #b23a2a;outline-offset:2px}.nitem>summary:after{content:"+";margin-left:auto;font:700 22px/1 Consolas,monospace;color:#2f3a22}.nitem[open]>summary:after{content:"\2212"}
-.npic{flex:none;align-self:stretch;width:112px;min-height:50px;background:#161817;display:grid;place-items:center}.npic img{max-width:98px;max-height:42px;width:auto;height:auto}
+.npic{flex:none;align-self:stretch;width:112px;min-height:60px;background:#161817;display:grid;place-items:center}.npic img{max-width:98px;max-height:52px;width:auto;height:auto}
 .nname{padding:7px 0;min-width:0}.nname b{display:block;font:700 15px/1.2 Arial,sans-serif}.nname small{display:block;font:12px/1.35 Consolas,monospace;color:#5d5e4b;margin-top:2px}
 .nitem>.deep{border-top-width:0}.nitem[open]{margin-bottom:16px}.nend{margin-top:22px}.nend .deep{border-top-width:2px}
 .nerdlink{display:inline-block;margin-top:6px;font:700 11.5px/1.2 Arial,sans-serif}.ln .nerdlink{margin:3px 0 0}.tuned a{color:inherit;text-decoration:none;display:contents}.tuned span:hover{background:#fbf8ee;text-decoration:underline}
