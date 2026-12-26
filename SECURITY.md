@@ -28,9 +28,24 @@ Antivirus tools sometimes flag game mods because they change a running game; com
 
 ## Your logs
 
-`collect-logs` takes text logs only and replaces your Windows user name, PC name, Steam account number, network
-addresses and e-mail addresses with placeholders before it makes the zip. `REPORT.txt` inside the zip lists every file
-and what was replaced. Look inside before you send it.
+`collect-logs` changes nothing, sends nothing and needs no administrator rights. It makes a zip on your Desktop; you decide
+whether to send it. In the zip:
+
+- **The text logs** of the one session you pick, from HellForge and its mods, and the mod list.
+- **`PC.txt`**: Windows version, processor, memory, graphics cards and drivers, which card is chosen for the game, screen size, free space on the drives of
+  Windows and HellForge, Visual C++ version, the kind of keyboard (QWERTY, AZERTY, QWERTZ); the names of your antivirus, whether
+  Windows' protections are on, and what Defender did to files of HellForge or this pack; which programs from a fixed list of
+  overlays and tuning tools are open; Windows' own records of the last 14 days about crashes of the game and HellForge, graphics
+  driver faults, hardware errors, full memory and sudden power loss; HellForge's settings, the game's graphics and sound
+  settings, files in the game folder that are not the game's, and whether the mods of this pack are whole.
+- **`KEYS.txt`**: the key bindings you changed in the game.
+- **`SUMMARY.txt`** and **`REPORT.txt`**: what stands out, how your last sessions ended, every file in the zip and what was replaced.
+
+Replaced with placeholders: your user name, PC name, Steam account numbers (yours and other players'), Steam lobby numbers,
+network and e-mail addresses, country and sign-in codes. Left out: saves, pictures, crash dumps, programs, and any list of
+what is installed or running on your PC. Look inside before you send it.
+
+`collect-logs.cmd -NoPC` leaves out the facts about the PC and Windows.
 
 ## Reporting a security problem
 

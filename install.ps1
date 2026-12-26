@@ -33,6 +33,14 @@ param(
     [switch]$SkipBuild,
     [switch]$NoPause
 )
+if ("$($ExecutionContext.SessionState.LanguageMode)" -ne 'FullLanguage') {
+    Write-Host 'STOPPED: Windows runs this script only in a locked-down mode (Smart App Control in Windows 11, or a rule on a work or school PC). Nothing was changed.' -ForegroundColor Red
+    Write-Host 'MANUAL.md in this folder says how to do it by hand.'
+    if (-not $NoPause) { $null = Read-Host 'Press Enter to close' }
+    exit 1
+}
+# letters, dates and numbers the same on every PC: Turkish Windows, for one, does not take I and i for the same letter
+[Threading.Thread]::CurrentThread.CurrentCulture = [Globalization.CultureInfo]::InvariantCulture
 $ErrorActionPreference = 'Continue'
 # anything unexpected: say so and keep the window open
 trap {

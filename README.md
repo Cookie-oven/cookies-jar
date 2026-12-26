@@ -78,9 +78,11 @@ No account is needed for any of them.
 
 ### Sending logs with a bug
 
-Double-click `collect-logs.cmd`. It makes one small zip on your Desktop with the text logs of a play session, with your
-Windows user name, PC name, Steam account number and network addresses replaced by placeholders. Attach that zip to the
-bug form. `REPORT.txt` inside lists what it holds.
+Double-click `collect-logs.cmd` and pick the play that went wrong. It makes one small zip on your Desktop with the text
+logs of that session and the facts that help with a fault: how it ended, your PC, Windows and graphics driver, Windows' own
+crash records, the game's settings and whether the pack's mods are whole. Your user name, PC name, Steam account number and
+network addresses are replaced by placeholders first. Nothing is sent: you attach the zip to the bug form yourself. The full
+list is in [SECURITY.md](SECURITY.md#your-logs). Without the facts about the PC: `collect-logs.cmd -NoPC`.
 
 ## Questions
 

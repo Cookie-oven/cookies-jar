@@ -14,5 +14,12 @@ exit /b 1
 rem Windows' own PowerShell by its full path, so nothing with that name in this folder can run instead
 "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0collect-logs.ps1" %*
 set "result=%errorlevel%"
-if %result% geq 3 pause
+rem 0 = done, 2 = the script itself said why it stopped. Anything else: Windows did not let it run, so keep the window open
+if "%result%"=="0" goto end
+if "%result%"=="2" goto end
+echo.
+echo   Windows did not let the script run. Please send a picture of this window through the bug form:
+echo   https://tally.so/r/bZkM5g
+pause
+:end
 exit /b %result%

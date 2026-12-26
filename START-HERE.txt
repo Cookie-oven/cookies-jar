@@ -33,10 +33,12 @@ TWO WARBONDS IN HERE NEED TO BE YOURS
 
 SOMETHING BROKE?
   Double-click  collect-logs.cmd
-  It puts one small zip on your Desktop with the text logs of your last play
-  session. Your Windows user name, PC name, Steam account number and network
-  addresses are replaced by placeholders first. Attach that zip to the
-  bug form and say what happened:  https://tally.so/r/bZkM5g
+  It puts one small zip on your Desktop: the text logs of the play you pick,
+  and facts about your PC, Windows and settings that help to find the fault.
+  Your user name, PC name, Steam account number and network addresses are
+  replaced by placeholders first. Nothing is sent by itself: attach the zip
+  to the bug form and say what happened:  https://tally.so/r/bZkM5g
+  What exactly is in it: SECURITY.md, "Your logs".
   Crash, or not your last play? Which logs to send, step by step:
   https://cookie-oven.github.io/cookies-jar/logs.html
 

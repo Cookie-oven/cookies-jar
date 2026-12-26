@@ -20,6 +20,14 @@ param(
     [switch]$Yes,            # do not ask
     [switch]$NoPause
 )
+if ("$($ExecutionContext.SessionState.LanguageMode)" -ne 'FullLanguage') {
+    Write-Host 'STOPPED: Windows runs this script only in a locked-down mode (Smart App Control in Windows 11, or a rule on a work or school PC). Nothing was changed.' -ForegroundColor Red
+    Write-Host 'MANUAL.md in this folder says how to do it by hand.'
+    if (-not $NoPause) { $null = Read-Host 'Press Enter to close' }
+    exit 1
+}
+# letters, dates and numbers the same on every PC: Turkish Windows, for one, does not take I and i for the same letter
+[Threading.Thread]::CurrentThread.CurrentCulture = [Globalization.CultureInfo]::InvariantCulture
 $ErrorActionPreference = 'Continue'
 # anything unexpected: say so and keep the window open
 trap {
@@ -85,7 +93,7 @@ foreach ($m in $before.mods) { $have[$m.id] = $m }
 $root = Get-BackupRoot $BackupTo
 $all = @()
 if (Test-Path -LiteralPath $root) {
-    foreach ($d in (Get-ChildItem -LiteralPath $root -Directory | Sort-Object Name -Descending)) {
+    foreach ($d in (Get-ChildItem -LiteralPath $root -Directory | Sort-Object { if ($_.Name -match '^(25\d\d)(.*)$') { "$([int]$Matches[1] - 543)$($Matches[2])" } else { $_.Name } } -Descending)) {      # before 0.2.8, Thai Windows wrote the Thai year
         $f = Join-Path $d.FullName 'backup.json'
         if (-not (Test-Path -LiteralPath $f)) { continue }
         try { $b = Get-Content -LiteralPath $f -Raw -Encoding UTF8 | ConvertFrom-Json } catch { continue }
