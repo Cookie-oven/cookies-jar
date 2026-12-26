@@ -1,6 +1,7 @@
-// Three small things, nothing else runs on this site:
+// Four small things, nothing else runs on this site:
 // 1. a "loading" line in each form box until the form has arrived, 2. copy buttons: <button data-copy="text">,
-// 3. the newest mailbox numbers from counts.json (the page already holds the ones from its last build).
+// 3. the newest mailbox numbers from counts.json (the page already holds the ones from its last build),
+// 4. front page only: the number of downloads, from GitHub's public list of our releases.
 Array.prototype.forEach.call(document.querySelectorAll('iframe.tally'), function (f) {
   var box = f.parentNode;
   box.classList.add('waiting');
@@ -38,6 +39,15 @@ document.addEventListener('click', function (ev) {
     });
   }).catch(function () {});       // offline or blocked: the numbers from the last build stay
 })(document.currentScript);
+(function (el) {
+  if (!el || !window.fetch) return;
+  fetch('https://api.github.com/repos/Cookie-oven/cookies-jar/releases?per_page=100', { credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (list) {
+    var n = 0;
+    if (!Array.isArray(list)) return;
+    list.forEach(function (v) { (v.assets || []).forEach(function (a) { if (/\.zip$/.test(a.name) && a.download_count > 0) n += a.download_count; }); });
+    if (n) { el.textContent = n.toLocaleString('en-US'); el.parentNode.hidden = false; }
+  }).catch(function () {});       // offline or blocked: the number from the last build stays
+})(document.querySelector('[data-downloads]'));
 
 // 4. a link to one gun on the Nerd page opens that gun
 (function () {

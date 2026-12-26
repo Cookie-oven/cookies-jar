@@ -110,6 +110,7 @@ code{font:12.5px/1 Consolas,monospace;background:#161817;color:#fff7d0;padding:3
 .big{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:14px 0 16px}.big .btn{font-size:15px;padding:16px 22px}
 .banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;border:2px solid #3b3d2e;background:#f4efe1;padding:10px 14px;margin:2px 0 14px;font-size:14px}
 .banner .lab{font:11px/1 Consolas,monospace;letter-spacing:.1em;color:#5d5e4b}.banner .name{font:900 26px/1 "Arial Black",Impact,sans-serif;color:#2f3a22;overflow-wrap:anywhere}
+.dls{display:inline-flex;flex-direction:column;justify-content:center;gap:3px;padding:6px 14px 6px 12px;border-left:4px solid #c9a227}.dls[hidden]{display:none}.dls b{font:700 22px/1 Arial,sans-serif;color:#2f3a22}.dls small{font:700 10.5px/1 Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#4d4f3d}
 .banner .ghost{margin-left:auto}
 .yn{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .tbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}.tbl th{font:10.5px/1 Consolas,monospace;letter-spacing:.1em;color:#6b6c58;text-align:left;padding:6px 8px 5px 0;font-weight:400}
