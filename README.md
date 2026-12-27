@@ -79,6 +79,9 @@ models and textures by **Flash**, **TalismanH** and **Crusader555**. It needs no
 **[DiverKit](https://www.nexusmods.com/helldivers2/mods/16493)** is made by **tanau4**, brought to HellForge by **BeelzebubSDS**, and is here with their permission. It saves
 your whole loadout as a preset and puts it on again with a double-click. It only equips what you have unlocked.
 
+**[TOX-14 Avenger](https://www.nexusmods.com/helldivers2/mods/18981)** is made by **Jsonfiles1** and is here with their permission: an acid sprayer support weapon.
+It is built on the Sterilizer, so it shows only if you own the **Chemical Agents** warbond.
+
 **Vanilla Plus Megapack** is by **CowboyBingus**; **EXO Beacon Launcher** and **Shared Callback Manager** are by
 **enochlophobianumerophobia**. All three have an open licence. **One Truest Flag** and **Refresh Operations** are ideas by
 **fooguwu** and **ryanb** that we rewrote for HellForge. Yours, and you want it changed or gone? Tell us, we do it at once.
@@ -89,7 +92,7 @@ your whole loadout as a preset and puts it on again with a double-click. It only
 |---|---|---|
 | **Bugs / Feedback** | something broke, or you want to tell us what you think | https://tally.so/r/bZkM5g |
 | **Ideas / Concepts** | something you want us to make; pictures and videos welcome | https://tally.so/r/kbA4d1 |
-| **Commissions** | a mod made for you | https://tally.so/r/vXBaGv |
+| **Commissions** | a mod made for you, closed for now | https://tally.so/r/vXBaGv |
 
 No account is needed for any of them.
 

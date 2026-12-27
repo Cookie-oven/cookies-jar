@@ -15,12 +15,15 @@ Cookie's Jar stands on other people's work. Thank you.
 | Scope of Authority | **BeelzebubSDS** | https://www.nexusmods.com/helldivers2/mods/19110 |
 | More Plasma Stratagems | **HadePasianax** | https://www.nexusmods.com/helldivers2/mods/18532 |
 | DiverKit | **tanau4**, HellForge version by **BeelzebubSDS** | https://www.nexusmods.com/helldivers2/mods/16493 |
+| TOX-14 Avenger | **Jsonfiles1** | https://www.nexusmods.com/helldivers2/mods/18981 |
 
 BeelzebubSDS said yes to having both in this pack (23 December 2026). They made these mods, we did not. If you like them, tell them on their pages. Both bring Arrowhead's own warbonds to HellForge, so parts of them are Arrowhead's work.
 
 HadePasianax said yes to More Plasma Stratagems (24 December 2026). Its models and textures are by **Flash**, **TalismanH** and **Crusader555** and are exactly as they made them; the Orbital Plasma Barrage in it is by **BeelzebubSDS**. We changed one thing: the Edict grenade now closes bug holes and fabricators like the game's own impact grenade. Please do not upload this copy to Nexus: the author asked for that. The original lives on their page.
 
 tanau4 said yes to DiverKit (25 December 2026). BeelzebubSDS brought it to HellForge. We made it run on HellForge 0.5 and took one thing out: a hidden switch that turned off the check that you own what a preset equips. The original lives on tanau4's page.
+
+Jsonfiles1 said yes to the TOX-14 Avenger (27 December 2026). The gun, its code, its icon and its numbers are theirs. We changed two things around it: it sits under our New Stratagems heading, and it asks for the Chemical Agents warbond, because it is built on that warbond's Sterilizer. The original lives on their page.
 
 ## Rewritten by us from another player's mod
 

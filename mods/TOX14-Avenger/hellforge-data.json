@@ -1,0 +1,148 @@
+{
+  "format": 1,
+  "patches": [
+    {
+      "archives": [
+        "007e093ca718ca1a"
+      ],
+      "resources": [
+        {
+          "icon": "images/tox14_avenger.png",
+          "name": "jsonfiles1/tox14_avenger/icons/tox14_avenger"
+        }
+      ]
+    },
+    {
+      "archives": [
+        "750605cfc0173701"
+      ],
+      "resources": [
+        {
+          "type": "particles",
+          "include": [
+            "0x188BDFAAC999689A",
+            "0x6CE6137D8243F796",
+            "0x55C957DC1C76D67A",
+            "0xE893BB13343F3121"
+          ]
+        },
+        {
+          "type": "material",
+          "include": [
+            "0x5588924E319605B8",
+            "0xA7DC9FB317F49ECC",
+            "0x68DB70B638365C41",
+            "0x923E9D84098AAFDE",
+            "0x27827DF947655D6D",
+            "0x821C885A4B6C2081",
+            "0x8BF789709712BC3B",
+            "0xDED20067E81BFC4F",
+            "0xDC042084179C2BAF",
+            "0x4C888F51374E705B",
+            "0x1B86775B8C850B79",
+            "0xAFBA2CCAEE0C3D6B",
+            "0x9B0AF55AD3270159",
+            "0xA7F433E6B7310E9F",
+            "0xB2418A431E23F7EB",
+            "0x8E4BAB57923D77C7",
+            "0x2C30BA71B8F20BA6",
+            "0x10C7350E1852EE71",
+            "0xD133A8529A6F44F2",
+            "0x707B459E636DAC04",
+            "0x6206602B0F5E1BAE",
+            "0xE9A6FC0DDA3BB3A6",
+            "0x36DE270CA413B24F",
+            "0x828024D633EE1210",
+            "0x4E429772B8C4777F",
+            "0xFF703EB4A4039AFC",
+            "0xE6500ED291304FDE",
+            "0xD5652C792F6CE060",
+            "0x1A7FCDFF98C664B0",
+            "0xD7FB0AB6E4DDAC2F",
+            "0x0F8096CE4179FCE4",
+            "0x8E4CAFCF7D32377D",
+            "0xC57844DDE52DD41B",
+            "0x5FF67FB45152BE81",
+            "0x54AE9CE1A8FAFE8B",
+            "0x9E74E2A07042803A",
+            "0xA7FAB2B500B5D89D",
+            "0x466D43DE83571C0B"
+          ]
+        },
+        {
+          "type": "texture",
+          "include": [
+            "0x9C5191FB9EEA4BF7",
+            "0x01E3747D9C4356FE",
+            "0xCCF66574A765216D",
+            "0xB3706C230B106042",
+            "0xE9AED7F04A47535A",
+            "0xF48B19C0A6BA9889",
+            "0x6DD506432D320295",
+            "0x62B53DB95E9B1BBB",
+            "0x123D860E4BDB78E4",
+            "0x0618040DBC69BB9B",
+            "0x21228BB9C884D6E4",
+            "0x5060E6CF5DE1E052",
+            "0x0D8646D51D3B388A",
+            "0x052996AA58028D6D",
+            "0x43B762D28ADDB114",
+            "0xF3B11E4275AA75DD",
+            "0x8014585948F5FA12",
+            "0xFFDA6090E1EE3283",
+            "0x9663CB9F725507F4",
+            "0x17C4075F57E4211A",
+            "0x1DEFE7D431B53EB3",
+            "0x1E3C3F04A8CFEA09",
+            "0x3B8B0E32EDD7F7C9",
+            "0x452276DB993F125B",
+            "0x465114A6CE216852",
+            "0x4781CF99E180006D",
+            "0x589685DC5B965948",
+            "0x65F7F2EB7CB388DA",
+            "0x7B57DAC1141C55BD",
+            "0x8840F8187D54CF79",
+            "0x8A4DA0B82F67436C",
+            "0x8DDC0D3FE6169288",
+            "0x8F4AD2FF4031BED5",
+            "0xAD18941C16D97448",
+            "0xB884BC8CD027288F",
+            "0xBCC3C770A9045F87",
+            "0xCB53FE0EB89BF452",
+            "0xE1E4FB421A0853AC",
+            "0xE21128CA48E27A13",
+            "0xE2BA8BC90DC05088",
+            "0xE33AE86B2BE80E7E",
+            "0xF37A4E756300AB32",
+            "0xF4EF9BEF746C4944"
+          ]
+        },
+        {
+          "type": "unit",
+          "include": [
+            "0xFEAAC9CCAAC8AA69",
+            "0x1A7FCDFF98C664B0",
+            "0xF310D6B7DB8E8407",
+            "0xF37EFEB01967FCBE"
+          ]
+        },
+        {
+          "type": "wwise_bank",
+          "include": [
+            "0x16D638B386491505",
+            "0x0572EA12D197F184",
+            "0x29277889C325DD8B"
+          ]
+        },
+        {
+          "type": "wwise_dep",
+          "include": [
+            "0x16D638B386491505",
+            "0x0572EA12D197F184",
+            "0x29277889C325DD8B"
+          ]
+        }
+      ]
+    }
+  ]
+}

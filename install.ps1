@@ -183,7 +183,7 @@ if (-not $before) { Stop-WithMessage 'HellForge could not list your mods.' }
 $have = @{}
 foreach ($m in $before.mods) { $have[$m.id] = $m }
 $BondIds = @('giblett.helldrivers-warbond', 'giblett.scope-of-authority')      # made by BeelzebubSDS
-$GuestIds = $BondIds + @('hade.plasma-stratagems', 'giblett.diverkit', 'cowboybingus.vanilla-plus-megapack', 'local.exo-stratagem-launcher', 'local.hf-shared-dispatcher', 'cookiesjar.bingus-shared-loader', 'cookiesjar.driver-hud')      # made by others
+$GuestIds = $BondIds + @('hade.plasma-stratagems', 'giblett.diverkit', 'jsonfiles1.tox14-avenger', 'cowboybingus.vanilla-plus-megapack', 'local.exo-stratagem-launcher', 'local.hf-shared-dispatcher', 'cookiesjar.bingus-shared-loader', 'cookiesjar.driver-hud')      # made by others
 # the HUD set comes only when asked for; once it is there, updates reach it like every other mod
 $notAdded = @()
 foreach ($name in $Optional) {

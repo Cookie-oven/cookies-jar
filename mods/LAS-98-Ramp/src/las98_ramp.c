@@ -1,24 +1,35 @@
-/* LAS-98 Laser Cannon ramp (cookie.las98-ramp) 0.1.0, HellForge SDK 16. 2026-11-17.
+/* LAS-98 Laser Cannon ramp (cookie.las98-ramp) 0.2.0, HellForge SDK 16. 2026-12-27 (0.1.0: 2026-11-17).
  *
  * The idea of ymir's Laser Cannon Ramp 0.4.0 (its Lua crashed the game), rebuilt on HellForge's safe calls: the longer
  * the beam stays on, the harder it burns. Stages (config.h): base -> x1.2 -> x1.4 AP6 -> sweet spot x2.0 AP6 -> x1.4 AP6.
  *
- *   damage  HF_ON_DAMAGE_PRE (this machine's hits): only the local player's own LAS-98 beam is multiplied, so the Laser
- *           Sentry and the crewed mount, which share damage row 507, keep the base damage.
- *   AP      a live edit of row 507's armour penetration (set_live, HF_LIVE_SHARED, by row id), made only at a stage
- *           change and undone when the run ends: while the beam is ramped, the sentry and mount share the AP too.
- * The beam is known by its dealer: the LAS-98 entity the local Helldiver holds (HF_ON_WEAPON). */
+ *   damage  HF_ON_DAMAGE_PRE: a hit dealt by any player's LAS-98 is multiplied by that gun's own ramp. The Laser Sentry and
+ *           the crewed mount, which share damage row 507, are other guns and keep the base damage.
+ *   AP      a live edit of row 507's armour penetration (set_live, HF_LIVE_SHARED, by row id), made only when it changes and
+ *           undone when no beam is ramped: the highest stage running decides, for every LAS-98, the sentry and the mount.
+ *
+ * 0.2.0, co-op: 0.1.0 knew only the LAS-98 in its own Helldiver's hands. A hit counts on the machine that owns the enemy (as a
+ * rule the host's), so a player who joined got next to no ramp. Now every machine keeps a run for every LAS-98 that hits
+ * something there. The gun is known by what the hit's dealer IS (the game's own entity record), not by who holds it. */
 #include <math.h>
+#include <string.h>
 #include "hellforge_mod.h"
+#include "hellforge_functions.h"
 #include "config.h"
 
 #define LAS98 HF_ENTITY_LAS98_LASER_CANNON
 #define LAS98_DAMAGE 507u
 #define NONE 0xFFFFFFFFu
+#define NO_NETWORK 0x7FFFu
+#define KIND_OVER_TIME 2u /* burning: the beam's fire, not the beam */
+#define KIND_BEAM 3u
+#define RUNS 8            /* beams at once: four players, and some to spare */
 
-static uint32_t held;          /* the LAS-98 entity in the local Helldiver's hands (0: none) */
-static float now, lastHit, runStart;
-static int running, stage, apNow, diagLeft, runsLogged;
+typedef struct Run { uint32_t gun; float start, last; int stage; } Run; /* gun 0: free */
+static Run runs[RUNS];
+static HfFn_EntityDescriptor descriptor;
+static float now;
+static int apNow, diagLeft, runsLogged, othersLogged, asked;
 
 static int StageAt(float t)
 {
@@ -48,61 +59,96 @@ static void SetAp(HfMod* mod, unsigned ap)
     }
     apNow = (int)ap;
 }
-
-static void Weapon(HfMod* mod, const HfEventInfo* e, void* u)
+/* The armour penetration of the highest stage any beam is at. */
+static void ApplyAp(HfMod* mod)
 {
-    const HfWeaponEvent* w = (const HfWeaponEvent*)e; (void)u;
-    held = w->resource == LAS98 ? w->entity : 0;
-    if (!held && running) { running = 0; stage = 1; SetAp(mod, LR_BASE_AP); }
+    unsigned ap = LR_BASE_AP;
+    for (int i = 0; i < RUNS; i++) if (runs[i].gun != 0 && ApOf(runs[i].stage) > ap) ap = ApOf(runs[i].stage);
+    SetAp(mod, ap);
+}
+
+/* Whether an entity of this machine's world is a LAS-98, whoever holds it. */
+static int IsLas98(HfMod* mod, uint32_t entity)
+{
+    uint8_t r[12]; /* +0 its resource, +8 the entity itself */
+    uint64_t resource;
+    uint32_t check;
+    const uint8_t* d;
+    if (entity == 0 || entity == NONE) return 0;
+    if (descriptor == NULL && !asked) /* asked at the first hit: when the mod starts, the game's code is not loaded yet */
+    {
+        asked = 1;
+        descriptor = hf_fn_EntityDescriptor(mod);
+        if (descriptor == NULL) HF_API(mod)->log(mod, "this HellForge cannot say what an entity is: no beam is ramped");
+    }
+    if (descriptor == NULL || (d = descriptor(entity)) == NULL) return 0;
+    if (HF_API(mod)->read((uintptr_t)d, r, sizeof r) != 0) return 0;
+    memcpy(&resource, r, 8); memcpy(&check, r + 8, 4);
+    return check == entity && resource == LAS98;
+}
+
+/* The gun's run: the one it has, else a new one in a free place (or the place of the beam quiet the longest). */
+static Run* RunOf(uint32_t gun)
+{
+    Run* at = NULL;
+    for (int i = 0; i < RUNS; i++) if (runs[i].gun == gun) { at = &runs[i]; break; }
+    if (at == NULL)
+    {
+        at = &runs[0];
+        for (int i = 0; i < RUNS && at->gun != 0; i++) if (runs[i].gun == 0 || runs[i].last < at->last) at = &runs[i];
+        at->gun = 0;
+    }
+    if (at->gun == 0 || now - at->last > LR_GAP) { at->gun = gun; at->start = now; at->stage = 1; }
+    at->last = now;
+    return at;
 }
 
 static void DamagePre(HfMod* mod, const HfEventInfo* e, void* u)
 {
     HfDamagePreEvent* pre = (HfDamagePreEvent*)e; (void)u;
     HfDamageEvent* d = &pre->damage;
-    if (!held || d->amount <= 0 || d->dealer == 0x7FFF || d->kind == 2) return; /* kind 2: burn damage over time */
+    if (d->amount <= 0 || d->dealer == NO_NETWORK || d->kind == KIND_OVER_TIME) return;
     const HfApi* hf = HF_API(mod);
-    uint32_t dealer = hf->entity_of_network(mod, d->dealer);
-    if (dealer != held)
+    uint32_t gun = hf->entity_of_network(mod, d->dealer);
+    if (!IsLas98(mod, gun))
     {
-        uint32_t owner = d->owner != 0x7FFF ? hf->entity_of_network(mod, d->owner) : NONE;
-        if (diagLeft > 0 && owner != NONE && d->kind == 3) { diagLeft--; hf->log(mod, "diag: beam-kind hit not matched: dealer %u->%u owner %u held %u", d->dealer, dealer, owner, held); }
+        if (LR_DIAG && othersLogged < 4 && d->kind == KIND_BEAM) { othersLogged++; hf->log(mod, "diag: a beam's hit by something else: dealer %u -> entity %u, owner %u", d->dealer, gun, d->owner); }
         return;
     }
-    if (!running || now - lastHit > LR_GAP) { running = 1; runStart = now; stage = 1; }
-    lastHit = now;
-    int s = StageAt(now - runStart);
-    if (s != stage)
+    Run* r = RunOf(gun);
+    int s = StageAt(now - r->start);
+    if (s != r->stage)
     {
-        stage = s;
-        SetAp(mod, ApOf(s));
-        if (LR_DIAG && runsLogged < 6) { runsLogged++; hf->log(mod, "stage %d at %.1f s: damage x%.2f, AP %u", s, (double)(now - runStart), (double)DamageOf(s), ApOf(s)); }
+        r->stage = s;
+        if (LR_DIAG && runsLogged < 12) { runsLogged++; hf->log(mod, "stage %d at %.1f s: LAS-98 %u (%s), damage x%.2f, AP %u", s, (double)(now - r->start), gun,
+            hf->is_authority(mod, gun) == 1 ? "yours" : "a teammate's", (double)DamageOf(s), ApOf(s)); }
     }
-    if (diagLeft > 0) { diagLeft--; hf->log(mod, "diag: LAS-98 hit kind %u amount %d -> x%.2f", d->kind, d->amount, (double)DamageOf(stage)); }
-    if (stage > 1) d->amount = (int32_t)lroundf((float)d->amount * DamageOf(stage));
+    ApplyAp(mod);
+    if (diagLeft > 0) { diagLeft--; hf->log(mod, "diag: LAS-98 %u hit kind %u amount %d -> x%.2f", gun, d->kind, d->amount, (double)DamageOf(s)); }
+    if (s > 1) d->amount = (int32_t)lroundf((float)d->amount * DamageOf(s));
 }
 
 static void Tick(HfMod* mod, float dt, void* user)
 {
     (void)user;
     now += dt;
-    if (running && now - lastHit > LR_GAP) { running = 0; stage = 1; SetAp(mod, LR_BASE_AP); }
+    int ended = 0;
+    for (int i = 0; i < RUNS; i++) if (runs[i].gun != 0 && now - runs[i].last > LR_GAP) { runs[i].gun = 0; ended = 1; }
+    if (ended || apNow != (int)LR_BASE_AP) ApplyAp(mod);
 }
 
-static void MissionStart(HfMod* mod, const HfEventInfo* e, void* u) { (void)mod; (void)e; (void)u; diagLeft = LR_DIAG ? 10 : 0; runsLogged = 0; }
-static void MissionEnd(HfMod* mod, const HfEventInfo* e, void* u) { (void)e; (void)u; running = 0; stage = 1; SetAp(mod, LR_BASE_AP); }
+static void MissionStart(HfMod* mod, const HfEventInfo* e, void* u) { (void)mod; (void)e; (void)u; diagLeft = LR_DIAG ? 10 : 0; runsLogged = 0; othersLogged = 0; }
+static void MissionEnd(HfMod* mod, const HfEventInfo* e, void* u) { (void)e; (void)u; memset(runs, 0, sizeof runs); SetAp(mod, LR_BASE_AP); }
 
 HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
 {
-    if (hf->version < 16) return 1;
+    if (hf->version < 16 || hf->size < offsetof(HfApi, entity_of_network) + sizeof(void*)) return 1;
     apNow = LR_BASE_AP;
-    stage = 1;
-    hf->subscribe(mod, HF_ON_WEAPON, Weapon, NULL, 0);
     hf->subscribe(mod, HF_ON_DAMAGE_PRE, DamagePre, NULL, 0);
     hf->subscribe(mod, HF_ON_MISSION_START, MissionStart, NULL, 0);
     hf->subscribe(mod, HF_ON_MISSION_END, MissionEnd, NULL, 0);
     if (hf_on_game_thread(mod, Tick, NULL) != 0) { hf->log(mod, "no game-thread tick: the ramp is off"); return 1; }
-    hf->log(mod, "LAS-98 ramp 0.1.0: x%.2f / x%.2f AP%u / sweet spot x%.2f AP%u after %.0f s", (double)LR_S2_DAMAGE, (double)LR_S3_DAMAGE,
+    hf->log(mod, "LAS-98 ramp 0.2.0: every player's beam, x%.2f / x%.2f AP%u / sweet spot x%.2f AP%u after %.0f s", (double)LR_S2_DAMAGE, (double)LR_S3_DAMAGE,
         LR_S3_AP, (double)LR_S4_DAMAGE, LR_S4_AP, (double)(LR_S1_SECONDS + LR_S2_SECONDS + LR_S3_SECONDS));
     return 0;
 }

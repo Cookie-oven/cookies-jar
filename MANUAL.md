@@ -65,6 +65,8 @@ Some mods use another one:
 
 **DiverKit** is tanau4's mod, brought to HellForge by BeelzebubSDS. A newer version than ours stays; an older one is replaced and goes into the backup. Your presets stay as they are. Do not want it: `install.cmd -Skip DiverKit`.
 
+**TOX-14 Avenger** is Jsonfiles1's mod. A newer version than ours stays; an older one is replaced and goes into the backup. It is built on the Sterilizer, so it shows once you own the Chemical Agents warbond. Do not want it: `install.cmd -Skip TOX14-Avenger`.
+
 **Using Chef Shared Loader? Switch it off.** The game can crash when you pick an operation. One player had it with only that loader on; with it off the game ran normally. Why it happens is not known. Nothing in this pack needs it. Bingus Shared Loader is a different one: the optional DRIVER HUD uses it.
 
 **Do not run both:** the Lua versions of DiverKit, One Truest Flag, Refresh Operations or the Vanilla Plus Megapack beside the ones here; or our `Utility-Slot` and MajorXAce's Utility Support Slot do the same job. `Explosives-Library-Fix` has the same id as hade's Explosives Library, so it takes its place; `undo.cmd` brings yours back.
@@ -140,5 +142,5 @@ On mouse and keyboard, key 6 and F6 work as before, and you can give both anothe
 - Code: GPL-3.0. Use it and change it; share your version under the same licence, with its source.
 - Our models, textures and icons, where they are not built from the game's files: CC BY-NC-SA 4.0. Credit "Cookie", not for money, same licence.
 - Sounds are reworked from the game and stay Arrowhead's. Those of the EXO-K Destrier also contain Sonniss recordings, which stay their makers'. We cannot give you rights to either.
-- The two warbond mods are BeelzebubSDS's and More Plasma Stratagems is HadePasianax's, DiverKit is tanau4's: ask them, not us. `One-Truest-Flag` and `Refresh-Operations` are our code from fooguwu's and ryanb's mods: ask them too.
+- The two warbond mods are BeelzebubSDS's and More Plasma Stratagems is HadePasianax's, DiverKit is tanau4's, the TOX-14 Avenger is Jsonfiles1's: ask them, not us. `One-Truest-Flag` and `Refresh-Operations` are our code from fooguwu's and ryanb's mods: ask them too.
 - Parts made by others keep their own licence: see CREDITS.md and LICENSE-NOTES.md.

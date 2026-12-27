@@ -1,12 +1,13 @@
-/* MG-93 Auditor 0.6.4: your teammates' Auditors (co-op play 12-26: "auditor display and drum dont work in game for me, client works").
+/* MG-93 Auditor 0.6.5: your teammates' Auditors (co-op play 12-26: "auditor display and drum dont work in game for me, client works").
  * Included by auditor.c before its Tick; game thread only. The rules are in ad_coop.h; the seats and the driving in ad_drive.h.
  *   your gun           told to the others over HellForge's mod channel: at most 10 messages a second, none when you play alone
  *   a teammate's gun   found by its network id, then driven like your own: drum, rounds, screen, handle, kick, the drum swap
+ *   a teammate's round 0.6.5: this machine's own copy of it is steered too, by the same code as yours (SteerList), to the enemy they told
  * Who plays here is read as the Throughline and the Backhand read it (played 12-26). NEVER asked: the entity record's +0x14 bit 0; it says
  * this machine is in charge of the thing, which is never so for a teammate's. */
 #pragma once
 #define AD_AVATAR_RESOURCE 0x4D1C334D294DFA97ull      /* a Helldiver */
-static struct { int on, lines, refused; uint32_t role; float look, seats, said; AdMsg last; } g_net;
+static struct { int on, lines, refused; uint32_t role; float look, seats, said, held; uint32_t target; AdMsg last; } g_net;
 static LONGLONG g_mateCost; static long g_mateSends;      /* what posing their guns takes: counted by DrumApply, logged below */
 static int g_mateAnyWorld;      /* 1: the check of which world a gun stands in never let one through: every scene pass poses it, as your own */
 static uint64_t g_matePeer[AD_SEATS];                 /* 1..3 */
@@ -38,7 +39,8 @@ static void MatesLook(HfMod* mod)
 static void MatesForget(void)
 {
     for (int k = 1; k < AD_SEATS; k++) { AdSeatClear(&g_seat[k]); memset(&g_mate[k], 0, sizeof g_mate[k]); g_mate[k].st.gun = AD_NO_NET; g_matePeer[k] = 0; }
-    memset(&g_net.last, 0, sizeof g_net.last); g_net.last.gun = AD_NO_NET; g_net.said = 99.0f; g_net.seats = 0.0f;
+    memset(&g_net.last, 0, sizeof g_net.last); g_net.last.gun = AD_NO_NET; g_net.last.target = AD_NO_NET; g_net.said = 99.0f; g_net.seats = 0.0f;
+    g_net.target = AD_NO_NET; g_net.held = 0.0f;
 }
 static void NetOnMessage(HfMod* mod, const HfEventInfo* event, void* user)
 {
@@ -58,12 +60,69 @@ static uint32_t NetIdOf(HfMod* mod, uint32_t entity)
     if (EntityOf(mod, entity, NULL) == 0 || !Rd(mod, (uintptr_t)g_desc(entity) + 0x10u, &net, 4) || net >= AD_NO_NET) return AD_NO_NET;
     return net;
 }
+/* ---- 0.6.5: a teammate's rounds ------------------------------------------------------------------------------------------- */
+/* the enemy a network id names here. 1: taken; 0: nobody of that id here (dead already, or never was); -1: no enemy: refused */
+static int MateTarget(HfMod* mod, uint32_t net, AdTarget* out)
+{
+    uint32_t entity = net < AD_NO_NET ? HF_API(mod)->entity_of_network(mod, net) : 0, unit = 0; uint64_t resource = EntityOf(mod, entity, &unit);
+    if (resource == 0) return 0;
+    if (!HyIsEnemy(resource, kHyEnemies, sizeof kHyEnemies / sizeof kHyEnemies[0])) return -1;
+    if (!EntityAlive(mod, entity)) return 0;
+    out->entity = entity; out->unit = unit; out->big = HyIsEnemy(resource, kHyBig, sizeof kHyBig / sizeof kHyBig[0]);
+    return 1;
+}
+/* A round still without a target asks what its shooter told: when it is first seen, then every update until AD_WAIT_MS.
+ * Nothing told, or no lock: straight and sped up, as the shooter's own. Locked over there but not here: it seeks as after a kill (Retake). */
+static void MateWord(HfMod* mod, Tracked* t, ULONGLONG now)
+{
+    int takes = 0, got = 0; AdTarget tgt = {0, 0, 0};
+    for (int k = 1; k < AD_SEATS; k++)
+    {
+        if (t->gunNet >= AD_NO_NET || g_mate[k].heard == 0 || now - g_mate[k].heard >= AD_HEARD_MS || g_mate[k].st.gun != t->gunNet) continue;
+        takes = AdWordTakes(&g_mate[k].st, (int64_t)g_mate[k].heard - (int64_t)t->since);
+        if (takes) got = MateTarget(mod, g_mate[k].st.target, &tgt);
+        break;
+    }
+    if (!takes && now - t->since < AD_WAIT_MS) return;      /* a told target that is not here is not waited for: at 300 m/s it would fly past the next one */
+    t->waiting = 0;
+    if (got == 1) { t->tgt = tgt; g_mateShots.told++; if (now != t->since) g_mateShots.late++; }
+    else if (got == 0 && takes) { t->tgt.entity = AD_GONE; g_mateShots.gone++; }
+    else g_mateShots.straight++;
+    if (got < 0) { static int lines; if (lines++ < 10) HF_API(mod)->log(mod, "co-op: a teammate's target REFUSED: it is no enemy here; the round flies straight"); }
+    if (g_mateShots.lines++ < MATE_LINES)
+        HF_API(mod)->log(mod, "co-op: a teammate's round in slot %d %s %08x, %d ms after it was seen", t->slot, got == 1 ? "takes their target" : takes ? "has a target that is not here: it looks ahead" : "has no lock: flies straight",
+            t->tgt.entity, (int)(now - t->since));
+}
+/* NewShot: a round of ours that is not from the gun in your hands. 1: it is a teammate's, followed here from now on */
+static int MateShot(HfMod* mod, int slot, uint32_t source, const float f[14], ULONGLONG now)
+{
+    const AdTarget none = {0, 0, 0};
+    if (!g_net.on || g_net.role == HF_SESSION_SOLO || EntityOf(mod, source, NULL) != (uint64_t)g_weapon) return 0;
+    g_mateShots.seen++;
+    if (g_mateTrackedN >= MATE_TRACKED) { g_mateShots.full++; return 1; }
+    Tracked* t = Track(mod, g_mateTracked, &g_mateTrackedN, MATE_TRACKED, slot, none, f, now);
+    if (t == NULL) return 1;
+    t->mate = 1; t->waiting = 1; t->gunNet = NetIdOf(mod, source);
+    MateWord(mod, t, now);
+    return 1;
+}
+/* one line a mission: what became of the teammates' rounds on this machine */
+static void MateShotsSay(HfMod* mod)
+{
+    if (g_mateShots.seen > 0)
+        HF_API(mod)->log(mod, "co-op: teammates' rounds this mission: %ld seen, %ld steered, %ld ended at an enemy (of %ld ended); target told %ld (%ld after the round), not here %ld, no lock %ld, too many at once %ld",
+            g_mateShots.seen, g_mateShots.steered, g_mateShots.enemy, g_mateShots.ended, g_mateShots.told, g_mateShots.late, g_mateShots.gone, g_mateShots.straight, g_mateShots.full);
+    memset(&g_mateShots, 0, sizeof g_mateShots);
+}
+static void NetMissionEnd(HfMod* mod, const HfEventInfo* event, void* user) { (void)event; (void)user; MateShotsSay(mod); }
 /* how your gun stands, after your own DrumTick */
 static void NetTell(HfMod* mod, float dt)
 {
     AdMsg m; const AdSeat* s = &g_seat[0]; uint32_t gun = (uint32_t)g_heldGun, net = gun && !g_shared ? NetIdOf(mod, gun) : AD_NO_NET;
     if (g_net.said < 99.0f) g_net.said += dt;
-    AdMsgMake(&m, net, s->lastGun == gun ? s->lastIn : -1, g_ledLock.locked, g_ledLock.build, g_ledLock.range, g_mag.on, g_mag.clip, g_mag.rate);
+    uint32_t target = net < AD_NO_NET && g_ledLock.locked ? NetIdOf(mod, LockedTarget(mod).entity) : AD_NO_NET;      /* what your next round takes (NewShot) */
+    if (target != g_net.target) { g_net.target = target; g_net.held = 0.0f; } else if (g_net.held < 60.0f) g_net.held += dt;
+    AdMsgMake(&m, net, s->lastGun == gun ? s->lastIn : -1, g_ledLock.locked, g_ledLock.build, g_ledLock.range, g_mag.on, g_mag.clip, g_mag.rate, target, g_net.held);
     if (!AdMsgDue(&m, &g_net.last, g_net.said)) return;
     int step = m.gun != g_net.last.gun || ((m.flags ^ g_net.last.flags) & AD_FLAG_RELOAD), r = HF_API(mod)->send(mod, HF_TO_ALL, &m, sizeof m);
     if (r == 0) { g_net.last = m; if (step) NET_LOG("co-op: told the others: %s (network id %u, %u rounds%s)", m.gun == AD_NO_NET ? "no Auditor in my hands" : "my Auditor", m.gun, m.rounds, m.flags & AD_FLAG_RELOAD ? ", reloading" : ""); }
@@ -134,5 +193,6 @@ static void NetInit(HfMod* mod)
     MatesForget();
     g_net.on = hf->size >= offsetof(HfApi, entity_of_network) + sizeof(void*) && hf->size >= offsetof(HfApi, send) + sizeof(void*) && hf->send != NULL && hf->session != NULL &&
         hf->entity_of_network != NULL && hf->subscribe != NULL && hf->subscribe(mod, HF_ON_MESSAGE, NetOnMessage, NULL, 0) == 1;
-    hf->log(mod, "co-op: %s", g_net.on ? "the mod channel is open: teammates' drums and screens are driven" : "the mod channel is not there: only your own gun's drum and screen move");
+    if (g_net.on && hf->subscribe(mod, HF_ON_MISSION_END, NetMissionEnd, NULL, 0) == 0) hf->log(mod, "co-op: the mission's end is not heard: its count of rounds comes with the next mission");
+    hf->log(mod, "co-op: %s", g_net.on ? "the mod channel is open: teammates' drums, screens and rounds are driven" : "the mod channel is not there: only your own gun's drum, screen and rounds move");
 }

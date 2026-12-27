@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "jsonfiles1.tox14-avenger",
+  "name": "TOX-14 Avenger",
+  "version": "1.0.0-cookie.3",
+  "description": "An acid sprayer support weapon, by jsonfiles1. It sprays bile and lobs acid globs that splash, eat armour and slow, on bug and bot missions alike. Under New Stratagems, code down left down right right. Built on the TX-41 Sterilizer, so you need the Chemical Agents warbond.",
+  "icon": "icon.png",
+  "gameplay": true,
+  "premium": [
+    "warbond:4150031036"
+  ],
+  "code": {
+    "dll": "tox14_avenger.dll",
+    "sdk": 17
+  }
+}

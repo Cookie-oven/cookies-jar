@@ -657,10 +657,20 @@ typedef struct Tracked
     DgState dg; int haveLast; float first[3], last[3], pos[3], turned, topSpeed, life;
     int haveT; float tpos[3];          /* the target where it was last seen (a round that kills it still counts as a hit) */
     float dir[3], sp, step;              /* the way and speed WRITTEN last update, and that update's length */
+    int mate, waiting; uint32_t gunNet; /* 0.6.5: a teammate's round; still waiting for their word of its target; its gun's network id */
 } Tracked;
 #define TRACKED 48
 static Tracked g_tracked[TRACKED];
 static int g_trackedN;
+/* 0.6.5: teammates' rounds in a list, casts and log lines of their own, so theirs never take anything from yours (ad_mates.h) */
+#define MATE_TRACKED 96             /* three teammates, 5 rounds a second, 6 s each: 90 */
+#define MATE_LINES 40                /* a mission */
+static Tracked g_mateTracked[MATE_TRACKED];
+static int g_mateTrackedN;
+static struct { long seen, steered, enemy, ended, told, late, gone, straight, full; int lines; } g_mateShots;      /* this mission */
+static int MateShot(HfMod* mod, int slot, uint32_t source, const float f[14], ULONGLONG now);
+static void MateWord(HfMod* mod, Tracked* t, ULONGLONG now);
+static void MateShotsSay(HfMod* mod);
 static uintptr_t g_pool;
 static uint32_t g_counter;
 static int g_poolHeld;
@@ -672,10 +682,10 @@ static long g_ends[END_KINDS];
 static int g_endCasts;               /* casts by TrackEnd this update: at most 8 */
 
 static float Deg(float cosine) { return acosf(fmaxf(-1.0f, fminf(1.0f, cosine))) * 180.0f / HY_PI; }
-static Tracked* Track(HfMod* mod, int slot, AdTarget tgt, const float f[14], ULONGLONG now)
+static Tracked* Track(HfMod* mod, Tracked* list, int* count, int most, int slot, AdTarget tgt, const float f[14], ULONGLONG now)
 {
-    if (g_trackedN >= TRACKED) { HF_API(mod)->log(mod, "track: %d rounds followed already: slot %d flies on unfollowed", TRACKED, slot); return NULL; }
-    Tracked* t = &g_tracked[g_trackedN++];
+    if (*count >= most) { HF_API(mod)->log(mod, "track: %d rounds followed already: slot %d flies on unfollowed", most, slot); return NULL; }
+    Tracked* t = &list[(*count)++];
     memset(t, 0, sizeof *t);
     t->slot = slot; t->tgt = tgt; t->distance = f[12]; t->since = now; t->life = f[13];
     DgInit(&t->dg);
@@ -726,6 +736,13 @@ static void TrackEnd(HfMod* mod, const Tracked* t, ULONGLONG now, const char* en
     float flew = (float)(now - t->since) / 1000.0f;
     int kind = strcmp(end, "it ended (hit or expired)") != 0 ? END_OTHER : t->life > 0 && flew >= t->life - 0.15f ? END_EXPIRED :
         nearD >= 0 && nearD < (nearBig ? 7.0f : 2.5f) ? END_ENEMY : staticAt >= 0 ? END_STATIC : h == 0 ? END_OTHER : END_UNSEEN;
+    if (t->mate)
+    {
+        g_mateShots.ended++; g_mateShots.enemy += kind == END_ENEMY;
+        if (g_mateShots.lines++ < MATE_LINES)
+            hf->log(mod, "co-op: a teammate's round in slot %d done after %.2f s, %.1f m flown, steered %d updates; ended %s (%s), nearest enemy %.1f m (%08x)", t->slot, (double)flew, (double)t->distance, t->steered, kEnd[kind], end, (double)nearD, nearE);
+        return;
+    }
     g_ends[kind]++;
     if (lines++ < 200)
         hf->log(mod, "round: slot %d%s done after %.2f s, %.1f m flown, top speed %.0f m/s (boosted %d, braked %d updates), steered %d updates, turned %.0f deg in all; dodges %d, nowhere clear %d, casts %d; ended %s (%s): "
@@ -747,10 +764,11 @@ static void NewShot(HfMod* mod, uintptr_t sys, int slot, ULONGLONG now)
     if (!Rd(mod, flight, f, sizeof f) || !HyFinite3(f) || !HyFinite3(f + 3) || HyLen(f + 3) < 1.0f) return;
     Rd(mod, sys + PS_SOURCE + (uintptr_t)slot * 0x24 + 0x0C, &source, 4);
     uint32_t gun = (uint32_t)g_heldGun;
+    if ((gun == 0 || source != gun) && MateShot(mod, slot, source, f, now)) return;
     if (gun == 0 || source != gun) { if (lines++ < 40) HF_API(mod)->log(mod, "pool: a round of ours in slot %d from %08x, not the gun in your hands (%08x): left alone", slot, source, gun); return; }
     g_shots++;
     AdTarget tgt = LockedTarget(mod);
-    Tracked* t = Track(mod, slot, tgt, f, now);
+    Tracked* t = Track(mod, g_tracked, &g_trackedN, TRACKED, slot, tgt, f, now);
     if (t != NULL && lines++ < 60)
     {
         if (tgt.entity) HF_API(mod)->log(mod, "pool: round %ld in slot %d follows the lock %08x, leaves at %.0f m/s", g_shots, slot, tgt.entity, (double)HyLen(f + 3));
@@ -767,17 +785,18 @@ static int Retake(HfMod* mod, Tracked* t, const float f[3], const float dir[3])
     t->dg.side = 0; t->dg.have = 0;              /* a new way round; its counts (shown at its end) go on */
     return 1;
 }
-static void Steer(HfMod* mod, uintptr_t sys, float dt, ULONGLONG now)
+/* one list of rounds, one update: yours, or (mate) the teammates' */
+static void SteerList(HfMod* mod, uintptr_t sys, float dt, ULONGLONG now, Tracked* list, int* count, int mate)
 {
-    static int lines;
+    static int own;
+    int* const lines = mate ? &g_mateShots.lines : &own; const int most = mate ? MATE_LINES : 120;
     const HfApi* hf = HF_API(mod);
     DgBudget budget; DgBudgetSet(&budget, AD_CASTS);
-    g_endCasts = 0;
     uint32_t h = g_losH;
     float step = dt > 0 && dt < 0.25f ? dt : 1.0f / 60.0f;
-    for (int i = 0; i < g_trackedN;)
+    for (int i = 0; i < *count;)
     {
-        Tracked* t = &g_tracked[i];
+        Tracked* t = &list[i];
         uintptr_t flight = sys + PS_FLIGHT + (uintptr_t)t->slot * 0x70;
         uint16_t flags = 0; uint32_t type = 0; float f[14];
         const char* end = NULL;
@@ -789,11 +808,12 @@ static void Steer(HfMod* mod, uintptr_t sys, float dt, ULONGLONG now)
         if (end != NULL)
         {
             Tracked done = *t;
-            *t = g_tracked[--g_trackedN];
+            *t = list[--*count];
             TrackEnd(mod, &done, now, end);
             continue;
         }
         t->distance = f[12];
+        if (t->waiting) MateWord(mod, t, now);
         memcpy(t->pos, f, sizeof t->pos);
         float v[3] = {f[3], f[4], f[5]}, way[3] = {f[3], f[4], f[5]}, sp = HyLen(v);
         if (sp > t->topSpeed) t->topSpeed = sp;
@@ -809,7 +829,7 @@ static void Steer(HfMod* mod, uintptr_t sys, float dt, ULONGLONG now)
         {
             float aim[3];
             if (!(EntityAlive(mod, t->tgt.entity) && UnitPose(mod, t->tgt.unit, aim, NULL)) && !(Retake(mod, t, f, way) && UnitPose(mod, t->tgt.unit, aim, NULL)))
-            { if (!t->lost && lines++ < 120) hf->log(mod, "steer: slot %d lost its target, nothing ahead to take: flies straight", t->slot); t->lost = 1; t->tgt.entity = 0; }
+            { if (!t->lost && (*lines)++ < most) hf->log(mod, "steer: slot %d lost its target, nothing ahead to take: flies straight", t->slot); t->lost = 1; t->tgt.entity = 0; }
             else
             {
                 memcpy(t->tpos, aim, sizeof t->tpos); t->haveT = 1;
@@ -827,7 +847,8 @@ static void Steer(HfMod* mod, uintptr_t sys, float dt, ULONGLONG now)
                 }
                 HyTurn(v, want, AD_TURN * HY_PI / 180.0f * step);
                 write = 1;
-                if (t->steered++ == 0 && lines++ < 120) hf->log(mod, "steer: slot %d starts turning to %08x, %.1f m away, %.1f m flown", t->slot, t->tgt.entity, (double)HyLen(want), (double)f[12]);
+                if (t->steered == 0 && mate) g_mateShots.steered++;
+                if (t->steered++ == 0 && (*lines)++ < most) hf->log(mod, "steer: slot %d starts turning to %08x, %.1f m away, %.1f m flown", t->slot, t->tgt.entity, (double)HyLen(want), (double)f[12]);
             }
         }
         /* speed-up only when it points at its target (or has none): at 350 m/s a 360 deg/s turn is a 56 m circle, so a near
@@ -844,12 +865,18 @@ static void Steer(HfMod* mod, uintptr_t sys, float dt, ULONGLONG now)
             float s2 = fmaxf(AD_SPEED_MIN, fmaxf(cap, sp - AD_BRAKE * step)), l = HyLen(v);
             if (l > 1e-3f && s2 < l) { for (int k = 0; k < 3; k++) v[k] *= s2 / l; write = 1; t->braked++; }
         }
-        if (write && HyFinite3(v) && hf->write(flight + 0x0C, v, 12) != 0 && lines++ < 120) hf->log(mod, "steer: slot %d: the write was refused", t->slot);
+        if (write && HyFinite3(v) && hf->write(flight + 0x0C, v, 12) != 0 && (*lines)++ < most) hf->log(mod, "steer: slot %d: the write was refused", t->slot);
         { float w[3] = {v[0], v[1], v[2]}, l = HyLen(w); if (HyFinite3(w) && HyNorm(w)) { memcpy(t->dir, w, sizeof w); t->sp = l; } t->step = step; }
         i++;
     }
     static int budgetLines;
-    if (budget.refused > 0 && budgetLines++ < 40) hf->log(mod, "dodge: %d round(s) found this update's %d casts spent: they keep their last way", budget.refused, AD_CASTS);
+    if (budget.refused > 0 && !mate && budgetLines++ < 40) hf->log(mod, "dodge: %d round(s) found this update's %d casts spent: they keep their last way", budget.refused, AD_CASTS);
+}
+static void Steer(HfMod* mod, uintptr_t sys, float dt, ULONGLONG now)
+{
+    g_endCasts = 0;
+    SteerList(mod, sys, dt, now, g_tracked, &g_trackedN, 0);
+    if (g_mateTrackedN > 0) SteerList(mod, sys, dt, now, g_mateTracked, &g_mateTrackedN, 1);
 }
 static void PoolTick(HfMod* mod, float dt)
 {
@@ -857,8 +884,8 @@ static void PoolTick(HfMod* mod, float dt)
     uint8_t ph[PS_COUNTER + 4 - PS_RUNNING]; uint32_t counter = 0;
     int up = g_buildOk && g_round != 0 && sys != 0 && Rd(mod, sys + PS_RUNNING, ph, sizeof ph) && ph[0] == 1;
     if (up) memcpy(&counter, ph + (PS_COUNTER - PS_RUNNING), 4);
-    if (!up) { g_poolHeld = 0; g_trackedN = 0; return; }
-    if (!g_poolHeld || g_pool != sys) { g_pool = sys; g_counter = counter; g_poolHeld = 1; g_trackedN = 0; return; }
+    if (!up) { g_poolHeld = 0; g_trackedN = 0; g_mateTrackedN = 0; return; }
+    if (!g_poolHeld || g_pool != sys) { g_pool = sys; g_counter = counter; g_poolHeld = 1; g_trackedN = 0; g_mateTrackedN = 0; return; }
     uint32_t n = counter - g_counter, from = g_counter;
     g_counter = counter;
     ULONGLONG now = GetTickCount64();
@@ -909,7 +936,7 @@ static void SpeedSay(HfMod* mod, LARGE_INTEGER from)
 {
     static double sum, worst; static long count; static LARGE_INTEGER since, freq; static int lines;
     LARGE_INTEGER to;
-    if (lines >= 60 || (g_heldGun == 0 && g_trackedN == 0)) { count = 0; return; }
+    if (lines >= 60 || (g_heldGun == 0 && g_trackedN == 0 && g_mateTrackedN == 0)) { count = 0; return; }
     QueryPerformanceCounter(&to);
     if (freq.QuadPart == 0) QueryPerformanceFrequency(&freq);
     if (count == 0) { since = to; sum = worst = 0; }
@@ -1313,7 +1340,8 @@ static void MissionStarted(HfMod* mod, const HfStateEvent* e, void* user)
 {
     (void)e; (void)user;
     EnsureRound(mod, "mission start");
-    g_poolHeld = 0; g_trackedN = 0; g_scanAt = 0; g_scanTry = 0; g_lock.n = 0; g_update++;
+    MateShotsSay(mod);
+    g_poolHeld = 0; g_trackedN = 0; g_mateTrackedN = 0; g_scanAt = 0; g_scanTry = 0; g_lock.n = 0; g_update++;
     for (int i = 0; i < BLASTS; i++) g_blasts[i].at = 0;
     HF_API(mod)->log(mod, "mission start: steering %s, bending round obstacles %s, speed-up %s", "on", AD_DODGE ? "on" : "OFF", AD_BOOST ? "on" : "OFF");
 }
@@ -1390,7 +1418,7 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
         s.editor_like = HF_STRATAGEM_MG206_HEAVY_MACHINE_GUN; s.editor_entities = g_editorEntities;
         g_stratagem = hf->add_stratagem(mod, &s);
     }
-    hf->log(mod, "MG-93 Auditor 0.6.4 (own model %s, drum %s): weapon %016llx, rack %016llx, stratagem type %u (0: not added, code " AD_CODE "); round %u, blast %u, damage %u / %u; game build %s",
+    hf->log(mod, "MG-93 Auditor 0.6.5 (own model %s, drum %s): weapon %016llx, rack %016llx, stratagem type %u (0: not added, code " AD_CODE "); round %u, blast %u, damage %u / %u; game build %s",
         AD_OWN_MODEL ? "on" : "off", AD_DRUM ? "on" : "off", (unsigned long long)g_weapon, (unsigned long long)g_rack, g_stratagem, g_round, g_blast, g_dmgDirect, g_dmgBlast,
         g_buildOk ? "as expected: rounds are steered" : "NOT " AD_GAME_BUILD ": nothing is steered, the rounds fly straight");
     if (g_stratagem == 0) return 1;

@@ -1,4 +1,4 @@
-/* One Truest Flag (cookie.one-truest-flag) 1.1.2-cookie.1: native HellForge port of fooguwu's Lua mod v1.1.2.
+/* One Truest Flag (cookie.one-truest-flag) 1.1.2-cookie.2: native HellForge port of fooguwu's Lua mod v1.1.2.
  *
  * The One True Flag buffs every Helldiver near it who runs this mod, whoever carries or planted it:
  *   Charging (35 m of a bearer, 1.6 s linger): Unflinching, Peak Physique (melee +80%, ergonomics +30), Servo-Assisted
@@ -18,6 +18,9 @@
  *   - Buffs end and passives are put back at mission end and at session end, not only at the game's Lua shutdown.
  *   - The "is this my Helldiver" cache is cleared when a Helldiver leaves the roster (entity ids are reused).
  *   - With no Helldiver of yours, a borrowed armor slot is forgotten (its record is gone) instead of kept forever.
+ *   - cookie.2 (2026-12-27): your Helldiver is found through HellForge (the avatar of its weapon event, else its authority
+ *     answer). cookie.1 read the entity records at their old place, which HellForge 0.5 moved: a player who joined never got a
+ *     buff ("no Helldiver of yours" in both co-op logs of 12-26), and a host could be taken for the friend.
  *   - Replaced arrays are never freed while a record could still point at them (the Lua's GC could free them). */
 #include <math.h>
 #include <stdio.h>
@@ -28,18 +31,12 @@
 #include "hellforge_mod.h"
 #include "config.h"
 
-#define VERSION "1.1.2-cookie.1"
+#define VERSION "1.1.2-cookie.2"
 
 /* ---- game.dll globals and layouts (build 25480438; the Lua's G table) ---------------------------------------------- */
 #define G_AVATARS 0x3326D20u
 #define G_AVATAR_MAP 0xF8u
-#define G_ENTITIES 0x346BF98u
-#define G_ENTITY_MAP 0xF1AEB0u
-#define G_ENTITY_RECORDS 0xF32F18u
-#define G_NETWORK_MAP 0xF22EC8u
-#define G_ENGINE 0x3326308u
 #define G_NETWORK 0x347CEF0u
-#define G_LOCAL_PEER 0xB398u
 #define G_WIELDER 0x3326420u
 #define G_WIELDER_MAP 0x30u
 #define G_WIELDER_RECORDS 0x60u
@@ -76,7 +73,6 @@
 #define ADRENO 19u
 #define WATCH_EVERY 0.25
 #define ROSTER_EVERY 2.0
-#define ASK_AGAIN 2.0
 #define RECHECK_EVERY 5.0
 #define MOD_SIZE 16u
 #define STAT_SIZE 12u
@@ -129,13 +125,6 @@ static int Wr(uintptr_t a, const void* data, size_t n)
     if (n > sizeof back || !DataPage(a, n) || hf->write(a, data, n) != 0) return 0;
     return Rd(a, back, n) && memcmp(back, data, n) == 0;
 }
-/* Executable code of a loaded module (checked before every call into the game). */
-static int CodePage(uintptr_t a)
-{
-    MEMORY_BASIC_INFORMATION mi;
-    return a && VirtualQuery((const void*)a, &mi, sizeof mi) != 0 && mi.State == MEM_COMMIT && mi.Type == MEM_IMAGE &&
-        (mi.Protect & 0xF0) != 0;
-}
 
 /* An engine map {slots, capacity, empty key, multiplier}: key at (key * multiplier + i) & (capacity - 1). */
 static int MapGet(uintptr_t at, uint32_t key, uint32_t* value)
@@ -159,25 +148,6 @@ static uintptr_t Manager(uint32_t global)
 {
     uintptr_t m = 0;
     return RdPtr(g_base + global, &m) && Plausible(m) ? m : 0;
-}
-
-/* Whether this machine owns `entity`'s network object (1; also when it has none), 0 not, -1 can't be told. */
-typedef void* (*SessionFn)(void*);
-typedef uint64_t (*OwnerFn)(void*, uint32_t);
-static int OwnedHere(uint32_t entity)
-{
-    uintptr_t em = Manager(G_ENTITIES), engine = 0, sessions = 0, owners = 0, sfn = 0, ofn = 0, net = 0;
-    uint32_t slot, network;
-    uint64_t peer = 0;
-    if (!em || !MapGet(em + G_ENTITY_MAP, entity, &slot) || !RdU32(em + G_ENTITY_RECORDS + (uintptr_t)slot * 24 + 0x10, &network)) return -1;
-    if (network == 0x7FFF) return 1;
-    if (!RdPtr(g_base + G_ENGINE, &engine) || !Plausible(engine) || !RdPtr(engine + 0x38, &sessions) || !Plausible(sessions) ||
-        !RdPtr(engine + 0x40, &owners) || !Plausible(owners) || !RdPtr(sessions + 8, &sfn) || !CodePage(sfn) ||
-        !RdPtr(owners + 0x160, &ofn) || !CodePage(ofn) || !RdPtr(g_base + G_NETWORK, &net) || !Plausible(net) ||
-        !Rd(net + G_LOCAL_PEER, &peer, 8))
-        return -1;
-    void* session = ((SessionFn)sfn)((void*)engine);
-    return ((OwnerFn)ofn)(session, network) == peer;
 }
 
 static int MountsOf(uint32_t entity, uint32_t out[G_MOUNTS])
@@ -600,8 +570,7 @@ static void ApplyPassives(int force)
 static uint32_t g_roster[MAX_AV];
 static int g_nroster;
 static double g_nextRoster, g_nextWatch, g_nextGone, g_nextPlayer, g_staminaIndexAt;
-static struct { uint32_t entity; int owned; double askAt; } g_owned[MAX_AV];
-static int g_nowned;
+static uint32_t g_avatar;               /* your Helldiver as HellForge's weapon event last named it (0: none, or nothing in its hands yet) */
 static struct { uint32_t entity; int kind; } g_kinds[MAX_KINDS];
 static int g_nkinds;
 static struct { uint32_t entity; int have; float pos[3]; } g_pos[MAX_AV];
@@ -657,13 +626,6 @@ static void UpdateRoster(void)
         g_nextRoster = g_elapsed + ROSTER_EVERY;
         ReadRoster();
         g_nkinds = 0;
-        /* forget ownership answers for Helldivers no longer in the roster (ids are reused) */
-        for (int i = 0; i < g_nowned; )
-        {
-            int in = 0;
-            for (int r = 0; r < g_nroster; r++) in |= g_roster[r] == g_owned[i].entity;
-            if (in) i++; else g_owned[i] = g_owned[--g_nowned];
-        }
     }
     uintptr_t m = Manager(G_AVATARS);
     uint32_t player = 0, live[MAX_AV], v;
@@ -673,21 +635,15 @@ static void UpdateRoster(void)
         uint32_t e = g_roster[r];
         if (!m || !MapGet(m + G_AVATAR_MAP, e, &v)) continue;
         live[nlive++] = e;
-        int i = 0;
-        while (i < g_nowned && g_owned[i].entity != e) i++;
-        if (i == g_nowned && g_nowned < MAX_AV) { g_owned[i].entity = e; g_owned[i].owned = -1; g_owned[i].askAt = 0; g_nowned++; }
-        if (i < g_nowned)
-        {
-            if (g_owned[i].owned < 0 && g_elapsed >= g_owned[i].askAt) { g_owned[i].owned = OwnedHere(e); g_owned[i].askAt = g_elapsed + ASK_AGAIN; }
-            if (g_owned[i].owned == 1) player = e;
-        }
+        if (hf->is_authority(g_mod, e) == 1) player = e;       /* this PC moves it: yours, never a teammate's */
     }
+    for (int i = 0; i < nlive; i++) if (g_avatar != 0 && live[i] == g_avatar) player = g_avatar;   /* sure, and never an old body of yours */
     memcpy(g_roster, live, sizeof(uint32_t) * (size_t)nlive);
     g_nroster = nlive;
     if (player != g_player)
     {
         g_player = player; g_staminaIndexAt = 0;
-        if (player) Log("your Helldiver: %X", player); else Log("no Helldiver of yours");
+        if (player) Log("your Helldiver: %X (%d in the squad)", player, nlive); else Log("no Helldiver of yours");
     }
 }
 
@@ -828,15 +784,14 @@ static void Watch(void)
 /* ---- your player record (passive slots) --------------------------------------------------------------------------- */
 static uintptr_t YourPlayerRecord(uint32_t entity)
 {
-    uintptr_t list = 0, em = Manager(G_ENTITIES), pm = Manager(G_PLAYERS);
+    uintptr_t list = 0, pm = Manager(G_PLAYERS);
     uint32_t count = 0;
-    if (!RdPtr(g_base + G_PLAYER_LIST, &list) || !Plausible(list) || !em || !pm || !RdU32(list + G_LIST_COUNT, &count) || count > 64) return 0;
+    if (!RdPtr(g_base + G_PLAYER_LIST, &list) || !Plausible(list) || !pm || !RdU32(list + G_LIST_COUNT, &count) || count > 64) return 0;
     for (uint32_t i = 0; i < count; i++)
     {
-        uint32_t net, slot, e, id, index;
+        uint32_t net, id, index;
         uintptr_t player = 0;
-        if (!RdU32(list + G_LIST_NETS + (uintptr_t)i * 0x20, &net) || net == 0x7FFF || !MapGet(em + G_NETWORK_MAP, net, &slot)) continue;
-        if (!RdU32(em + G_ENTITY_RECORDS + 8 + (uintptr_t)slot * 24, &e) || e != entity) continue;
+        if (!RdU32(list + G_LIST_NETS + (uintptr_t)i * 0x20, &net) || net == 0x7FFF || hf->entity_of_network(g_mod, net) != entity) continue;
         if (!RdPtr(list + G_LIST_IDS + (uintptr_t)i * 8, &player) || !Plausible(player) || !RdU32(player + 8, &id)) return 0;
         return MapGet(pm + G_PLAYER_MAP, id, &index) && index < 64 ? pm + (uintptr_t)index * 0x44 : 0;
     }
@@ -914,6 +869,12 @@ static void Stamina(void)
     g_staminaPrev = v; g_haveStaminaPrev = 1;
 }
 
+static void Weapon(HfMod* mod, const HfEventInfo* event, void* user)
+{
+    (void)mod; (void)user;
+    g_avatar = ((const HfWeaponEvent*)event)->avatar;
+}
+
 /* ---- main loop ---------------------------------------------------------------------------------------------------- */
 static void UpdateStatus(void)
 {
@@ -986,7 +947,7 @@ static void GameLoaded(HfMod* mod, HfEvent event, void* user)
 HF_MOD_EXPORT int hellforge_mod_init(const HfApi* api, HfMod* mod)
 {
     hf = api; g_mod = mod;
-    if (api->version < 16 || api->size < offsetof(HfApi, set_status) + sizeof(void*))
+    if (api->version < 16 || api->size < offsetof(HfApi, entity_of_network) + sizeof(void*) || api->is_authority == NULL || api->entity_of_network == NULL)
     { api->log(mod, "One Truest Flag needs HellForge mod SDK 16"); return 1; }
     if (strcmp(api->build_id(), "25480438") != 0) { api->log(mod, "One Truest Flag: made for game build 25480438, not %s", api->build_id()); return 1; }
     Log("One Truest Flag %s (native port of fooguwu's v1.1.2); revive %s", VERSION, OTF_REVIVE ? "on" : "off (config.h)");
@@ -994,6 +955,7 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* api, HfMod* mod)
     api->on(mod, HF_EVENT_SESSION_END, SessionEnd, NULL);
     if (!api->on_game_thread(mod, Tick, NULL)) { Log("the game thread could not be hooked: off"); return 1; }
     api->subscribe(mod, HF_ON_MISSION_END, MissionEnd, NULL, 0);
+    api->subscribe(mod, HF_ON_WEAPON, Weapon, NULL, 0);
     Status("waiting: starting");
     return 0;
 }
