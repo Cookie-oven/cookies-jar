@@ -162,7 +162,10 @@ code{font:12.5px/1 Consolas,monospace;background:#161817;color:#fff7d0;padding:3
 .issue li .nt{display:inline-block;margin:0 3px 0 0;padding:2px 5px;font:700 10px/1.1 Arial,sans-serif;letter-spacing:.07em;text-transform:uppercase;vertical-align:1px;color:#fff;background:#4a6b2f}
 .issue li .nt.new{background:#1f6478}.issue li .nt.better{background:#5d5e4b}.issue li .nt.changed{background:#8a5a12}.issue li .nt.open{background:#b23a2a}
 .news .all{display:block;padding:11px 14px;font:700 12px/1.2 Arial,sans-serif}
-@media (min-width:1480px){.frame.wide{max-width:1480px}.home{display:grid;grid-template-columns:minmax(0,1fr) 276px;grid-template-rows:auto 1fr;column-gap:28px}.home .ha{grid-area:1/1}.home .hb{grid-area:2/1;min-width:0}.home .news{grid-area:1/2/3/3;align-self:start;margin-top:0}}
+/* patch notes stay on the right on every computer screen (Cookie 2026-12-28); under 1000 px they stack */
+@media (min-width:1000px){.frame.wide{max-width:1480px}.home{display:grid;grid-template-columns:minmax(0,1fr) 276px;grid-template-rows:auto 1fr;column-gap:28px}.home .ha{grid-area:1/1}.home .hb{grid-area:2/1;min-width:0}.home .news{grid-area:1/2/3/3;align-self:start;margin-top:0}}
+@media (min-width:1000px) and (max-width:1479px){.frame.wide{grid-template-columns:186px minmax(0,1fr)}.home{grid-template-columns:minmax(0,1fr) 236px;column-gap:20px}}
+@media (min-width:1000px) and (max-width:1239px){.home .cols{display:none}.home .row{grid-template-columns:58px auto auto minmax(0,1fr);gap:8px 14px}.home .row>.what{grid-column:2/-1}.home .row>div:nth-child(3){grid-column:2}}
 .gap{margin-top:14px}.more{margin-top:14px}
 .foot{margin-top:26px;border-top:3px double #3b3d2e;padding-top:10px;font:11.5px/1.5 Consolas,monospace;color:#5d5e4b}
 @media (max-width:900px){
