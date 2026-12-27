@@ -99,6 +99,8 @@ h1 br+.count{margin-left:0}
 .steps{margin:0;padding:0;list-style:none;counter-reset:s;font-size:14.5px}
 .steps li{counter-increment:s;padding:8px 0 8px 42px;position:relative;border-bottom:1px dotted #9c9a84}
 .steps.go{font-size:16px}.steps.go code{white-space:nowrap}.steps .also{display:block;margin-top:9px}.steps.go li{padding:11px 0 11px 46px}.steps.go li:before{top:10px;background:#2f3a22;color:#f3edd9}
+.upd .plate{color:#1a6385;border-bottom-color:#2b86ad;font-size:14px}.upd .plate span{color:#2a6f8c}.upd .steps.go li{border-bottom-color:#8fbccd}.upd .steps.go li:before{background:#1f7399;border-color:#1f7399;color:#fff}
+.updnote{margin:0;padding:11px 14px;background:#dcebf0;border-left:6px solid #2b86ad;font-size:14.5px}
 .steps li:before{content:counter(s);position:absolute;left:0;top:7px;width:27px;height:27px;border:2px solid #2f3a22;border-radius:50%;text-align:center;font:700 14px/23px Arial,sans-serif}
 code{font:12.5px/1 Consolas,monospace;background:#161817;color:#fff7d0;padding:3px 6px;overflow-wrap:anywhere}
 .box{border:2px solid #3b3d2e;background:#f4efe1;padding:12px 14px;margin-top:14px;font-size:13.5px;line-height:1.45}
