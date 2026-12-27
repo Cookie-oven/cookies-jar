@@ -27,7 +27,7 @@
 #include "hd2_ground_icon.h"
 #include "ms_enemies.h"
 
-#define MS_VERSION "1.1.0"
+#define MS_VERSION "1.1.1"
 #define SUPPORT_HELLPOD 0x73F8498BFFDCF415ull      /* the support-weapon hellpod (the Recoilless Rifle's) */
 #define RECOILLESS_RACK 0xDDEE9646723E09D3ull      /* weapon_rack_recoilless_rifle: the rifle and its backpack */
 #define AVATAR_RESOURCE 0x4D1C334D294DFA97ull      /* a Helldiver */
@@ -647,18 +647,13 @@ static int Launch(uint32_t me, uint32_t pack, const float mark[3], const float n
 }
 #include "ms_mates.h"
 /* Every game update with the pointer in hand (pointer 0: not in hand). */
+#include "ms_input.h"
 /* 0.3.3 (play 12-16: "laser pointer is on all the time"): you aim = the right mouse button held while the game's window is in front.
  * The beam and dot show only then; a press from the hip still fires at the crosshair. */
-static int KeyHeld(int vk)
-{
-    HWND w = GetForegroundWindow(); DWORD pid = 0;
-    if (w != NULL) GetWindowThreadProcessId(w, &pid);
-    return pid == GetCurrentProcessId() && (GetAsyncKeyState(vk) & 0x8000) != 0;
-}
 static int AimHeld(void) { return KeyHeld(VK_RBUTTON); }
 /* 0.5.1 (play 12-17: "laser pointer kept tracking as long as right click was held instead of left click"): as the Solo Silo's remote,
- * the missile follows the laser while FIRE is held (left mouse); the laser shows while you aim or hold fire */
-static int FireHeld(void) { return KeyHeld(VK_LBUTTON); }
+ * the missile follows the laser while FIRE is held (left mouse, or 1.1.1 your Fire action: ms_input.h); the laser shows while you aim or hold fire */
+static int FireHeld(void) { return g_in.fire; }
 static void Aim(uint32_t me, uint32_t pack, uint32_t pointer, float dt)
 {
     const HfApi* hf = HF_API(g_mod); ULONGLONG now = GetTickCount64(); uintptr_t where = 0; float p[3] = {0}, feet[3]; int on = 0, reads;
@@ -687,6 +682,7 @@ static void Aim(uint32_t me, uint32_t pack, uint32_t pointer, float dt)
     int own = AimOwn(me, pointer, p);
     if (own >= 0) { reads = 1; on = own == 1; if (!g_ownAim) AIM_LOG("pointer: our own laser aims (the crosshair)"); g_ownAim = 1; }
     else { if (g_ownAim) AIM_LOG("pointer: our own laser does not read: the game's laser aims"); g_ownAim = 0; reads = Laser(pointer, &on, p); }
+    InLook(me);
     int aiming = MS_LASER_WHILE_AIMING ? AimHeld() : 1, firing = FireHeld(), shows = MS_LASER_ON_CLICK ? firing : (aiming || firing);
     { static int was = -1, said; if (aiming != was) { if (said++ < 40) AIM_LOG("pointer: %s (camera fov %.3f)", aiming ? "aiming: the laser shows" : "not aiming: the laser hidden", (double)AimFov()); was = aiming; } }
     /* 1.0.2 (play 12-19: "gun too close in the face", no reticle): where the game's eye really is, in the pointer's own frame (node 10:

@@ -101,7 +101,7 @@
 #define IMP_PLUG_ON_R 1                 /* 0.1.18 (user: "cable shouldnt automatically connect, just like the maxigun ... needs R input
                                            * with the gun in hand"): drawn with the pack on, the gun is unplugged (no shot, no reload) until
                                            * the key below is pressed; then the plug goes in (0.7 s). Stowed, it comes out. 0: plugs in by itself */
-#define IMP_PLUG_KEY 0x52                 /* only if the reload hook fails: R. Normally the game's own reload ACTION plugs in (any binding, pad too) */
+#define IMP_PLUG_KEY 0x52                 /* R, read beside the game's own reload action (imp_key.h: any key or controller button) */
 #define IMP_HUD_ICON 1                 /* 1: our own silhouette in the HUD weapon panel (own encyclopedia record +0x30, hgi_hud_set; icon session E2, 12-03); 0: the Epoch's */
 
 /* Our own models. 0 until data/ holds the units (the gun then looks like the Epoch, the pack like the Recoilless

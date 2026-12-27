@@ -32,8 +32,10 @@ WANT A HUD FOR TANKS AND FRVS? (optional)
   Using Chef Shared Loader? Switch it off on HellForge's Mods page: the game
   can crash when you pick an operation. Nothing in this pack needs it.
 
-TWO OF OUR SIDEARMS NEED A WARBOND
+SIX OF OUR GUNS STILL NEED A WARBOND
   P-3 Triumvir: Steeled Veterans.  SG-22D BoomStick: Viper Commandos.
+  Impaler and Throughline: Control Group.  Cerberus: Python Commandos.
+  Mallet: Siege Breakers.
   Own it and it does not show? In HellForge: Profile > Account sync.
 
 TWO WARBONDS IN HERE NEED TO BE YOURS

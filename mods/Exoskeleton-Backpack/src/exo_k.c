@@ -802,6 +802,7 @@ static void SpeedSet(SpeedField* f, float factor)
 /* 0.0.47: route 2: the game's bonus lookup answers your Helldiver's jog and sprint keys with these (0: the game's own answer) */
 static volatile float g_kitJogF, g_kitSprintF;
 static volatile float g_locoF;   /* 0.0.62: the locomotion hook's factor while the boost is on, 0 off (LocoDetour) */
+static volatile float g_locoTop; /* 1.0.7: the boosted sprint, m/s: what the hook's factor may ask for at most (LocoDetour) */
 static volatile int g_locoHooked;
 static volatile LONG g_kitJogN, g_kitSprintN;   /* the asks answered this boost stretch */
 static volatile int g_kitHooked;                /* the lookup is hooked (AttrHook) */
@@ -854,6 +855,7 @@ static void Boost(int on)
         }
     }
     else { SpeedUndo(&g_jog); SpeedUndo(&g_sprint); SpeedUndo(&g_tired); SpeedUndo(&g_aim); SpeedUndo(&g_walk); SpeedUndo(&g_crouchAim); }
+    g_locoTop = (g_sprint.stock > 0.5f ? g_sprint.stock : 5.5f) * g_set.sprint_speed * o;   /* 1.0.7: before the factor that needs it */
     g_locoF = loco ? g_set.aim_speed * o : 0.0f;
     g_kitJogF = kit ? g_set.speed * o : 0.0f;
     g_kitSprintF = kit ? g_set.sprint_speed * o : 0.0f;
@@ -3226,7 +3228,14 @@ static void StatusReport(void)
  * key (no other key ever asked for you comes from a row), so route 2 never reached them, and the shared Avatar fields 0.0.29
  * set apply only at the next respawn (HellForge's own word) and to every Helldiver. Now: after the update, for your
  * Helldiver only, a band the lookup did not multiply (+0x4C still 1.0) is multiplied by aim_speed, as route 2 leaves the
- * jog. Same frame, nothing shared. Early-out frames ([rec+0x08] == -1) recompute nothing and are left alone. */
+ * jog. Same frame, nothing shared. Early-out frames ([rec+0x08] == -1) recompute nothing and are left alone.
+ * 1.0.7: letting go of a sprint gave a short push (the play of 12-27: 9.68 -> 10.54 m/s in one frame, the animation told
+ * 17.43). Read in game.dll 25480438: +0x4C is what moves you, its one reader (0x9C8392) makes your velocity = the base
+ * speed, smoothed x [rec+0x4C]; +0x48 only reaches the animation. With no speed row +0x70 is that velocity's length, so
+ * it carries last frame's +0x4C already. Leaving a sprint (x1.5, x1.65 with the kit) the band has no key at once while the
+ * base still blends down from the sprint's: aim_speed's x1.8 on it was faster than the sprint. Now the speed asked (the
+ * band without last frame's +0x4C, x aim_speed) is never more than the boosted sprint or the speed you came in with. A walk,
+ * aim or crouch is far below both and keeps its whole aim_speed. */
 #define LOCO_UPDATE 0x9C94C0u
 static const char kLocoPin[] = "4C 8B DC 55 41 56 41 57 49 8D AB 88 FE FF FF 48 81 EC 60 02 00 00";
 typedef void (*LocoFn)(uintptr_t mgr, uint32_t index, uint32_t flag);
@@ -3234,27 +3243,40 @@ static LocoFn g_locoOriginal;
 static int g_locoTried;
 static volatile LONG g_locoN;               /* frames boosted */
 static volatile int32_t g_locoSet;          /* the last boosted frame: [rec+0x08] (the locomotion set), the band speed, the speed made */
-static volatile float g_locoBand, g_locoOut;
+static volatile float g_locoBand, g_locoOut, g_locoMul;
 static int32_t g_locoSaidSet = -2; static float g_locoSaidBand = -1.0f; static int g_locoLines;
+/* Your Helldiver's record at this index while the boost is on; NULL: another's, or no boost. */
+static uint8_t* LocoMine(uintptr_t mgr, uint32_t index)
+{
+    uint32_t who = g_attrWho;
+    if (!(g_locoF > 1.0001f) || !who || !mgr) return NULL;
+    uintptr_t handles = *(volatile uintptr_t*)(mgr + 0x38), recs = *(volatile uintptr_t*)(mgr + 0x50);
+    if (!handles || !recs) return NULL;
+    uintptr_t h = *(volatile uintptr_t*)(handles + (uintptr_t)index * 8u);
+    if (!h || *(volatile uint32_t*)(h + 8u) != who) return NULL;
+    return (uint8_t*)(recs + (uintptr_t)index * 0xA0u);
+}
 static void LocoDetour(uintptr_t mgr, uint32_t index, uint32_t flag)
 {
+    uint8_t* rec = LocoMine(mgr, index);
+    float last = rec ? *(volatile float*)(rec + 0x4C) : 0.0f;   /* 1.0.7: what your speed of now was multiplied by */
     g_locoOriginal(mgr, index, flag);
-    float f = g_locoF;
-    uint32_t who = g_attrWho;
-    if (!(f > 1.0001f) || !who || !mgr) return;
-    uintptr_t handles = *(volatile uintptr_t*)(mgr + 0x38), recs = *(volatile uintptr_t*)(mgr + 0x50);
-    if (!handles || !recs) return;
-    uintptr_t h = *(volatile uintptr_t*)(handles + (uintptr_t)index * 8u);
-    if (!h || *(volatile uint32_t*)(h + 8u) != who) return;
-    uint8_t* rec = (uint8_t*)(recs + (uintptr_t)index * 0xA0u);
+    float f = g_locoF, top = g_locoTop;
+    rec = LocoMine(mgr, index);
+    if (!rec || !(f > 1.0001f)) return;
     int32_t set = *(volatile int32_t*)(rec + 0x08);
     if (set == -1) return;
     float* sp = (float*)(rec + 0x48);
     float* mu = (float*)(rec + 0x4C);
     float speed = *sp, band = *(volatile float*)(rec + 0x70);
     if (*mu != 1.0f || !(speed > 0.0f) || !(speed < 50.0f)) return;   /* the lookup multiplied it (route 2's jog / sprint, a kit) */
-    *sp = speed * f; *mu = f;
-    g_locoSet = set; g_locoBand = band; g_locoOut = speed * f;
+    float mul = f, out = speed * f;
+    if (!(last > 0.5f && last < 5.0f)) last = 1.0f;
+    if (speed > top) top = speed;   /* 1.0.7: the boosted sprint, or the speed you came in with */
+    if (speed / last * f > top) mul = top * last / speed;
+    if (out > top) out = top;
+    *sp = out; *mu = mul;
+    g_locoSet = set; g_locoBand = band; g_locoOut = out; g_locoMul = mul;
     InterlockedIncrement(&g_locoN);
 }
 static void LocoHook(void)
@@ -3273,7 +3295,7 @@ static void LocoReport(void)
     float band = g_locoBand;
     if (!g_locoN || g_locoLines >= 40 || (set == g_locoSaidSet && fabsf(band - g_locoSaidBand) < 0.05f)) return;
     g_locoSaidSet = set; g_locoSaidBand = band; g_locoLines++;
-    Log("aim boost: set %d, band %.2f m/s -> %.2f m/s (%ld frame(s) boosted so far)", (int)set, (double)band, (double)g_locoOut, (long)g_locoN);
+    Log("aim boost: set %d, band %.2f m/s -> %.2f m/s (what the animation is told; you move at x%.2f; %ld frame(s) boosted so far)", (int)set, (double)band, (double)g_locoOut, (double)g_locoMul, (long)g_locoN);
 }
 
 /* ---- 0.0.71: the landing-smoke hunt: the game's named effects on your Helldiver and our pack -------------------------

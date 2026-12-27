@@ -1352,6 +1352,7 @@ static void StartReloadHook(void* reloads, uint32_t weapon, uint8_t force)
     }
     if (g_startReload != NULL) g_startReload(reloads, weapon, force);
 }
+#include "imp_key.h"      /* 0.1.65: the reload action itself, on any key or button */
 static void HeldChanged(HfMod* mod, const HfWeaponEvent* e, void* user)
 {
     (void)user;
@@ -4586,6 +4587,7 @@ static void PackTick(HfMod* mod, float dt, void* user)
     (void)user;
     uint32_t gun = (uint32_t)g_heldGun, avatar = (uint32_t)g_heldAvatar;
     ImpTextTick(mod, dt);   /* 0.1.22 */
+    if (IMP_CABLE && IMP_CABLE_GATE && IMP_PLUG_ON_R) KeyTick(mod);   /* 0.1.65 */
     HudTestKey(mod);   /* 0.1.17 */
     HandTestKey(mod);   /* 0.1.24 */
     GaugeTestKey(mod);  /* 0.1.30 */
@@ -4819,6 +4821,7 @@ static void PackTick(HfMod* mod, float dt, void* user)
         stowedSeen = 1;
         ReachStop(mod, "the gun was put away");   /* 0.1.32 */
         InterlockedExchange(&g_plugWant, 0); InterlockedExchange(&g_plugOkGun, 0);
+        InterlockedExchange(&g_plugAsk, 0);   /* 0.1.65: a press not taken yet does not wait for the next draw */
         if (IMP_NEEDS_PACK && plugAvatar != 0 && g_pack != 0 && (stowCheck -= dt) <= 0.0f)
         {
             stowCheck = 0.25f;
@@ -5180,7 +5183,8 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
                 ok && !game ? " (other game build: any reload start of an unplugged Impaler counts)" : "");
             /* 0.1.21 (0.1.20 played: "cant connect backpack to gun"): the game asks CanReload (our ReloadGate, which refuses an
              * unplugged gun) BEFORE it calls StartReload (game.dll+0xA7BFE0 -> 0xA7C870 -> StartReload), so the reload action
-             * never reached the hook and nothing plugged in. The R key is now read always, beside the hook. */
+             * never reached the hook and nothing plugged in. The R key is now read always, beside the hook. 0.1.65: and the action
+             * itself (imp_key.h), so a controller button or another key plugs in too; R stays as it was. */
             g_plugKeyFallback = 1;
             hf->log(mod, "plug: the R key (vk %02x) plugs the cable in too", (unsigned)IMP_PLUG_KEY);
         }

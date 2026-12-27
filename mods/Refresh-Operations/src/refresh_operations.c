@@ -28,7 +28,7 @@
 #include "signatures.h"
 #include "prompt.h"
 
-#define VERSION "0.2.7-cookie.3"
+#define VERSION "0.2.7-cookie.4"
 
 /* ---- game.dll globals, functions and layouts (build 25480438; the Lua's numbers) ---------------------------------- */
 #define G_UI 0x347CE28u           /* UI: +0x429C screen stack (24 bytes: +0 top screen 15 = galaxy map, +20 depth) */
@@ -1033,6 +1033,8 @@ static int RestorePreview(Sample* s, int* have, double now)
     return 1;
 }
 
+#include "binding.h"
+
 /* ---- the F6 prompt through Cookie Overlay (optional) ----------------------------------------------------------------- */
 #define PROMPT_LAYER "refresh-operations"
 static const CoApi* RealOverlay(void)
@@ -1100,7 +1102,8 @@ static int Step(void)
         g_epochSet = 1; g_epochRoot = s.root; g_epochSeed = s.seed;
     }
     if (have && s.hasOp && Eligible(&s) && g_pending.kind == P_NONE && !RestorePreview(&s, &have, now)) return 0;
-    int key = KeyDown(VK_REFRESH);
+    int f6 = KeyDown(VK_REFRESH), bound = BindingDown(now);
+    int key = f6 || bound;
     int edge = key && !g_keyHeld;
     g_keyHeld = key;
     if (g_pending.kind != P_NONE && !Pending(now)) return 0;
@@ -1113,6 +1116,7 @@ static int Step(void)
     Status(status);
     ShowPrompt(&s, label, now);
     if (!ready || !edge) return 1;
+    Log("pressed: %s", f6 ? "F6" : "the Refresh Operations binding (controller or key)");
     uint32_t where;
     if (!SignaturesOk(&where)) { char m[96]; snprintf(m, sizeof m, "game code changed at game.dll+0x%X", where); return Err(m); }
     return s.hasOp ? RerollMissions(&s, now) : RefreshOperations(&s, now);

@@ -41,6 +41,7 @@ static HfImage* badge_image(const HfDraw* d, const unsigned char* mask)
 static void badge_key_name(unsigned vk, char out[8])
 {
     out[0] = '?'; out[1] = 0;
+    if (vk == US_PAD) { strcpy(out, "PAD"); return; } /* 0.3.4: a controller button; which one, the menu does not tell us */
     if ((vk >= '0' && vk <= '9') || (vk >= 'A' && vk <= 'Z')) { out[0] = (char)vk; return; }
     if (vk >= VK_F1 && vk <= VK_F12) { snprintf(out, 8, "F%u", vk - VK_F1 + 1); return; }
     if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) { snprintf(out, 8, "N%u", vk - VK_NUMPAD0); return; }
@@ -92,7 +93,7 @@ static int badge_draw(void* user, const HfDraw* d, const HfInput* input, float d
         d->rect(x1 - 1.0f, y0 + 1.0f, x1, y1 - 1.0f, edge, 0, 0.0f);
     }
     badge_key_name(atomic_load(&badge_vk), label);
-    tag = label[1] ? 11.0f : 9.0f; /* half width: 18 for one character, 22 for two (0.2.0: the bound key) */
+    tag = label[1] && label[2] ? 14.0f : label[1] ? 11.0f : 9.0f; /* PAD: 28 wide; half width: 18 for one character, 22 for two (0.2.0: the bound key) */
     d->rect(x + 23.0f - tag, y + 14.0f, x + 23.0f + tag, y + 34.0f, HF_RGBA(238, 238, 238, 255), 0, 0.0f);
     d->text(x + 23.0f, y + 24.0f, label, label[1] ? 12.0f : 15.0f, HF_FACE_TITLE, HF_ALIGN_CENTRE, HF_RGBA(51, 51, 51, 255)); /* #333333 */
     if (badge_images[kind]) {

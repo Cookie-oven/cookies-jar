@@ -1281,7 +1281,8 @@ static int AmmoMode(HfMod* mod, uint32_t gun)
  * pose: +0x18 its unit's scene graph, +0x20 its node (hellforge_functions.h CameraWorldToScreen), the graph's world poses
  * as for a unit (NodeWorld). The game is never called for it. No line-of-sight test: a lock goes through cover. */
 /* 0.5.0 third-person aiming = the right mouse button held while the game's window is in front (Dual-Wield's check). The
- * bench swaps these two. */
+ * bench swaps these two. 0.7.9: or the game's own aim action, on any key or controller button (hy_aim.h). */
+#include "hy_aim.h"
 static int HyRealKey(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
 static int HyRealFocused(void) { DWORD id = 0; GetWindowThreadProcessId(GetForegroundWindow(), &id); return id == GetCurrentProcessId(); }
 static int (*HyKeyDown)(int vk) = HyRealKey;
@@ -1420,7 +1421,8 @@ static void LockTick(HfMod* mod, float dt)
     lastAmmo = ammo;
     float gf[3] = {gw[4], gw[5], gw[6]}, nearest = -1.0f;
     int active = 0, cams = 0, tpOk = 0;
-    int aiming = HY_TP_LOCK && HyFocused() && HyKeyDown(VK_RBUTTON);       /* 0.5.0: aiming in third person */
+    int aiming = !HY_TP_LOCK || !HyFocused() ? AIM_NONE : HyKeyDown(VK_RBUTTON) ? AIM_MOUSE : AimAction(mod, (uint32_t)g_avatar);       /* 0.5.0: aiming in third person; 0.7.9: AIM_.., how */
+    const char* how = aiming == AIM_MOUSE ? "right mouse button held" : aiming == AIM_HELD ? "your aim button held" : aiming == AIM_TOGGLED ? "your aim button pressed, set to toggle" : "no aim button";
     float tpNear = 0; HyView tpView;
     LONG n = g_camN;
     if (n > CAMS) n = CAMS;
@@ -1457,9 +1459,9 @@ static void LockTick(HfMod* mod, float dt)
     if (active != mode && lines++ < 200)      /* 0.5.0: each right-button press is a change now */
     {
         mode = active;
-        hf->log(mod, "lock: %s (%d of %ld camera(s) read, the nearest %.2f m from the launcher, -1: none; through the sight = within %.1f m and looking along it)",
-            active == 1 ? "looking through the sight: locking" : active == 3 ? "aiming in third person (right mouse button held): locking in the smaller window" : active == 2 ? "no camera could be read: locking along the launcher's own sight line whenever it is in hand (the markers are only right through the sight)" :
-            aiming ? "right mouse button held, but no camera near the launcher looks along it: no lock" : "not looking through the sight (or aiming in third person): no lock", cams, (long)n, (double)nearest, (double)HY_ADS_M);
+        hf->log(mod, "lock: %s (%d of %ld camera(s) read, the nearest %.2f m from the launcher, -1: none; through the sight = within %.1f m and looking along it; %s)",
+            active == 1 ? "looking through the sight: locking" : active == 3 ? "aiming in third person: locking in the smaller window" : active == 2 ? "no camera could be read: locking along the launcher's own sight line whenever it is in hand (the markers are only right through the sight)" :
+            aiming ? "aiming, but no camera near the launcher looks along it: no lock" : "not looking through the sight (or aiming in third person): no lock", cams, (long)n, (double)nearest, (double)HY_ADS_M, how);
     }
     if (!active)
     {

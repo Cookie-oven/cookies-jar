@@ -69,8 +69,9 @@ their permission. They bring two paid warbonds to HellForge, so **you need to ow
 then sync your account in HellForge (Profile > Account sync). Until then its weapons and gear stay locked. Don't want them?
 `install.cmd -Skip Helldrivers-Warbond,Scope-of-Authority`
 
-**[P-3 Triumvir and SG-22D BoomStick](MODS.md)** are built on guns from two warbonds. HellForge shows them only if your account owns
-**Steeled Veterans** (Triumvir) or **Viper Commandos** (BoomStick), and after an account sync (Profile > Account sync).
+**[Six of our guns](MODS.md)** are still built on a gun from a warbond. By HellForge's rules they show only if your account owns it, and after
+an account sync (Profile > Account sync): **Steeled Veterans** (Triumvir), **Viper Commandos** (BoomStick), **Control Group** (Impaler and
+Throughline), **Python Commandos** (Cerberus), **Siege Breakers** (Mallet).
 
 **[More Plasma Stratagems](https://www.nexusmods.com/helldivers2/mods/18532)** is made by **HadePasianax** and is here with their permission, with
 models and textures by **Flash**, **TalismanH** and **Crusader555**. It needs no warbond.

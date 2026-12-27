@@ -32,6 +32,9 @@
 #define BH_LIE_S 0.20f
 #define BH_STAND_AT 45.0f
 #define BH_STAND_S 0.80f                   /* the Backtalk's 0.5 fluttered around dives (play log 12-13) */
+#define BH_SEAT_S 0.30f                    /* seconds out of a vehicle before it may come out again */
+#define BH_CAR_GROW 0.35f                     /* metres a vehicle is taken larger than it is: a rocket is thick and sways */
+#define BH_CAR_THROUGH 0.5f               /* metres of a line inside a vehicle that block it: less is a graze, or you stand against it */
 
 /* Its eyes (bh_eyes.h). Metres and seconds. */
 #define BH_RANGE 75.0f                     /* how near an enemy must be to be locked */

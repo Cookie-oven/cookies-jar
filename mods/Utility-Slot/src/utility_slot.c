@@ -18,6 +18,7 @@
 #include "hellforge_globals.h"
 #include "pins.h"
 #include "config.h"
+#include "hd2_actions.h"
 
 static const HfApi* hf;
 static HfMod* me;
@@ -782,7 +783,7 @@ static void silo_guard_tick(const Inv* inv, const Weapon* support, uint64_t now)
         }
     }
     if (US_SILO_HOLD_LAUNCH && !guard.released && guard.junk_since) {
-        int held = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) || now - guard.junk_last <= 100;
+        int held = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) || HdFireHeld(hf, me, inv->avatar) == 1 || now - guard.junk_last <= 100; /* 0.3.4: the game's fire action too: a controller trigger held still */
         if (!held) guard.junk_since = 0;
         else if (now - guard.junk_since >= US_SILO_HOLD_MS) {
             hf->log(me, "silo guard: trigger held %llu ms on no place on the map: launched now, the laser steers it",
@@ -1050,7 +1051,14 @@ slot_seen:
     /* 2. Key 6: the utility. */
     if (press6) {
         const Weapon* u = stored_of(CLS_UTILITY);
-        if (support.cls == CLS_UTILITY) { if (inv.selector != 3) select_slot(&inv, 3); return; }
+        if (support.cls == CLS_UTILITY) {
+            if (inv.selector != 3) { select_slot(&inv, 3); return; }
+            if (bind_pad) { /* 0.3.4: a controller has no key 3: the same button gives the support weapon back */
+                const Weapon* o = stored_of(CLS_ORDINARY);
+                if (o) op_begin(&inv, o->entity, 3, "controller button", now);
+            }
+            return;
+        }
         if (u) {
             hf->log(me, "utility %u drawn after %llu s stored", u->entity, (unsigned long long)(util_stored_at ? (now - util_stored_at) / 1000 : 0));
             op_begin(&inv, u->entity, 3, "key 6", now);
@@ -1131,6 +1139,6 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* api, HfMod* mod)
     api->subscribe(mod, HF_ON_PLAYER_DOWN, on_down, NULL, 0);
     api->on(mod, HF_EVENT_ENTITIES_READY, on_entities, NULL);
     badge_register();
-    api->log(mod, "Utility Slot 0.3.3: utility = binding / key %c, key %c = support weapon", (char)US_UTILITY_KEY, (char)US_SUPPORT_KEY);
+    api->log(mod, "Utility Slot 0.3.5: utility = binding / key %c, key %c = support weapon", (char)US_UTILITY_KEY, (char)US_SUPPORT_KEY);
     return 0;
 }

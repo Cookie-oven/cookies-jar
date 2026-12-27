@@ -8,17 +8,17 @@ Co-op: *everyone needs it* = everyone in the lobby needs the same version. *your
 |---|---|---|---|---|---|
 | A/LAS-98 Laser Sentry - faster cooling | 0.1.0 | code | everyone needs it | Beta | `mods/Laser-Sentry-Cooling` |
 | AR-23E Liberator Explosive - HE / FLAK | 0.2.5 | code | everyone needs it | Beta | `mods/Liberator-Explosive` |
-| B/AR-23 Backtalk | 0.5.1 | model + code | everyone needs it | Stable | `mods/Backtalk` |
-| B/MLS-6 Backhand | 0.3.4 | model + code | everyone needs it | Stable | `mods/Backhand` |
+| B/AR-23 Backtalk | 0.5.3 | model + code | everyone needs it | Stable | `mods/Backtalk` |
+| B/MLS-6 Backhand | 0.3.6 | model + code | everyone needs it | Stable | `mods/Backhand` |
 | Cookie Overlay | 1.1.1 | code | your own (HUD only) | Stable | `mods/Cookie-Overlay` |
 | Directional Shield with all primaries | 0.2.0 | code | everyone needs it | Beta | `mods/Directional-Shield-Primaries` |
 | EXO-45 Patriot heavy minigun round (AP4) | 1.0.0 | code | everyone needs it | Beta | `mods/Patriot-AP4` |
-| EXO-K Destrier | 1.0.6 | model + code | everyone needs it | Stable | `mods/Exoskeleton-Backpack` |
+| EXO-K Destrier | 1.0.7 | model + code | everyone needs it | Stable | `mods/Exoskeleton-Backpack` |
 | Exosuit Heavy Armor | 0.1.1 | code | everyone needs it | Beta | `mods/Exosuit-Heavy-Armor` |
 | Fire Mortar Sentry | 2.5.1 | model + code | everyone needs it | Beta | `mods/Fire-Mortar` |
 | FLK-28 Mallet | 0.1.5 | model + code | everyone needs it | Stable | `mods/Flak-Cannon` |
 | Gas Barrage | 2.0.2 | code | everyone needs it | Beta | `mods/Gas-Barrage` |
-| IMP-45 Impaler | 0.1.64 | model + code | everyone needs it | Stable | `mods/Impaler` |
+| IMP-45 Impaler | 0.1.65 | model + code | everyone needs it | Stable | `mods/Impaler` |
 | LAS-98 Laser Cannon ramp | 0.1.0 | code | everyone needs it | Beta | `mods/LAS-98-Ramp` |
 | Laser Refit | 1.1.0 | numbers | your own numbers | Beta | `mods/Laser-Refit` |
 | Lightning Pacifier | 0.5.0 | code | everyone needs it | Beta | `mods/Lightning-Pacifier` |
@@ -26,8 +26,8 @@ Co-op: *everyone needs it* = everyone in the lobby needs the same version. *your
 | MG-93 Auditor | 0.6.4 | model + code | everyone needs it | Stable | `mods/MG-93-Auditor` |
 | MGX-42 Overhaul | 1.1.0 | numbers | your own numbers | Beta | `mods/MGX-42-Overhaul` |
 | MLS-4L Expendable Leadwall | 1.4.7 | model + code | everyone needs it | Stable | `mods/Expendable-Leadwall` |
-| MLS-5H Hydra | 0.7.7 | model + code | everyone needs it | Stable | `mods/Hydra` |
-| MS-12 Hailstorm | 1.1.0 | model + code | everyone needs it | Stable | `mods/Mini-Silo-Pack` |
+| MLS-5H Hydra | 0.7.9 | model + code | everyone needs it | Stable | `mods/Hydra` |
+| MS-12 Hailstorm | 1.1.1 | model + code | everyone needs it | Stable | `mods/Mini-Silo-Pack` |
 | Old Lua stat mods (native) | 0.2.1 | numbers | your own numbers | Beta | `mods/Lua-Stat-Ports` |
 | P-3 Triumvir | 0.3.9 | model + code | everyone needs it | Stable | `mods/Heavy-Revolver` |
 | PLAS-3 Cerberus | 0.8.1 | model + code | everyone needs it | Stable | `mods/Cerberus` |
@@ -40,7 +40,7 @@ Co-op: *everyone needs it* = everyone in the lobby needs the same version. *your
 | SHODAN Extras | 1.1.1 | code | everyone needs it | Beta | `mods/SHODAN-Extras` |
 | SSEO Tuning (our SHODAN changes) | 1.1.8 | numbers | your own numbers | Beta | `mods/SSEO-Tuning` |
 | TX-41 Sterilizer + P-35 Re-Educator: acid and numbing gas | 0.16.0 | code | everyone needs it | Beta | `mods/Sterilizer-Acid` |
-| Utility Slot | 0.3.3 | code | everyone needs it | Beta | `mods/Utility-Slot` |
+| Utility Slot | 0.3.5 | code | everyone needs it | Beta | `mods/Utility-Slot` |
 
 ## Made by others, here with their permission
 
@@ -92,6 +92,6 @@ The idea and the original are theirs. The code here is ours: HellForge does not 
 | Mod | Version | Kind | Co-op | Status | Folder |
 |---|---|---|---|---|---|
 | One Truest Flag | 1.1.2-cookie.1 | code | everyone needs it | Beta | `mods/One-Truest-Flag` |
-| Refresh Operations | 0.2.7-cookie.3 | code | everyone needs it | Beta | `mods/Refresh-Operations` |
+| Refresh Operations | 0.2.7-cookie.4 | code | everyone needs it | Beta | `mods/Refresh-Operations` |
 
 Originals: One Truest Flag by fooguwu, Refresh Operations by ryanb.

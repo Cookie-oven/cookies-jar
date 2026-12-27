@@ -109,8 +109,8 @@
 #define HY_BIG_SPEED 70.0f          /* SINGLE TARGET's big rocket (0.6.0, user: "main single target missle should be slower": 120 -> 70) */
 #define HY_MINI_SPEED 80.0f         /* the five small rockets */
 /* 0.5.0 (user: "lock on effects should appear in 3rd person as well"): in third person, holding the right mouse button
- * with the Hydra in hand (and the game's window in front) aims: the nearest camera within HY_TP_M of the launcher that
- * looks along it is used for the locks and the markers. Its view is wider than the sight's, so its lock window is smaller.
+ * (0.7.9: or aiming with the game's own aim action, on any key or controller button: hy_aim.h) with the Hydra in hand
+ * (and the game's window in front) aims: the nearest camera within HY_TP_M of the launcher that looks along it is used for the locks and the markers. Its view is wider than the sight's, so its lock window is smaller.
  * Through the sight (first person) the sight's own window is used, as before. */
 #define HY_TP_LOCK 1
 #define HY_TP_M 6.0f

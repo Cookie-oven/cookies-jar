@@ -93,12 +93,39 @@ Without any script: close the game and HellForge, delete the folders of our mods
 
 ## Balance it yourself, in the game (F8)
 
-HellForge has an editor of its own, and our new weapons and backpacks each have a page in it. Press **F8** in the game, find the weapon by name, change a number, then **APPLY** (F9). HellForge keeps your changes for the next start. EXPORT makes a preset you can give to a friend.
+HellForge has an editor of its own, and our new weapons and backpacks each have a page in it.
+
+- **1.** In the game, press **F8**. The editor opens.
+- **2.** Find the weapon by its name, for example Impaler.
+- **3.** Change a number.
+- **4.** Press **APPLY** (or F9). HellForge keeps your change for the next start.
+- **5.** Want to share it? **EXPORT** makes a preset you can give to a friend.
+
+Good to know:
+
 
 - What is there: the numbers the game itself keeps for that gun, such as rate of fire, handling, cooldown, and flight and damage of its rounds. How many differ per weapon: a lot for the Impaler, Throughline, Cerberus and Mallet, only a few for the Backtalk and Backhand.
 - What is not there: what our own code decides (how the Backtalk picks a target, the Cerberus fusion, the Hydra's split). Those are in `src\config.h`, see below. Magazines and reloads of the two sidearms are not on their pages either.
 - Playing together: your changes are yours alone, unless the host shares theirs. Then everyone plays with the host's numbers and cannot change them there.
 - The editor is a mod of HellForge's own. If F8 does nothing, look on the Mods page whether it is switched on.
+
+## Playing with a controller
+
+New in 0.3.3, and nobody has tried it on a real controller yet. If something does not react, please tell us with the bug form and a log zip.
+
+These use the buttons you already have in the game, there is nothing to set up:
+
+- **Impaler:** your reload button plugs the cable in.
+- **Hydra:** in third person, your aim button locks on, held or as a toggle.
+- **Hailstorm:** hold fire to show the laser and steer the missile.
+- **Destrier, Backtalk, Backhand:** your backpack button switches them on and off.
+
+These two need a button of their own. In the game: Options > Controls > Controller, **MODS** tab (it comes with the Vanilla Plus Megapack, keep that on):
+
+- **Utility Weapon:** draws the gadget of the Utility Slot (Hailstorm pointer, Solo Silo remote, C4 detonator). Press it again for your support weapon.
+- **Refresh Operations:** new operations or missions on the galactic map, host only. Take a button the map does not use itself, or it does both.
+
+On mouse and keyboard, key 6 and F6 work as before, and you can give both another key in the same menu. Key 6 stops once you use a key of your own for the Utility Weapon; a controller button leaves it on. Aim set to toggle on the mouse: the Hydra's lock now stays on until you press aim again.
 
 ## Change a mod
 

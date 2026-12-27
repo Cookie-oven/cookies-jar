@@ -26,7 +26,7 @@
 #include "bt_drive.h"
 #include "hd2_ground_icon.h"
 
-#define BT_VERSION "0.5.1"
+#define BT_VERSION "0.5.3"
 #define SUPPORT_HELLPOD 0x73F8498BFFDCF415ull
 #define JUMP_RACK 0x61353DF120F27732ull            /* the Jump Pack's hellpod rack: one item */
 #define PACK_PACKAGE 0x15EB7241C3616351ull         /* the Recoilless Rifle Backpack's package: our unit and materials are a patch in it (data/) */
@@ -130,6 +130,15 @@ static int Lying(uint32_t mine, float dt)
     if (since > (lying ? BT_STAND_S : BT_LIE_S)) { lying = !lying; since = 0; }
     return lying;
 }
+/* 1 while you sit in a vehicle: at once when you climb in, until a moment after you are out. A manned emplacement is none, nor is a
+ * row that names something that is gone (0.5.3: a vehicle that vanished must not keep the pack folded). */
+static int Riding(HfMod* mod, uint32_t me, float dt)
+{
+    static int riding, lines; static float since; uint32_t in = HvSeat(mod, me); uint64_t kind = in ? ResourceOf(mod, in) : 0;
+    if (kind && !HvEmplacement(kind)) { if (!riding && lines++ < 40) HF_API(mod)->log(mod, "seats: you sit in %u, a %016llx%s", in, (unsigned long long)kind, HvKindOf(kind) ? "" : " (not one of the vehicles known here)"); since = 0; return riding = 1; }
+    if (riding && (since += dt > 0 && dt < 1.0f ? dt : 0) > BT_SEAT_S) riding = 0;
+    return riding;
+}
 /* Every game update. `presses`: how often you used your backpack, -1 = ask the game (Tick); the offline test gives its own. */
 static void Update(HfMod* mod, int mission, int presses, float dt)
 {
@@ -152,14 +161,16 @@ static void Update(HfMod* mod, int mission, int presses, float dt)
     if (pack && rounds < 0 && unread++ < 4) hf->log(mod, "Backtalk %u: its count does not read: the display stays as it is", pack);
     if (pack) BtFxLoad(mod, dt);
     InterlockedExchange(&g_btPack, (LONG)pack); InterlockedExchange(&g_btLive, 1);
+    int riding = Riding(mod, me, dt);
+    if (riding) presses = 0;                /* in a vehicle the key is not for the pack */
     if (pack && presses & 1)
     {
         LONG on = !g_btOn;
         InterlockedExchange(&g_btOn, on);
         if (lines++ < 60) hf->log(mod, "switched %s by your backpack action", on ? "ON" : "OFF");
     }
-    if (pack && g_btOn) why = rounds == 0 ? 1 : Lying(pack, dt) ? 2 : 0;       /* switched on, but folded for now */
-    if (why != whyWas && whys++ < 100) hf->log(mod, "%s", why == 1 ? "empty: it folds until a supply box fills it" : why ? "you lie down or are thrown about: it folds" : "it may come out again");
+    if (pack && g_btOn) why = riding ? 3 : rounds == 0 ? 1 : Lying(pack, dt) ? 2 : 0;       /* switched on, but folded for now */
+    if (why != whyWas && whys++ < 100) hf->log(mod, "%s", why == 1 ? "empty: it folds until a supply box fills it" : why == 3 ? "you sit in a vehicle: it folds" : why ? "you lie down or are thrown about: it folds" : "it may come out again");
     whyWas = why;
     int out = pack != 0 && g_btOn && !why;
     BtNetClock(mod, dt); BtMatesTick(mod, g_btMe, dt);

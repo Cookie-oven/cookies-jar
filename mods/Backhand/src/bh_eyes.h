@@ -10,6 +10,7 @@
 #define BH_EYES_H
 #include "bh_enemies.h"
 #include "bh_heavy.h"
+#include "hd2_vehicle.h"    /* the vehicles Helldivers ride */
 #define BH_LOCKS 6
 
 /* off: the middle of its body from its root, in the root's own axes; unit, graph: where the render step finds it without asking the engine */
@@ -94,18 +95,28 @@ static int BhEntityAlive(uint32_t entity)
     if (ix == 0 || !BhRd(ix + 0x80u, &size, 4) || !BhRd(ix + 0x88u, &gens, 8)) return 1;
     return index < size && BhRd((uintptr_t)gens + index, &gen, 1) && gen == ((entity >> 22) & 0xFFu);
 }
+/* The vehicles on the field at the last look (hd2_vehicle.h) */
+#define BH_CARS 24
+static struct { uint32_t ref; const HvKind* kind; } g_bhCars[BH_CARS]; static int g_bhCarN;
 /* The living enemies within `range` of `at` that a rocket can hurt; -1 when the list does not read */
 static int BhScan(const float at[3], float range)
 {
     uintptr_t hm = (uintptr_t)hf_global_HealthManager(g_bh.mod); uint32_t count = 0; uint64_t descs = 0, recs = 0; int n = 0, heavy = 0; static int told;
     if (hm == 0 || !BhRd(hm + 0x1020u, &count, 4) || !BhRd(hm + 0x1048u, &descs, 8) || !BhRd(hm + 0x1058u, &recs, 8) || count > 65536u) return -1;
-    for (uint32_t i = 0; i < count && n < BH_EYE_CANDS; i++)
+    g_bhCarN = 0;
+    for (uint32_t i = 0; i < count; i++)
     {
-        uint64_t desc = 0, kind; uint8_t d[24]; uint32_t life = 9; BhCand* c = &g_bhCands[n]; ApXf root;
+        uint64_t desc = 0, kind; uint8_t d[24]; uint32_t life = 9; BhCand* c; ApXf root; const HvKind* car;
         if (!BhRd((uintptr_t)descs + (uintptr_t)i * 8u, &desc, 8) || !BhRd((uintptr_t)desc, d, sizeof d)) continue;
         memcpy(&kind, d, 8);
-        if (!BhIsEnemy(kind) || !BhRd((uintptr_t)recs + (uintptr_t)i * 0x1B8u + 0x19Cu, &life, 4) || life >= 2) continue;
-        memset(c, 0, sizeof *c); memcpy(&c->ent, d + 8, 4); memcpy(&c->ref, d + 12, 4); c->kind = kind;
+        if ((car = HvKindOf(kind)) != NULL)                                  /* a wreck stands in the way as well: its life is not asked */
+        {
+            uint32_t ent; memcpy(&ent, d + 8, 4);
+            if (g_bhCarN < BH_CARS && ent != 0 && BhEntityAlive(ent)) { memcpy(&g_bhCars[g_bhCarN].ref, d + 12, 4); g_bhCars[g_bhCarN++].kind = car; }
+            continue;
+        }
+        if (n >= BH_EYE_CANDS || !BhIsEnemy(kind) || !BhRd((uintptr_t)recs + (uintptr_t)i * 0x1B8u + 0x19Cu, &life, 4) || life >= 2) continue;
+        c = &g_bhCands[n]; memset(c, 0, sizeof *c); memcpy(&c->ent, d + 8, 4); memcpy(&c->ref, d + 12, 4); c->kind = kind;
         if (c->ent == 0 || !BhEntityAlive(c->ent) || !BhNodeWorld(BhUnitOf(c->ref), 0, &root)) continue;
         memcpy(c->pos, root.t, 12); c->d = BhDist(c->pos, at);
         if (c->d > range) continue;
@@ -189,7 +200,21 @@ static uint32_t BhQuery(const char** why)
     return h;
 }
 #endif
-/* 1: terrain or a building between the two (more than BH_EYE_MARGIN before `to`) */
+/* 1: a tank, an FRV or an exosuit stands on the line; where each is now, not where the last look saw it */
+static int BhCarOnLine(const float from[3], const float dir[3], float len)
+{
+    float to[3]; ApXf root; static uint32_t told; static int lines;
+    if (!(len > 0)) return 0;
+    for (int k = 0; k < 3; k++) to[k] = from[k] + dir[k] * len;
+    for (int i = 0; i < g_bhCarN; i++)
+        if (BhNodeWorld(BhUnitOf(g_bhCars[i].ref), 0, &root) && HvOnLine(g_bhCars[i].kind, &root, from, to, BH_CAR_GROW, BH_CAR_THROUGH))
+        {
+            if (told != g_bhCars[i].ref && lines++ < 30) { told = g_bhCars[i].ref; EYE_LOG("eyes: a vehicle (%016llx) stands before an enemy: not through it", (unsigned long long)g_bhCars[i].kind->kind); }
+            return 1;
+        }
+    return 0;
+}
+/* 1: terrain, a building or a vehicle between the two (more than BH_EYE_MARGIN before `to`) */
 static int BhBlocked(uint32_t query, const float from[3], const float to[3])
 {
     BhHit hits[5]; float dir[3], len = BhDist(to, from);
@@ -198,7 +223,8 @@ static int BhBlocked(uint32_t query, const float from[3], const float to[3])
     memset(hits, 0, sizeof hits);
     uint32_t n = g_bhCast(query, from, dir, len, 0, hits, 5);
     g_bhCasts++;
-    return n > 0 && isfinite(hits[0].distance) && hits[0].distance >= 0 && hits[0].distance < len - BH_EYE_MARGIN;
+    if (n > 0 && isfinite(hits[0].distance) && hits[0].distance >= 0 && hits[0].distance < len - BH_EYE_MARGIN) return 1;
+    return BhCarOnLine(from, dir, len - BH_EYE_MARGIN);
 }
 
 /* ---- your camera ---- */

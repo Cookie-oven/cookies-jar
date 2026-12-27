@@ -11,6 +11,7 @@
 #include "bt_aim.h"
 #include "bt_enemies.h"
 #include "bt_heavy.h"
+#include "hd2_vehicle.h"    /* the vehicles Helldivers ride */
 
 /* off: the middle of its body from its root, in the root's own axes; unit, graph: where the render step finds it without asking the engine */
 typedef struct { uint32_t ent, ref; float off[3], size; uintptr_t unit, graph; } BtTarget;
@@ -115,19 +116,29 @@ static int BtEntityAlive(uint32_t entity)
     if (ix == 0 || !BtRd(ix + 0x80u, &size, 4) || !BtRd(ix + 0x88u, &gens, 8)) return 1;
     return index < size && BtRd((uintptr_t)gens + index, &gen, 1) && gen == ((entity >> 22) & 0xFFu);
 }
+/* The vehicles on the field at the last look (hd2_vehicle.h) */
+#define BT_CARS 24
+static struct { uint32_t ref; const HvKind* kind; } g_btCars[BT_CARS]; static int g_btCarN;
 /* The living enemies within `range` of `at` that the gun can kill; -1 when the list does not read */
 static int BtScan(const float at[3], float range)
 {
     uintptr_t hm = (uintptr_t)hf_global_HealthManager(g_bt.mod); uint32_t count = 0; uint64_t descs = 0, recs = 0; int n = 0;
     if (hm == 0 || !BtRd(hm + 0x1020u, &count, 4) || !BtRd(hm + 0x1048u, &descs, 8) || !BtRd(hm + 0x1058u, &recs, 8) || count > 65536u) return -1;
     g_btHeavies = 0;
-    for (uint32_t i = 0; i < count && n < BT_EYE_CANDS; i++)
+    g_btCarN = 0;
+    for (uint32_t i = 0; i < count; i++)
     {
-        uint64_t desc = 0, kind; uint8_t d[24]; uint32_t life = 9; BtCand* c = &g_btCands[n]; ApXf root;
+        uint64_t desc = 0, kind; uint8_t d[24]; uint32_t life = 9; BtCand* c; ApXf root; const HvKind* car;
         if (!BtRd((uintptr_t)descs + (uintptr_t)i * 8u, &desc, 8) || !BtRd((uintptr_t)desc, d, sizeof d)) continue;
         memcpy(&kind, d, 8);
-        if (!BtIsEnemy(kind) || !BtRd((uintptr_t)recs + (uintptr_t)i * 0x1B8u + 0x19Cu, &life, 4) || life >= 2) continue;
-        memset(c, 0, sizeof *c); memcpy(&c->ent, d + 8, 4); memcpy(&c->ref, d + 12, 4); c->kind = kind;
+        if ((car = HvKindOf(kind)) != NULL)                                  /* a wreck stands in the way as well: its life is not asked */
+        {
+            uint32_t ent; memcpy(&ent, d + 8, 4);
+            if (g_btCarN < BT_CARS && ent != 0 && BtEntityAlive(ent)) { memcpy(&g_btCars[g_btCarN].ref, d + 12, 4); g_btCars[g_btCarN++].kind = car; }
+            continue;
+        }
+        if (n >= BT_EYE_CANDS || !BtIsEnemy(kind) || !BtRd((uintptr_t)recs + (uintptr_t)i * 0x1B8u + 0x19Cu, &life, 4) || life >= 2) continue;
+        c = &g_btCands[n]; memset(c, 0, sizeof *c); memcpy(&c->ent, d + 8, 4); memcpy(&c->ref, d + 12, 4); c->kind = kind;
         if (c->ent == 0 || !BtEntityAlive(c->ent) || !BtNodeWorld(c->ref, 0, &root)) continue;
         memcpy(c->pos, root.t, 12); c->d = ApDist(c->pos, at);
         if (c->d > range) continue;
@@ -170,7 +181,21 @@ static uint32_t BtQuery(const char** why)
     if (!BtRd(g_btExe + 0x27BA870u + (uintptr_t)rec[0] * 0xB0u + 0x20u, &scene, 8) || scene < 0x10000) { *why = "the physics world is not up"; return 0; }
     return h;
 }
-/* 1: terrain or a building between the two (more than BT_EYE_MARGIN before `to`) */
+/* 1: a tank, an FRV or an exosuit stands on the line; where each is now, not where the last look saw it */
+static int BtCarOnLine(const float from[3], const float dir[3], float len)
+{
+    float to[3]; ApXf root; static uint32_t told; static int lines;
+    if (!(len > 0)) return 0;
+    for (int k = 0; k < 3; k++) to[k] = from[k] + dir[k] * len;
+    for (int i = 0; i < g_btCarN; i++)
+        if (BtNodeWorld(g_btCars[i].ref, 0, &root) && HvOnLine(g_btCars[i].kind, &root, from, to, BT_CAR_GROW, BT_CAR_THROUGH))
+        {
+            if (told != g_btCars[i].ref && lines++ < 30) { told = g_btCars[i].ref; EYE_LOG("eyes: a vehicle (%016llx) stands before an enemy: not through it", (unsigned long long)g_btCars[i].kind->kind); }
+            return 1;
+        }
+    return 0;
+}
+/* 1: terrain, a building or a vehicle between the two (more than BT_EYE_MARGIN before `to`) */
 static int BtBlocked(uint32_t query, const float from[3], const float to[3])
 {
     BtHit hits[5]; float dir[3], len = ApDist(to, from);
@@ -179,7 +204,8 @@ static int BtBlocked(uint32_t query, const float from[3], const float to[3])
     memset(hits, 0, sizeof hits);
     uint32_t n = g_btCast(query, from, dir, len, 0, hits, 5);
     g_btCasts++;
-    return n > 0 && isfinite(hits[0].distance) && hits[0].distance >= 0 && hits[0].distance < len - BT_EYE_MARGIN;
+    if (n > 0 && isfinite(hits[0].distance) && hits[0].distance >= 0 && hits[0].distance < len - BT_EYE_MARGIN) return 1;
+    return BtCarOnLine(from, dir, len - BT_EYE_MARGIN);
 }
 
 /* ---- the choice ---------------------------------------------------------------------------------------------------------- */

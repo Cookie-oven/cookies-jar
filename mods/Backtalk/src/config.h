@@ -60,6 +60,9 @@
 #define BT_LIE_S 0.20f
 #define BT_STAND_AT 45.0f
 #define BT_STAND_S 0.50f
+#define BT_SEAT_S 0.30f                    /* seconds out of a vehicle before it may come out again */
+#define BT_CAR_GROW 0.10f                     /* metres a vehicle is taken larger than it is: rounds spread */
+#define BT_CAR_THROUGH 0.5f               /* metres of a line inside a vehicle that block it: less is a graze, or you stand against it */
 
 /* Its own shots (sounds\*.wav). The game's sliders count on top of this (hd2_volume.h): this is their volume, 0..1. 0 below: silent. */
 #define BT_OWN_SOUNDS 1
