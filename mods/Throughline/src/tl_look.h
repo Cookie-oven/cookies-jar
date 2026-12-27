@@ -97,6 +97,7 @@ static void LookRows(HfMod* mod)
                 (unsigned long long)p->spawn_effect, (unsigned long long)p->flight_effect, fromRow ? "read from projectile 193" : "as 0.1.22 logged them",
                 (double)p->velocity, (double)p->lifetime, (double)p->drag, (double)p->gravity);
         }
+        if (i != LK_BOLT && i != LK_PLASMA && i != LK_LINE) RowQuiet(mod, p, kLookName[i]);   /* those three fly with the shot */
         ok++;
     }
     g_lookReady = ok > 0;
@@ -110,6 +111,7 @@ static void LookRows(HfMod* mod)
         if (TL_ROUNDS_HIDDEN) { lp->spawn_effect = 0; lp->flight_effect = 0; }   /* 0.1.20: the pulse is felt, not seen as needles */
         lp->velocity = TL_SPEED; lp->lifetime = TL_LIFETIME; lp->lifetime_variance = 0.0f; lp->gravity = 0.0f; lp->ricochets = 0;
         lp->impact_explosion = 0; lp->expiry_explosion = 0; lp->penetration_slowdown = g_pen[0];
+        RowQuiet(mod, lp, "lingering round");
         hf->log(mod, "lingering beam: pulse every %.2f s while the lance hangs: %d / %d durable, AP %d, %d rounds a pulse (the plasma field is the look)",
             (double)TL_LINGER_TICK_S, TL_LINGER_DMG, TL_LINGER_DURABLE, TL_LINGER_AP, 1 + TL_LINGER_RING);
     }
@@ -123,6 +125,7 @@ static void LookRows(HfMod* mod)
         if (TL_ROUNDS_HIDDEN) { pp->spawn_effect = 0; pp->flight_effect = 0; }
         pp->velocity = TL_SPEED; pp->lifetime = TL_LIFETIME; pp->lifetime_variance = 0.0f; pp->gravity = 0.0f; pp->ricochets = 0;
         pp->impact_explosion = 0; pp->expiry_explosion = 0; pp->penetration_slowdown = g_pen[0];
+        RowQuiet(mod, pp, "second phase round");
         hf->log(mod, "second phase: the first lingering pulse: %d hits per enemy of %d / %d durable, AP %d (~%d to soft parts)",
             TL_P2_HITS, TL_P2_DMG, TL_P2_DURABLE, TL_P2_AP, TL_P2_HITS * TL_P2_DMG);
     }
@@ -254,6 +257,7 @@ static void LookWakeTick(HfMod* mod, float dt)
         static int lines;
         if (lines++ < 10) hf->log(mod, "plasma field: shot %ld: %d spots, %d wisps, %d zaps, %d surges over %.1f s", g_field.shot, g_field.n, g_field.wisps, g_field.zaps,
             g_field.surges, (double)t);
+        if (lines <= 10 && g_qState == 1) hf->log(mod, "quiet: %ld landings after the shots so far, %ld of them played without sound", (long)g_qLanded, (long)g_qMuted);
         g_field.on = 0;
     }
 }

@@ -37,7 +37,11 @@
  * 40 -> 80 (config.h). Only the Leadwall's own WeaponData record is written, as before.
  *
  * 1.4.7 (after a co-op mission: "expandable leadwall makes rocket noises"): the copy kept the Commando's launch sound
- * (event 25EC21EB). It now posts the Breakthrough flak gun's own shot, from the bank in the round's package (FlakSound). */
+ * (event 25EC21EB); every other firing sound of it is empty since then (FlakSound).
+ *
+ * 1.4.8 (co-op: "leadwall sounds is muffled for both host and client"): 1.4.7 posted the Breakthrough's shot, whose mix is
+ * made for an exosuit: a teammate's shot loses 4 dB and more on every layer but the deep thump. The shot is now event
+ * leadwall_shot of our own copy of that bank: the same clips, mixed for a hand-held gun, a lighter thump, no cut for teammates. */
 #include <string.h>
 #include <windows.h>
 #include "hellforge_mod.h"
@@ -50,11 +54,10 @@
 #define FLAK_ROUND 68u                          /* EXO-55 Breakthrough / right_gun's flak */
 #define FLAK_PACKAGE 0x7DE417DB7552D9FCull      /* its package (references.json projectiles) */
 
-/* 1.4.7: the shot sound. FNV-1 of "wep_combat_walker_breacher_flak_cannon_fire", in the banks content/audio/
- * wep_combat_walker_breacher_flak_cannon and vehicle_combat_walker_breacher: both are in FLAK_PACKAGE, which every
- * machine loads for the round anyway. */
-#define FLAK_SHOT 0x3B1A92BEu
-#define BREAKTHROUGH_FLAK_GUN 0xDF51FE8D62F294BEull   /* the exosuit's right arm: only read, for the log */
+/* 1.4.8: the shot sound, an event of our own bank. HellForge copies the Breakthrough's shot bank from the player's own game and
+ * changes ids and levels in the copy (hellforge-data.json; port/leadwall-model/sound/edit_bank.py): no game audio is in the mod.
+ * The bank is in the archive that holds the gun's model. */
+#define SHOT_EVENT "leadwall_shot"
 
 static const char kDescription[] =
     "Twelve shots of flak in a launcher built to be thrown away. Each one puts a wall of heavy fragments where the "
@@ -135,7 +138,7 @@ static int EnsureRound(HfMod* mod, const char* when)
         uint32_t was = gun->projectile;
         gun->projectile = round;
         InterlockedExchange(&g_roundOk, 1);
-        hf->log(mod, "%s: the launcher fired projectile %u; now the flak (%u%s); its package is resident, the shot sound %08x's bank with it", when,
+        hf->log(mod, "%s: the launcher fired projectile %u; now the flak (%u%s); its package is resident, the shot sound is %08x", when,
             was, round, g_round != 0 ? ", our own copy of 68" : "", gun->fire_single_audio_event);
         return 1;
     }
@@ -372,27 +375,24 @@ static void NoStockSight(HfMod* mod)
 
 /* 1.4.7: the Leadwall's firing sounds. The game posts +0x10C / +0x110 (fire modes 4 / 7), else +0x104, per shot, and in
  * automatic fire only while the loop start (+0xFC) is empty; +0x218 replaces it on a silenced gun; +0x108 goes along with
- * the round (game.dll+0x614A16, +0x615940). So: the flak shot in +0x104 and every other firing sound empty. Written at
- * once, before the bank is in: a shot in those first seconds would be silent, never a rocket. The round's own flight
+ * the round (game.dll+0x614A16, +0x615940). So: our shot in +0x104 and every other firing sound empty. The round's own flight
  * sounds are in its row (ProjectilesReady). Casings and controller rumble are not touched. */
 static void FlakSound(HfMod* mod)
 {
     const HfApi* hf = HF_API(mod);
     HfProjectileWeapon* gun = hf_record(mod, g_weapon, HfProjectileWeapon);
     if (gun == NULL) { hf->log(mod, "shot sound: no firing record of its own: the Commando's launch stays"); return; }
-    const HfProjectileWeapon* donor = hf_record(mod, BREAKTHROUGH_FLAK_GUN, HfProjectileWeapon);
-    const int state = hf->load_package(mod, FLAK_PACKAGE);
+    const uint32_t ours = hf_wwise_id(SHOT_EVENT);
     hf->log(mod, "shot sound: was %08x (loop %08x / %08x, with the round %08x, modes %08x / %08x, silenced %08x / %08x / %08x, MIDI %u); now %08x "
-        "(the Breakthrough's gun posts %08x, with the round %08x); its bank's package is %s", gun->fire_single_audio_event, gun->fire_loop_start_audio_event,
+        "(" SHOT_EVENT ", our own bank)", gun->fire_single_audio_event, gun->fire_loop_start_audio_event,
         gun->fire_loop_stop_audio_event, gun->audio_event_108, gun->fire_single_audio_event_mode4, gun->fire_single_audio_event_mode7,
         gun->silenced_fire_loop_start_audio_event, gun->silenced_fire_loop_stop_audio_event, gun->silenced_fire_single_audio_event, gun->use_midi_event_system,
-        FLAK_SHOT, donor != NULL ? donor->fire_single_audio_event : 0u, donor != NULL ? donor->audio_event_108 : 0u,
-        state == HF_PACKAGE_RESIDENT ? "resident" : state == HF_PACKAGE_LOADING ? "loading" : "REFUSED: the shot will be silent");
+        ours);
     gun->use_midi_event_system = 0;
     gun->fire_loop_start_audio_event = gun->fire_loop_stop_audio_event = gun->audio_event_108 = 0;
     gun->fire_single_audio_event_mode4 = gun->fire_single_audio_event_mode7 = 0;
     gun->silenced_fire_loop_start_audio_event = gun->silenced_fire_loop_stop_audio_event = gun->silenced_fire_single_audio_event = 0;
-    gun->fire_single_audio_event = FLAK_SHOT;
+    gun->fire_single_audio_event = ours;
 }
 
 static void EntitiesReady(HfMod* mod, HfEvent event, void* user)

@@ -175,12 +175,14 @@ static void NetClock(float dt)
 /* 1: a ghost cannot hurt: it and both its blasts use our own damage row, and that row is all zeros. Read before every ghost. */
 static int Harmless(void)
 {
-    static const uint8_t none[sizeof(HfDamageInfo)]; const HfApi* hf = HF_API(g_mod);
+    static const HfDamageInfo none; HfDamageInfo row; const HfApi* hf = HF_API(g_mod);
     if (!g_ghost || !g_ghostBoom || !g_ghostDamage || g_ghost == g_missile) return 0;
     const HfProjectileSettings* p = (const HfProjectileSettings*)hf->projectile_row(g_ghost); const HfExplosionSettings* e = (const HfExplosionSettings*)hf->explosion_row(g_ghostBoom);
     const HfDamageInfo* d = (const HfDamageInfo*)hf->damage_row(g_ghostDamage);
+    if (d == NULL || d->id != g_ghostDamage) return 0;
+    row = *d; row.id = 0; memset(row.armor_penetration, 0, sizeof row.armor_penetration);      /* 1.1.3: penetration picks the hit marker; times 0 damage it is 0 */
     return p && p->type == g_ghost && p->damage == g_ghostDamage && p->impact_explosion == g_ghostBoom && (p->expiry_explosion == 0 || p->expiry_explosion == g_ghostBoom) && e && e->damage == g_ghostDamage &&
-        e->shrapnel_count == 0 && d && d->id == g_ghostDamage && memcmp((const uint8_t*)d + 4, none, sizeof *d - 4) == 0;
+        e->shrapnel_count == 0 && memcmp(&row, &none, sizeof row) == 0;
 }
 /* The game's own FireProjectile, as the loader's spawn_projectile calls it, but in the shooter's name. It sends nothing. */
 static int FireAs(uint32_t type, const float at[3], const float up[3], uint32_t shooter)

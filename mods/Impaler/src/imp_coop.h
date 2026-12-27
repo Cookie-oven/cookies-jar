@@ -14,12 +14,16 @@
 #include <string.h>
 
 #define IMP_MSG_MAGIC 0x43504D49u           /* "IMPC" */
-#define IMP_MSG_VERSION 2                   /* 1: 0.1.19's plugged / unplugged only */
-enum { IMP_MSG_STATE = 1, IMP_MSG_BLAST_ASK = 2, IMP_MSG_BLAST_DONE = 3, IMP_MSG_BLAST_NO = 4 };
+#define IMP_MSG_VERSION 4                   /* 1: 0.1.19's plugged / unplugged only; 2: 0.1.63; 3: 0.1.67, the sounds; 4: 0.1.68 */
+enum { IMP_MSG_STATE = 1, IMP_MSG_BLAST_ASK = 2, IMP_MSG_BLAST_DONE = 3, IMP_MSG_BLAST_NO = 4, IMP_MSG_SOUND = 5 };
+enum { IMP_SAY_FIRE = 1, IMP_SAY_FIRE_MAX = 2, IMP_SAY_RELOAD = 3 };    /* SOUND: `flags`, what our gun just did */
 #define IMP_F_PLUGGED 1u                    /* STATE: the cable is in, or on its way in */
 #define IMP_F_LOADED 2u                     /* STATE: a dart is in the gun and no reload runs */
 #define IMP_F_CHARGING 4u                   /* STATE: a charge is held; `held` says how long */
-#define IMP_F_ALL 7u
+#define IMP_F_OVERLOAD 8u                   /* STATE: fire is held in the OVERLOAD mode; `held` says how long */
+#define IMP_F_BLOWING 16u                   /* STATE: ... to its end: the surge plays out */
+#define IMP_F_PICKED 32u                    /* STATE: OVERLOAD is picked (0.1.68: his pack's bar blinks red) */
+#define IMP_F_ALL 63u
 #define IMP_F_GUN_TOO 1u                    /* BLAST_ASK: the gun goes up as well (OVERLOAD) */
 #define IMP_RODS_UNKNOWN 255u
 #define IMP_NO_NET 0x7FFFu                  /* the game's "no entity" network id */
@@ -41,8 +45,9 @@ static inline int ImpMsgCheck(const void* data, uint32_t bytes, uint32_t rods_ma
     if (version != IMP_MSG_VERSION) return -1;
     if (bytes != sizeof *out) return 0;
     memcpy(out, data, sizeof *out);
-    if (out->kind < IMP_MSG_STATE || out->kind > IMP_MSG_BLAST_NO || out->zero != 0 || out->held > IMP_HELD_MAX_CS || out->pack > IMP_NO_NET) return 0;
+    if (out->kind < IMP_MSG_STATE || out->kind > IMP_MSG_SOUND || out->zero != 0 || out->held > IMP_HELD_MAX_CS || out->pack > IMP_NO_NET) return 0;
     if (out->kind == IMP_MSG_STATE) return !(out->flags & ~IMP_F_ALL) && (out->rods <= rods_max || out->rods == IMP_RODS_UNKNOWN);
+    if (out->kind == IMP_MSG_SOUND) return out->flags >= IMP_SAY_FIRE && out->flags <= IMP_SAY_RELOAD;
     return !(out->flags & ~IMP_F_GUN_TOO) && out->pack != IMP_NO_NET;
 }
 /* Is it time to tell the others? last: what they were told; since_ms: how long ago; tell: something is worth telling (a gun or a
@@ -51,7 +56,7 @@ static inline int ImpStateDue(const ImpMsg* last, const ImpMsg* now, uint64_t si
 {
     if (last->flags != now->flags || last->rods != now->rods) return since_ms >= 50u;
     if (!tell) return 0;
-    return since_ms >= ((now->flags & IMP_F_CHARGING) ? 250u : 3000u);
+    return since_ms >= ((now->flags & (IMP_F_CHARGING | IMP_F_OVERLOAD)) ? 250u : 3000u);
 }
 /* How long a teammate has held the charge by now: what he said plus the time since. No word for 1.5 s: the hold is over. */
 static inline float ImpMateHeld(uint8_t flags, uint16_t held_cs, uint64_t age_ms, float limit_s)
@@ -119,5 +124,29 @@ static inline void ImpMateStep(ImpMateLook* m, float tt, int loaded, float dt, f
     if (!loaded) m->hv = 0.0f; else if (tt > 0.0f) m->hv = tt; else { m->hv -= step * cool; if (m->hv < 0.0f) m->hv = 0.0f; }
     if (tt > 0.0f) m->gauge = tt < full ? tt / full : 1.0f; else { m->gauge -= step / drain; if (m->gauge < 0.0f) m->gauge = 0.0f; }
     m->clock += step; if (m->clock > 1000.0f) m->clock = 0.0f;
+}
+/* ---- 0.1.67: what a teammate's gun sounds like here (the game's own sounds are off on our gun, and ours were only ever played for
+ * the one who holds it) ---- */
+#define IMP_MATE_GAIN_LOST 0.35f            /* one of the two is not found (dead, spectating): from the middle distance */
+/* how loud at that many metres: half at 12 m, a fifth at 48 m */
+static inline float ImpFarGain(float m) { return m >= 0.0f ? 1.0f / (1.0f + m / 12.0f) : IMP_MATE_GAIN_LOST; }
+enum { IMP_HOLD_NONE = 0, IMP_HOLD_CHARGE, IMP_HOLD_OVERLOAD };
+typedef struct { int on; float beep; uint64_t seen; } ImpMateSnd;           /* on: which hold is heard now */
+typedef struct { int stop, start, beep; float at; } ImpMateDo;              /* stop / start: IMP_HOLD_*; at: seconds into the clip */
+/* One look at his hold: his last word (flags, held, how old it is), here: his gun is in his hands on this machine too. A hold ends when
+ * he says so, 1.5 s after his last word (a lost connection), or 0.2 s after his gun is gone (dropped, dead; one missed look is not). */
+static inline ImpMateDo ImpMateSndStep(ImpMateSnd* s, uint8_t flags, uint16_t held_cs, uint64_t age_ms, int here, uint64_t now, float dt, float beep_s)
+{
+    ImpMateDo o = {0, 0, 0, 0.0f};
+    int want = age_ms > 1500u ? IMP_HOLD_NONE : flags & IMP_F_OVERLOAD ? IMP_HOLD_OVERLOAD : flags & IMP_F_CHARGING ? IMP_HOLD_CHARGE : IMP_HOLD_NONE;
+    if (here) s->seen = now; else if (s->on == IMP_HOLD_NONE || now - s->seen > 200u) want = IMP_HOLD_NONE;
+    if ((flags & IMP_F_BLOWING) && age_ms <= 1500u) { if (s->on == IMP_HOLD_OVERLOAD) s->on = IMP_HOLD_NONE; want = IMP_HOLD_NONE; }   /* the surge plays out, as his does */
+    if (want != s->on)
+    {
+        o.stop = s->on; o.start = want; s->on = want; s->beep = 0.0f;
+        o.at = (float)held_cs * 0.01f + (float)age_ms * 0.001f; if (o.at < 0.25f) o.at = 0.0f;   /* heard late (he came near, we just joined): from where he is */
+    }
+    if (s->on == IMP_HOLD_OVERLOAD && (s->beep -= dt) <= 0.0f) { o.beep = 1; s->beep = beep_s; }
+    return o;
 }
 #endif

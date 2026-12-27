@@ -2,7 +2,7 @@
  * of the lobby. The Backhand's bh_net.h (played there as host and client), for bullets.
  *
  *   A round that hurts exists once: on the host's machine, fired by the loader's own spawn_projectile. Everybody else sees a ghost of it: our
- *   own second round, whose damage row is all zeros, so a ghost cannot hurt anything whatever the game does with it.
+ *   own second round, whose damage row is all zeros but for its penetration, so a ghost cannot hurt anything whatever the game does with it.
  *     you host        your round is real; the others are told and fire a ghost
  *     you joined      you send the shot, see your ghost at once, and the host fires the real one
  *   Shots name a place relative to the shooter's own feet, because a Helldiver never stands in quite the same spot on two machines.
@@ -107,13 +107,16 @@ static int BtNetShot(HfMod* mod, const float at[3], const float dir[3], uint32_t
     if (lines++ < 8 || lines % 50 == 0) NET_LOG("co-op: sent shot %d at %08x (network %u), %d left", lines, target, m.target, left);
     return 1;
 }
-/* 1: a ghost cannot hurt anything: its round uses our damage row, has no blast, and that row is all zeros. Read again before every ghost. */
+/* 1: a ghost cannot hurt anything: its round uses our damage row, has no blast, and that row is all zeros but for its penetration (which picks the
+ * hit marker; with 0 damage the game stops before anything is dealt). Read again before every ghost. */
 static int BtHarmless(HfMod* mod)
 {
-    static const uint8_t none[sizeof(HfDamageInfo)]; const HfApi* hf = HF_API(mod);
+    static const HfDamageInfo none; HfDamageInfo row; const HfApi* hf = HF_API(mod);
     if (!g_btGhost || !g_btGhostDamage) return 0;
     const HfProjectileSettings* p = (const HfProjectileSettings*)hf->projectile_row(g_btGhost); const HfDamageInfo* d = (const HfDamageInfo*)hf->damage_row(g_btGhostDamage);
-    return p && p->type == g_btGhost && p->damage == g_btGhostDamage && p->impact_explosion == 0 && p->expiry_explosion == 0 && d && d->id == g_btGhostDamage && memcmp((const uint8_t*)d + 4, none, sizeof *d - 4) == 0;
+    if (!p || !d || p->type != g_btGhost || p->damage != g_btGhostDamage || p->impact_explosion != 0 || p->expiry_explosion != 0 || d->id != g_btGhostDamage) return 0;
+    row = *d; row.id = 0; memset(row.armor_penetration, 0, sizeof row.armor_penetration);
+    return memcmp(&row, &none, sizeof row) == 0;
 }
 /* Fires a ghost: the game's own function, as the loader's spawn_projectile calls it, with the shooter's Helldiver so that it never meets its own
  * body. It sends nothing. Only our zero-damage type is ever given to it. 1: it flies. */

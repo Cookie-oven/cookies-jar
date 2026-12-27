@@ -1,4 +1,4 @@
-/* B/AR-23 Backtalk (cookie.backtalk) 0.5.1: a backpack with a self-aiming Liberator on a folding arm. HellForge, game build 25480438.
+/* B/AR-23 Backtalk (cookie.backtalk) 0.5.6: a backpack with a self-aiming Liberator on a folding arm. HellForge, game build 25480438.
  *
  * DESIGN.md stage 4: the arm unfolds when you use your backpack (the game's own action, any key), picks the nearest enemy all around you that it can see, follows it,
  * marks it with an orange rhombus and fires short bursts at it. With nothing to aim at it looks round. Empty or lying down: it folds.
@@ -26,7 +26,7 @@
 #include "bt_drive.h"
 #include "hd2_ground_icon.h"
 
-#define BT_VERSION "0.5.3"
+#define BT_VERSION "0.5.6"
 #define SUPPORT_HELLPOD 0x73F8498BFFDCF415ull
 #define JUMP_RACK 0x61353DF120F27732ull            /* the Jump Pack's hellpod rack: one item */
 #define PACK_PACKAGE 0x15EB7241C3616351ull         /* the Recoilless Rifle Backpack's package: our unit and materials are a patch in it (data/) */
@@ -224,9 +224,17 @@ static void ProjectilesReady(HfMod* mod, HfEvent event, void* user)
 {
     const HfApi* hf = HF_API(mod); (void)event; (void)user;
     HfProjectileSettings* g = g_btGhost ? (HfProjectileSettings*)hf->projectile_row(g_btGhost) : NULL; HfDamageInfo* none = g_btGhostDamage ? (HfDamageInfo*)hf->damage_row(g_btGhostDamage) : NULL;
-    if (g != NULL && g->type == g_btGhost) { g->velocity = BT_BULLET_SPEED; g->impact_explosion = g->expiry_explosion = 0; }
-    if (none != NULL && none->id == g_btGhostDamage) memset((uint8_t*)none + 4, 0, sizeof *none - 4);      /* the ghosts' row: nothing at all */
-    hf->log(mod, "co-op: %s", BtHarmless(mod) ? "teammates' rounds are shown by a copy that does no damage" : "the harmless copy of the round is not there: teammates' rounds stay unseen");
+    if (g != NULL && g->type == g_btGhost) { g->velocity = BT_BULLET_SPEED; g->impact_explosion = g->expiry_explosion = 0; g->ricochets = 0; }
+    if (none != NULL && none->id == g_btGhostDamage)                    /* the ghosts' row: nothing but the real round's penetration */
+    {
+        /* 0.5.4: a joined player's hit marker, hit sound and sparks come from their own ghost, by its penetration against the armour, never by its damage: with
+         * 0 here every armoured enemy showed a ricochet. A hit of 0 damage also bounces off whatever stops it, unless the row never bounces (above). */
+        uint32_t graze = none->armor_penetration[3];
+        memset((uint8_t*)none + 4, 0, sizeof *none - 4);
+        for (int k = 0; k < 3; k++) none->armor_penetration[k] = BT_AP;
+        none->armor_penetration[3] = graze;                             /* the copy's, as the real round's */
+    }
+    hf->log(mod, "co-op: %s", BtHarmless(mod) ? "rounds are shown to joined players by a copy that does no damage (it penetrates as the real one, for their hit marker)" : "the harmless copy of the round is not there: teammates' rounds stay unseen");
     HfProjectileSettings* p = g_btRound ? (HfProjectileSettings*)hf->projectile_row(g_btRound) : NULL; HfDamageInfo* d = g_damage ? (HfDamageInfo*)hf->damage_row(g_damage) : NULL;
     if (p == NULL || d == NULL || p->type != g_btRound || d->id != g_damage) { hf->log(mod, "round: its rows do not read: it fires the Liberator's as it is"); return; }
     hf->log(mod, "round: the Liberator's: %d / %d durable, AP %u %u %u %u, demolition %u, stagger %u, push %u, %.0f m/s, %.2f g, drag %.2f, drop %.2f, lives %.1f s, explosion %u", d->standard_damage, d->durable_damage,

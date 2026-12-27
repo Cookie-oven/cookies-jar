@@ -148,6 +148,76 @@
      }
     }
    ]
+  },
+  {
+   "archives": [
+    "6ca87637eaeb5923"
+   ],
+   "resources": [
+    {
+     "type": "particles",
+     "copy": "0xD3D950DB0622E4B8",
+     "name": "cookie/mini-silo/launch_fx",
+     "replace": [
+      {
+       "from": "0x3F7FB15B40000000",
+       "to": "0x3F8000003F800000",
+       "at": [
+        "0x4EC"
+       ]
+      },
+      {
+       "from": "0x3F7FB15B40000000",
+       "to": "0x3F8000003F800000",
+       "at": [
+        "0x53C"
+       ]
+      },
+      {
+       "from": "0x3F8CCCCD3FFF5C29",
+       "to": "0x3F8000003F800000",
+       "at": [
+        "0x5A8"
+       ]
+      },
+      {
+       "from": "0x3F8CCCCD3FFF5C29",
+       "to": "0x3F8000003F800000",
+       "at": [
+        "0x5F8"
+       ]
+      },
+      {
+       "from": "0x3E8275253C1EECC0",
+       "to": "0x3E8275253CF5C28F",
+       "at": [
+        "0x638"
+       ]
+      },
+      {
+       "from": "0x3E8275253C1EECC0",
+       "to": "0x3E8275253CF5C28F",
+       "at": [
+        "0x688"
+       ]
+      },
+      {
+       "from": "0x000000143C23D70A",
+       "to": "0x0000000C3DCCCCCD",
+       "at": [
+        "0xB08"
+       ]
+      },
+      {
+       "from": "0x42C8000000000014",
+       "to": "0x42C800000000000C",
+       "at": [
+        "0xB10"
+       ]
+      }
+     ]
+    }
+   ]
   }
  ]
 }

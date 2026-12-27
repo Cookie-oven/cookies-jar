@@ -157,6 +157,10 @@
 /* The marker: green M4 chevron (port\smart-lmg-model\sketch\R1_sheet_marker.png), about 40 % of the Backtalk's */
 #define AD_MARK_R 8.0f       /* half width of the chevron, units of 1080 (0.4.5: 11 -> 16; 0.4.8, user 12-18 "lock on marks got bigger ... i want them smaller than they were": 8) */
 #define AD_HUD_MENU_HIDE 1   /* 0.4.5: the lock HUD hides while a menu is up (mouse cursor showing) or the game is not in front */
+#define AD_RED_FRAME 1       /* 0.6.7 (Cookie 12-27): while the gun does not point along the camera the frame is red, with a circle where the gun points (ad_frame.h); 0: it hides, as before */
+#define AD_RED_HOLD_S 0.08f  /* out for less than this: the last good frame stays (no flicker) */
+#define AD_RED_LINGER_S 1.5f /* neither aiming nor firing: red this long after gun and camera last agreed, then hidden */
+#define AD_GUN_R 7.0f        /* the circle, units of 1080 */
 #define AD_FRAME_ARM 9.0f    /* the lock area's corner marks, px of 1080 (12; 0.4.5 18; 0.4.8 smaller than ever: 9). The lock AREA stays 240 x 180 (0.4.5) */
 
 /* Our own blasts spare the shooter (the Hydra's rule) */

@@ -516,3 +516,29 @@ static inline float ImpSurfScore(const float d[3], const float v[3], const float
     if (!isfinite(p)) return 1e9f;
     return fabsf(p - off) + (dn > 0.02f ? 0.5f : 0.0f) + 0.1f * dist;
 }
+/* 0.1.67: the charge record's words that start a sound or a shake of the Epoch's (game.dll 0x73C8F0 the charge's update, 0x7406A0 the
+ * trigger's), by place. Until 0.1.66 they were picked by "does not look like a number": +0x84 (c56f8995) reads as -3832.6 and was left,
+ * so past 3.0 s of a hold the Epoch's own full-charge sound still started, and was cut at the release. The game asks nowhere whose gun
+ * it is there. +0xC4 (6d8a2bf2): the trigger pulled while the gun may not fire. */
+#define IMP_CHARGE_MUTE_N 11
+static const uint8_t kImpChargeMute[IMP_CHARGE_MUTE_N] = {0x78, 0x7C, 0x80, 0x84, 0x88, 0x8C, 0x90, 0xA8, 0xAC, 0xB0, 0xC4};
+/* ---- 0.1.68 (user 12-27: "when overload is selected the backpack bar should blink red. going fully red when click is held") ----
+ * The pack's old red cell (its glow material's red, hidden since the 0.1.30 screen) is stretched over the whole screen and put just in
+ * front of it: the screen's own picture has yellow and white in it, so no fill makes it all red. 1: the red is on.
+ * t: seconds since OVERLOAD was picked (it starts lit); holding: fire is held for it. */
+static inline int ImpOverRed(int picked, int holding, float t, float period) { return holding ? 1 : picked && fmodf(t < 0.0f ? 0.0f : t, period) < 0.5f * period; }
+/* metres, in the pack's frame (y out of its back): the screen and the red cell at rest, as built (build_backpack.py, imppack_export.npz) */
+#define IMP_RED_SCREEN_LO -0.030f
+#define IMP_RED_SCREEN_HI 0.244f
+#define IMP_RED_SCREEN_Y 0.1695f
+#define IMP_RED_CELL_LO 0.2033f
+#define IMP_RED_CELL_HI 0.2440f
+#define IMP_RED_CELL_FRONT 0.1685f
+#define IMP_RED_PROUD 0.0015f             /* the red's face is this far in front of the screen */
+static inline void ImpRedPose(const float rest[16], float out[16])
+{
+    for (int i = 0; i < 16; i++) out[i] = rest[i];
+    out[10] += IMP_RED_SCREEN_Y + IMP_RED_PROUD - IMP_RED_CELL_FRONT;
+    out[11] += 0.5f * (IMP_RED_SCREEN_LO + IMP_RED_SCREEN_HI) - 0.5f * (IMP_RED_CELL_LO + IMP_RED_CELL_HI);
+    out[12] = out[13] = 1.0f; out[14] = (IMP_RED_SCREEN_HI - IMP_RED_SCREEN_LO) / (IMP_RED_CELL_HI - IMP_RED_CELL_LO);
+}

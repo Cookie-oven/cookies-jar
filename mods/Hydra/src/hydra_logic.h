@@ -283,6 +283,32 @@ static inline int HyViewFrom(const float w[16], const float along[3], float vfov
     v->k = 540.0f / tanf(vfov * 0.5f);
     return isfinite(v->k) && HyNorm(v->up);
 }
+/* 0.7.12: the view a camera has itself, whatever the launcher does: the engine's cameras look along their second axis (+y), up is
+ * the third (measured in play by the Mini Silo Pack, read in the game's CameraWorldToScreen). HyViewFrom takes the axis nearest the
+ * launcher's: with the launcher 53 deg or more to the side that was the camera's side, and with it turned back its back. */
+static inline int HyViewCam(const float w[16], float vfov, HyView* v)
+{
+    if (!(vfov > 0.05f && vfov < 3.0f) || !HyFinite3(w + 4) || !HyFinite3(w + 8) || !HyFinite3(w + 12)) return 0;
+    for (int k = 0; k < 3; k++) { v->fwd[k] = w[4 + k]; v->up[k] = w[8 + k]; v->pos[k] = w[12 + k]; }
+    if (!HyNorm(v->fwd) || !HyNorm(v->up)) return 0;
+    HyCross(v->fwd, v->up, v->right);
+    if (!HyNorm(v->right)) return 0;
+    HyCross(v->right, v->fwd, v->up);
+    v->k = 540.0f / tanf(vfov * 0.5f);
+    return isfinite(v->k) && HyNorm(v->up);
+}
+/* 0.7.12: where a direction points on the screen, from the centre, y down: 1 inside the frame (half sizes hw, hh), 2 put on its
+ * edge on that side (behind the camera: the side of the shorter turn; straight behind: the right), 0 not a direction */
+static inline int HyGunMark(const HyView* v, const float way[3], float hw, float hh, float* x, float* y)
+{
+    float rx = HyDot(way, v->right), ry = -HyDot(way, v->up), z = HyDot(way, v->fwd), ax = fabsf(rx), ay = fabsf(ry);
+    if (!isfinite(rx) || !isfinite(ry) || !isfinite(z) || !(hw > 0) || !(hh > 0)) return 0;
+    if (z > 0.01f && ax / z * v->k <= hw && ay / z * v->k <= hh) { *x = rx / z * v->k; *y = ry / z * v->k; return 1; }
+    if (ax < 1e-4f && ay < 1e-4f) { *x = hw; *y = 0; return 2; }
+    float s = ax * hh > ay * hw ? hw / ax : hh / ay;
+    *x = rx * s; *y = ry * s;
+    return 2;
+}
 /* A world point on the screen: dx to the right of the centre and dy BELOW it, in screen units; 0 when it is behind. */
 static inline int HyProject(const HyView* v, const float p[3], float* dx, float* dy, float* depth)
 {

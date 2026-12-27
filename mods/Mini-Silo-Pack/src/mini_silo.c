@@ -27,7 +27,7 @@
 #include "hd2_ground_icon.h"
 #include "ms_enemies.h"
 
-#define MS_VERSION "1.1.1"
+#define MS_VERSION "1.1.5"
 #define SUPPORT_HELLPOD 0x73F8498BFFDCF415ull      /* the support-weapon hellpod (the Recoilless Rifle's) */
 #define RECOILLESS_RACK 0xDDEE9646723E09D3ull      /* weapon_rack_recoilless_rifle: the rifle and its backpack */
 #define AVATAR_RESOURCE 0x4D1C334D294DFA97ull      /* a Helldiver */
@@ -1108,6 +1108,14 @@ static int DamageRow(const char* what, uint32_t id, int hit, int durable, unsign
     for (int k = 0; k < 3; k++) d->armor_penetration[k] = ap;
     return 1;
 }
+/* 1.1.2: the game draws a rocket's streak as long as speed x this time (row +0x58, 0.01 s: 2.5 m for the Recoilless Rifle's 250 m/s). Ours leaves
+ * its tube at 20 m/s: 0.2 m long and 0.8 m wide, the "square particles" at a launch. The time that gives our speed the same 2.5 m. */
+static void StreakTime(HfMod* mod, const char* what, HfProjectileSettings* p)
+{
+    float was = 0, now = MS_STREAK / MS_SPEED; int ours = p->spawn_effect == HF_API(mod)->resource_hash(MS_LAUNCH_FX); memcpy(&was, p->_unknown_50 + 8, 4);
+    int fits = was > 0.005f && was < 0.02f; if (fits) memcpy(p->_unknown_50 + 8, &now, 4);
+    HF_API(mod)->log(mod, "glow: %s draws %s; streak time was %.4f s, %s %.4f s", what, ours ? "our own launch glow" : "the game's glow (ours was not taken)", (double)was, fits ? "now" : "not the value we know, left at", (double)(fits ? now : was));
+}
 static void ProjectilesReady(HfMod* mod, HfEvent event, void* user)
 {
     const HfApi* hf = HF_API(mod); (void)event; (void)user;
@@ -1124,12 +1132,25 @@ static void ProjectilesReady(HfMod* mod, HfEvent event, void* user)
         else { hf->log(mod, "backblast: its damage row does not read: OFF (it could hurt), tube flash too"); g_bbBlast = 0; g_tfBlast = 0; }
     }
     DamageRow("hit", g_dmgHit, MS_HIT, MS_HIT_DURABLE, MS_HIT_AP); DamageRow("blast", g_dmgBlast, MS_BLAST, MS_BLAST_DURABLE, MS_BLAST_AP);
-    /* 1.1.0: the ghost others see: flies as the real one, hurts nothing (its damage row all zeros) */
+    /* 1.1.0: the ghost others see: flies as the real one, hurts nothing (its damage row all zeros but for its penetration, 1.1.3) */
     HfProjectileSettings* g = g_ghost ? (HfProjectileSettings*)hf->projectile_row(g_ghost) : NULL; HfExplosionSettings* ge = g_ghostBoom ? (HfExplosionSettings*)hf->explosion_row(g_ghostBoom) : NULL;
     HfDamageInfo* gd = g_ghostDamage ? (HfDamageInfo*)hf->damage_row(g_ghostDamage) : NULL;
-    if (g != NULL && g->type == g_ghost) { g->velocity = BoostSpeed(0); g->gravity = 0; g->drag = 0; g->lifetime = MS_LIFE; g->lifetime_variance = 0; if (g->expiry_explosion) g->expiry_explosion = g_ghostBoom; }
+    if (g != NULL && g->type == g_ghost) { g->velocity = BoostSpeed(0); g->gravity = 0; g->drag = 0; g->lifetime = MS_LIFE; g->lifetime_variance = 0; if (g->expiry_explosion) g->expiry_explosion = g_ghostBoom; StreakTime(mod, "the copy others see", g); }
     if (ge != NULL && ge->damage == g_ghostDamage) ge->shrapnel_count = 0;
-    if (gd != NULL && gd->id == g_ghostDamage) memset((uint8_t*)gd + 4, 0, sizeof *gd - 4);
+    if (gd != NULL && gd->id == g_ghostDamage)
+    {   /* 1.1.3, as the Backhand's 0.3.7: a joined player's hit marker, hit sound and sparks come from their own ghost, by its penetration against the
+         * armour, never by its damage: with 0 here every armoured enemy showed a ricochet. The direct hit's number (the blast shows no marker). */
+        uint32_t graze = gd->armor_penetration[3];
+        memset((uint8_t*)gd + 4, 0, sizeof *gd - 4);
+        for (int k = 0; k < 3; k++) gd->armor_penetration[k] = MS_HIT_AP;
+        gd->armor_penetration[3] = graze;                                    /* the copy's, as the real missile's */
+    }
+    if (g != NULL && g->type == g_ghost)
+    {   /* struck flatter than its fuse takes (+0x88, degrees off straight on), a missile of 0 damage bounces off an enemy the real one goes off on */
+        float fuse = 0; uint32_t was = g->ricochets; memcpy(&fuse, (const uint8_t*)g + 0x88, 4);
+        if (!(fuse >= 90.0f)) g->ricochets = 0;
+        hf->log(mod, "co-op: the harmless copy: its fuse takes hits up to %.0f degrees, bounces %u -> %u, penetration %u", (double)fuse, was, g->ricochets, gd != NULL ? gd->armor_penetration[0] : 0u);
+    }
     hf->log(mod, "co-op: %s", Harmless() ? "missiles of others are shown by a copy that does no damage" : "the harmless copy of the missile is not there: missiles of others stay unseen");
     HfProjectileSettings* p = g_missile ? (HfProjectileSettings*)hf->projectile_row(g_missile) : NULL;
     if (p == NULL || p->type != g_missile) { hf->log(mod, "missile: its row does not read: it flies as the Recoilless Rifle's"); return; }
@@ -1138,6 +1159,7 @@ static void ProjectilesReady(HfMod* mod, HfEvent event, void* user)
         (double)BoostSpeed(0), (double)MS_SPEED, (double)(MS_HOT_LAUNCH ? MS_BOOST_TIME : 0), (double)MS_LIFE, g_boom);
     p->velocity = BoostSpeed(0); p->gravity = 0; p->drag = 0; p->lifetime = MS_LIFE; p->lifetime_variance = 0;
     if (p->expiry_explosion) p->expiry_explosion = g_boom;                   /* a copy keeps the Recoilless Rifle's otherwise */
+    StreakTime(mod, "the missile", p);
 }
 
 HF_MOD_EXPORT int hellforge_mod_unload(const HfApi* hf, HfMod* mod, uint32_t reason)
@@ -1207,7 +1229,7 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
         boom.inner_radius = MS_BLAST_INNER; boom.outer_radius = MS_BLAST_OUTER; boom.shockwave_radius = MS_BLAST_OUTER + 2.0f;
         g_boom = g_dmgBlast ? hf->add_explosion(mod, &boom) : 0;
         HfProjectile missile = {sizeof missile}; missile.base = HF_PROJECTILE_GR8_RECOILLESS_RIFLE; missile.name = "cookie/mini-silo/missile";
-        missile.damage = g_dmgHit; missile.impact_explosion = g_boom;
+        missile.damage = g_dmgHit; missile.impact_explosion = g_boom; missile.spawn_effect = hf->resource_hash(MS_LAUNCH_FX);   /* 1.1.2; the ghost below copies it */
         g_missile = g_dmgHit && g_boom ? hf->add_projectile(mod, &missile) : 0;
         HfDamage none = {sizeof none}; none.base = HF_DAMAGE_GR8_RECOILLESS_RIFLE; none.name = "cookie/mini-silo/nothing"; g_ghostDamage = hf->add_damage(mod, &none);
         HfExplosion ghostBoom = boom; ghostBoom.name = "cookie/mini-silo/ghost_blast"; ghostBoom.damage = g_ghostDamage; g_ghostBoom = g_ghostDamage ? hf->add_explosion(mod, &ghostBoom) : 0;

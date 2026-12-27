@@ -228,31 +228,24 @@ static inline int HyLockRefit(HyLockState* s, HyHear* h, int mode)
     for (int i = 0; i < n; i++) if (s->l[i].locked) h->had[h->n++] = s->l[i].entity;
     return was - n;
 }
-/* A view from a world pose (16 floats: three axis rows, then the position) that looks along `along`: the axis nearest it is
- * its forward (within about 37 degrees, else no view), the other axis that points most up or down is its up. No axis
- * convention of the engine's is assumed. k: screen units (1080 a screen high) for a slope of one. */
+/* The view a camera has itself (its world pose: three axis rows, then the position): the engine's cameras look along their second
+ * axis (+y), up is the third. Known from the game's own CameraWorldToScreen (port/shoulder-turret-model/NOTES.md) and measured by the
+ * Mini Silo Pack in three sessions. 0.6.7: until now the axis nearest the gun was taken for the front, so with the gun far off the
+ * camera that was its side or its back, and it locked enemies there, out of the picture. k: screen units (1080 a screen high) for a slope of one. */
 typedef struct HyView { float pos[3], fwd[3], right[3], up[3], k; } HyView;
-static inline int HyViewFrom(const float w[16], const float along[3], float vfov, HyView* v)
+static inline int HyViewCam(const float w[16], float vfov, HyView* v)
 {
-    float ax[3][3], best = 0.8f, bz = 0.0f, sf = 1.0f, su = 1.0f;
-    int f = -1, u = -1;
-    if (!(vfov > 0.05f && vfov < 3.0f) || !HyFinite3(w + 12)) return 0;
-    for (int a = 0; a < 3; a++)
-    {
-        for (int k = 0; k < 3; k++) ax[a][k] = w[4 * a + k];
-        if (!HyFinite3(ax[a]) || !HyNorm(ax[a])) return 0;
-    }
-    for (int a = 0; a < 3; a++) { float d = HyDot(ax[a], along); if (fabsf(d) > best) { best = fabsf(d); f = a; sf = d < 0 ? -1.0f : 1.0f; } }
-    if (f < 0) return 0;
-    for (int a = 0; a < 3; a++) if (a != f && fabsf(ax[a][2]) > bz) { bz = fabsf(ax[a][2]); u = a; su = ax[a][2] < 0 ? -1.0f : 1.0f; }
-    if (u < 0) return 0;
-    for (int k = 0; k < 3; k++) { v->fwd[k] = ax[f][k] * sf; v->up[k] = ax[u][k] * su; v->pos[k] = w[12 + k]; }
+    if (!(vfov > 0.05f && vfov < 3.0f) || !HyFinite3(w + 4) || !HyFinite3(w + 8) || !HyFinite3(w + 12)) return 0;
+    for (int k = 0; k < 3; k++) { v->fwd[k] = w[4 + k]; v->up[k] = w[8 + k]; v->pos[k] = w[12 + k]; }
+    if (!HyNorm(v->fwd) || !HyNorm(v->up)) return 0;
     HyCross(v->fwd, v->up, v->right);
     if (!HyNorm(v->right)) return 0;
     HyCross(v->right, v->fwd, v->up);
     v->k = 540.0f / tanf(vfov * 0.5f);
     return isfinite(v->k) && HyNorm(v->up);
 }
+/* the gun (a unit vector) points along the camera: within about 37 degrees */
+static inline int HyAlong(const HyView* v, const float gun[3]) { return HyDot(v->fwd, gun) > 0.8f; }
 /* A world point on the screen: dx to the right of the centre and dy BELOW it, in screen units; 0 when it is behind. */
 static inline int HyProject(const HyView* v, const float p[3], float* dx, float* dy, float* depth)
 {

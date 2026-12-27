@@ -12,6 +12,9 @@
  *            damage row of its own, so no vanilla weapon changes.
  *   icon     images/flak_cannon.png (hellforge-data.json; red = category colour, green = white).
  *
+ *   sound    the Breaker's shot, softer, from a bank of our own (0.1.7); the gun's fire clip and state machine are ours (0.1.6):
+ *            the side crank rides back and forth with every shot (port\flak-model\game\crank_ride.py).
+ *
  * Gun, backpack, feed belt and spent casing are units of our own (data/, built in port\flak-model\game).
  * Known: like every HellForge-registered support weapon, a gun spilled from a DESTROYED hellpod cannot be picked up
  * (being investigated in our Optical-Arms-Fix diag). */
@@ -21,6 +24,11 @@
 #include "config.h"
 
 #define SUPPORT_HELLPOD 0x73F8498BFFDCF415ull  /* the hellpod support weapons come in (payload[1]) */
+/* 0.1.7: the shot sound, FNV-1 of "flak_cannon_shot": the SG-225 Breaker's shot 6 dB softer, for our own gun and a teammate's.
+ * It is in a bank of our own (cookie/flak_cannon/breaker_shot) that HellForge copies from the player's own game files and
+ * changes in place (hellforge-data.json; port\flak-model\sound\edit_bank.py): no game audio is in the mod, the Breaker keeps
+ * its own. The bank is in the archive that holds the gun's model. (0.1.6 posted the Breaker's 800CF5A3 itself: too loud.) */
+#define FLAK_SHOT 0xC7A49F78u
 #define GL28_RACK 0xB7791DA91F13488Cull        /* GL-28 pod rack: slot 0 the gun, slot 1 its backpack (references.json) */
 #define BFGL_IMPACT_DAMAGE 30u                 /* DamageInfo row 30, the GL-28 grenade's direct hit: no statuses */
 #if FLAK_ROUND == 0
@@ -77,6 +85,29 @@ static int EnsureRound(HfMod* mod, const char* when)
     return 0;
 }
 
+/* 0.1.6: the gun's shot posts FLAK_SHOT. The game posts +0x10C / +0x110 (fire modes 4 / 7), else +0x104, per shot, and in
+ * automatic fire only while the loop start (+0xFC) is empty; +0x218 replaces it on a silenced gun. So every field that names
+ * the GL-28's shot gets ours, and a loop, if there is one, is emptied. Belt, casing and reload sounds are not touched. */
+static void ShotSound(HfMod* mod, HfProjectileWeapon* gun)
+{
+#ifdef FLAK_SHOT
+    const HfApi* hf = HF_API(mod);
+    const uint32_t was = gun->fire_single_audio_event, loop = gun->fire_loop_start_audio_event;
+    uint32_t* const more[3] = { &gun->fire_single_audio_event_mode4, &gun->fire_single_audio_event_mode7, &gun->silenced_fire_single_audio_event };
+    int also = 0;
+    if (was == FLAK_SHOT) return;
+    gun->fire_single_audio_event = FLAK_SHOT;
+    for (int i = 0; i < 3; i++) if (*more[i] != 0) { *more[i] = FLAK_SHOT; also++; }
+    gun->fire_loop_start_audio_event = gun->fire_loop_stop_audio_event = 0;
+    gun->silenced_fire_loop_start_audio_event = gun->silenced_fire_loop_stop_audio_event = 0;
+    hf->log(mod, "shot sound: %08x -> %08x (%d more fields, loop was %08x, with the round %08x, MIDI %u)", was, FLAK_SHOT, also, loop,
+        gun->audio_event_108, gun->use_midi_event_system);
+    gun->use_midi_event_system = 0;
+#else
+    (void)mod; (void)gun;
+#endif
+}
+
 /* The entity data is in (again after each reload): our records take the concept's numbers. */
 static void EntitiesReady(HfMod* mod, HfEvent event, void* user)
 {
@@ -92,6 +123,7 @@ static void EntitiesReady(HfMod* mod, HfEvent event, void* user)
         gun->fire_rate[0] = FLAK_RPM_LOW; /* above 0: a 0 here lost the selector (2026-11-16); slot 2 may be 0 (config.h) */
         gun->fire_rate[1] = FLAK_RPM;
         gun->fire_rate[2] = FLAK_RPM_HIGH;
+        ShotSound(mod, gun);
     }
     else hf->log(mod, "no firing record of its own: the rates stay the GL-28's");
     HfWeaponData* data = hf_record(mod, g_weapon, HfWeaponData);

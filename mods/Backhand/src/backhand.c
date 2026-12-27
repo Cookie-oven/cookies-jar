@@ -26,7 +26,7 @@
 #include "bh_drive.h"
 #include "hd2_ground_icon.h"
 
-#define BH_VERSION "0.3.6"
+#define BH_VERSION "0.3.9"
 #define SUPPORT_HELLPOD 0x73F8498BFFDCF415ull
 #define JUMP_RACK 0x61353DF120F27732ull            /* the Jump Pack's hellpod rack: one item */
 #define AVATAR_RESOURCE 0x4D1C334D294DFA97ull      /* a Helldiver */
@@ -225,8 +225,25 @@ static void ProjectilesReady(HfMod* mod, HfEvent event, void* user)
     if (g != NULL && g->type == g_bhGhost) { g->velocity = BH_ROCKET_SPEED; if (g->expiry_explosion) g->expiry_explosion = g_bhGhostBoom; }      /* a rocket has a second blast, for the end of its time: a copy keeps the Rocket Sentry's */
     if (puff != NULL) puff->shrapnel_count = 0;
     HfDamageInfo* none = g_bhGhostDamage ? (HfDamageInfo*)hf->damage_row(g_bhGhostDamage) : NULL;
-    if (none != NULL && none->id == g_bhGhostDamage) memset((uint8_t*)none + 4, 0, sizeof *none - 4);      /* the ghosts' row: nothing at all */
-    hf->log(mod, "co-op: %s", BhHarmless(mod) ? "teammates' rockets are shown by a copy that does no damage" : "the harmless copy of the rocket is not there: teammates' rockets stay unseen");
+    if (none != NULL && none->id == g_bhGhostDamage)                         /* the ghosts' row: nothing but the real rocket's penetration */
+    {
+        /* 0.3.7: a joined player's hit marker, hit sound and sparks come from their own ghost, by its penetration against the armour, never by its
+         * damage: with 0 here every armoured enemy showed a ricochet. The real hit and the real blast penetrate alike, so one row does for both. */
+        uint32_t graze = none->armor_penetration[3];
+        memset((uint8_t*)none + 4, 0, sizeof *none - 4);
+        for (int k = 0; k < 3; k++) none->armor_penetration[k] = BH_AP;
+        none->armor_penetration[3] = graze;                                  /* the copy's, as the real rocket's */
+    }
+    if (g != NULL && g->type == g_bhGhost)
+    {
+        /* A rocket goes off where it strikes, unless it strikes flatter than its fuse takes (+0x88, degrees off straight on): one of 0 damage then
+         * bounces off an enemy that the real one goes off on. With a fuse that takes every angle nothing needs changing, and nothing is. */
+        float fuse = 0; uint32_t was = g->ricochets; memcpy(&fuse, (const uint8_t*)g + 0x88, 4);
+        if (!(fuse >= 90.0f)) g->ricochets = 0;
+        hf->log(mod, "co-op: the harmless copy: its fuse takes hits up to %.0f degrees, bounces %u -> %u (hits flatter than %.0f, faster than %.0f m/s), arming %.1f m, penetration %u", (double)fuse, was, g->ricochets,
+            (double)g->ricochet_angle, (double)g->ricochet_min_speed, (double)g->arming_distance, none != NULL ? none->armor_penetration[0] : 0u);
+    }
+    hf->log(mod, "co-op: %s", BhHarmless(mod) ? "rockets are shown to joined players by a copy that does no damage (it penetrates as the real one, for their hit marker)" : "the harmless copy of the rocket is not there: teammates' rockets stay unseen");
     if (p == NULL || p->type != g_bhRocket) { hf->log(mod, "rocket: its row does not read: it flies as the Rocket Sentry's"); return; }
     hf->log(mod, "rocket: was %.0f m/s, gravity %.2f, lives %.1f s, blast %u; ours %.0f m/s, blast %u, %.1f to %.1f m", (double)p->velocity, (double)p->gravity, (double)p->lifetime, p->impact_explosion, (double)BH_ROCKET_SPEED, g_bhBoom, (double)BH_BLAST_INNER, (double)BH_BLAST_OUTER);
     p->velocity = BH_ROCKET_SPEED;

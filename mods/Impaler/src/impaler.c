@@ -521,14 +521,12 @@ static void EntitiesReady(HfMod* mod, HfEvent event, void* user)
             uint32_t w[54]; memcpy(w, wc, sizeof w); int zeroed = 0;
             for (int k = 0; k < 54; k += 9)
                 hf->log(mod, "sounds: our charge record +0x%02x: %08x %08x %08x %08x %08x %08x %08x %08x %08x", k * 4, w[k], w[k + 1], w[k + 2], w[k + 3], w[k + 4], w[k + 5], w[k + 6], w[k + 7], w[k + 8]);
-            for (int off = 0x68; off < 0xB8; off += 4)
+            for (int k = 0; k < IMP_CHARGE_MUTE_N; k++)            /* 0.1.67: by place (imp_logic.h), no longer by what the word looks like */
             {
-                if (off >= 0x98 && off < 0xA8) continue;               /* the two particle names (0.1.6) */
-                uint32_t v = w[off / 4]; float f; memcpy(&f, &v, 4);
-                int number = v < 0x10000u || (isfinite(f) && fabsf(f) >= 1e-4f && fabsf(f) <= 1e5f);
-                if (number) continue;
-                hf->log(mod, "sounds: charge record +0x%02x = %08x looks like a name%s", off, v, IMP_MUTE_CHARGE_GUESS ? ": zeroed" : "");
-                if (IMP_MUTE_CHARGE_GUESS) { uint32_t z = 0; memcpy((uint8_t*)wc + off, &z, 4); zeroed++; }
+                int off = kImpChargeMute[k]; uint32_t z = 0;
+                if (w[off / 4] == 0) continue;
+                hf->log(mod, "sounds: charge record +0x%02x = %08x%s", off, w[off / 4], IMP_MUTE_CHARGE_GUESS ? ": zeroed" : "");
+                if (IMP_MUTE_CHARGE_GUESS) { memcpy((uint8_t*)wc + off, &z, 4); zeroed++; }
             }
             hf->log(mod, "sounds: %d charge record word(s) zeroed", zeroed);
         }
@@ -887,6 +885,11 @@ static void ProjectilesReady(HfMod* mod, HfEvent event, void* user)
     }
     hf->log(mod, "dart %u: %d / %d durable at full charge, AP %u, %.0f m/s; damage id %u; overcharge blast %u", g_dart, d->standard_damage,
         d->durable_damage, d->armor_penetration[0], (double)p->velocity, g_damage, g_boom);
+    for (int k = 0; k < 2; k++)
+    {   /* 0.1.67: what a round itself sounds like to someone it passes (row +0xC8 crack, ricochet, flight start / stop): only looked at */
+        const uint8_t* r = (const uint8_t*)hf->projectile_row(k ? g_dartFull : g_dart); uint32_t v[4];
+        if (r != NULL && (k == 0 || g_dartFull != 0)) { memcpy(v, r + 0xC8, 16); hf->log(mod, "sounds: dart %u in flight: crack %08x, ricochet %08x, flight start %08x, stop %08x (the Railgun round's own, kept)", k ? g_dartFull : g_dart, v[0], v[1], v[2], v[3]); }
+    }
     HfProjectileSettings* pf = g_dartFull != 0 ? (HfProjectileSettings*)hf->projectile_row(g_dartFull) : NULL;
     if (pf != NULL && pf->type != g_dartFull) pf = NULL;
     if (IMP_ARC_IMPACT && g_arcBoom != 0 && pf == NULL) hf->log(mod, "arc impact: the full-charge dart's row (%u) is not readable: it still lands with the arc blast, but its arming distance and bounce are not set (it may arm at once and hurt you up close)", g_dartFull);
@@ -1650,15 +1653,30 @@ static void BarPose(uint32_t ref, int node, const float c[3], int axis, float ha
  * first cell stretched up over the four: 41 mm cells, 181 mm in all); `top`: the red cell lit. */
 #define IMP_PACKBAR_HALF 0.0205f
 #define IMP_PACKBAR_FULL 4.41f
-static void PackCells(HfMod* mod, float frac, int top, float dt)
+/* 0.1.68: the red over the pack's whole screen, on or off (the red cell, imp_logic.h ImpRedPose) */
+static void RedCell(uint32_t ref, int on)
 {
-    static uint32_t lastRef; static float lastFrac = -1.0f, refresh; static int lastTop = -1;
+    float pose[16];
+    if (on) ImpRedPose(kCellPose[IMP_CELL_NODES - 1], pose);
+    else { memcpy(pose, kCellPose[IMP_CELL_NODES - 1], sizeof pose); pose[12] = pose[13] = pose[14] = NODE_GONE; }
+    SetPoseQ(ref, IMP_CELL_NODE0 + IMP_CELL_NODES - 1, pose);
+}
+static uint32_t g_packRed;                  /* the pack unit our red is on, or 0 */
+static void PackCells(HfMod* mod, float frac, int top, int red, float dt)
+{
+    static uint32_t lastRef; static float lastFrac = -1.0f, refresh; static int lastTop = -1, lastRed;
     uintptr_t unit = 0;
-    if (!IMP_RODS_LEAVE || !NodesReady(mod) || g_wornPack == 0) return;
-    uint32_t ref = OurUnit(mod, g_wornPack, 0, &unit);
+    if (!IMP_RODS_LEAVE || !NodesReady(mod)) return;
+    uint32_t ref = g_wornPack != 0 ? OurUnit(mod, g_wornPack, 0, &unit) : 0;
+    if (g_packRed != 0 && g_packRed != ref)
+    {   /* the pack came off, or is another one: it does not go on warning */
+        void* u = g_ndUnitOf(g_packRed);
+        if (u != NULL) { RedCell(g_packRed, 0); NodesDoneQ((uintptr_t)u); }
+        g_packRed = 0; lastRef = 0;
+    }
     if (!ref) return;
     refresh += dt;
-    if (ref == lastRef && frac == lastFrac && top == lastTop && refresh < 2.0f) return;
+    if (ref == lastRef && frac == lastFrac && top == lastTop && red == lastRed && refresh < 2.0f) return;
     BarPose(ref, IMP_CELL_NODE0, &kCellPose[0][9], 2, IMP_PACKBAR_HALF, IMP_PACKBAR_FULL, frac, kCellPose[0][15]);
     for (int j = 1; j < IMP_CELL_NODES; j++)
     {
@@ -1666,8 +1684,10 @@ static void PackCells(HfMod* mod, float frac, int top, float dt)
         memcpy(pose, kCellPose[j], sizeof pose); pose[12] = pose[13] = pose[14] = sc;
         SetPoseQ(ref, IMP_CELL_NODE0 + j, pose);
     }
+    if (red) RedCell(ref, 1);
+    g_packRed = red ? ref : 0;
     NodesDoneQ(unit);
-    lastRef = ref; lastFrac = frac; lastTop = top; refresh = 0.0f;
+    lastRef = ref; lastFrac = frac; lastTop = top; lastRed = red; refresh = 0.0f;
 }
 
 /* ---- 0.1.14 the cable (user 12-03: "the backpack to weapon cable connection animation and mechanic, look at how other belt
@@ -3087,7 +3107,7 @@ typedef struct
     uint64_t peer; ULONGLONG heard; ImpMsg said;                            /* whose, and his last word */
     uint32_t pack, gunRef; ULONGLONG packAt;                                /* the pack he wore last (and when), the unit of his gun */
     ImpHostBlast host; uint32_t hostPack;                                   /* we host: the blast he asked for */
-    ImpMateLook look; uint32_t gunWas, packWas, mask; int loadedWas, rodsWas; float gunRefresh, packRefresh, scopeWas, packGauge;
+    ImpMateLook look; uint32_t gunWas, packWas, mask; int loadedWas, rodsWas, redWas; float redT, gunRefresh, packRefresh, scopeWas, packGauge;
 #ifdef IMP_FX_BOLTN
     BoltSet bolts;
 #endif
@@ -3098,6 +3118,10 @@ static ImpAsk g_ask;                        /* we joined: the blast we asked the
 static uint32_t g_blownRef; static ULONGLONG g_ultCheck;    /* a teammate's pack that blew (its unit): not drawn; when to say whether the blast showed here */
 static float g_myHeld; static int g_myLoaded; static uint32_t g_myRods = IMP_RODS_UNKNOWN;    /* GunFx / PackTick: ours, for the others */
 static int g_cabNet, g_cabNetLines;
+static int g_myPick;                        /* 0.1.68 GunFx: OVERLOAD is picked on the gun in our hands */
+static int g_myOver; static float g_myOverS;    /* 0.1.67 GunFx: OVERLOAD held (1), held to its end (2), and how long */
+/* 0.1.67: what is heard of each teammate, in step with g_mates; kept apart from it, so a player who left can still be silenced */
+static struct { uint64_t peer; ImpMateSnd s; uint32_t say; ULONGLONG sayAt; } g_mateSnd[CAB_SLOTS];
 static uint64_t EntityResource(HfMod* mod, uint32_t entity)
 {
     HfFn_EntityDescriptor record = hf_fn_EntityDescriptor(mod);
@@ -3151,6 +3175,15 @@ static uint16_t NetOf(HfMod* mod, uint32_t entity)
     return d != NULL && Rd(mod, (uintptr_t)d + 8, &check, 4) && check == entity && Rd(mod, (uintptr_t)d + 0x10, &net, 4) && net < IMP_NO_NET ? (uint16_t)net : IMP_NO_NET;
 }
 static int CoSend(HfMod* mod, uint64_t to, ImpMsg* m) { m->magic = IMP_MSG_MAGIC; m->version = IMP_MSG_VERSION; return HF_API(mod)->send(mod, to, m, sizeof *m) == 0; }
+/* 0.1.67: our gun just did that (IMP_SAY_*): the others play it. Our own machine plays it itself and drops its own word (CabOnMessage) */
+static void CoSay(HfMod* mod, int what)
+{
+    static uint16_t n;
+    if (g_role == HF_SESSION_SOLO || g_cabNet <= 0) return;
+    ImpMsg m; memset(&m, 0, sizeof m); m.kind = IMP_MSG_SOUND; m.flags = (uint8_t)what; m.seq = ++n; m.pack = IMP_NO_NET; m.rods = IMP_RODS_UNKNOWN;
+    int ok = CoSend(mod, HF_TO_ALL, &m);
+    if (!ok && g_cabNetLines++ < 80) HF_API(mod)->log(mod, "co-op: a sound of ours (%d) was NOT sent", what);
+}
 static int CoAnswer(HfMod* mod, uint64_t to, int kind, uint16_t seq, uint16_t pack)
 {
     ImpMsg m; memset(&m, 0, sizeof m); m.kind = (uint8_t)kind; m.seq = seq; m.pack = pack; m.rods = IMP_RODS_UNKNOWN;
@@ -3207,6 +3240,13 @@ static void Ignored(HfMod* mod, uint64_t from, const ImpMsg* q, const char* why)
     static int n;
     if (n++ < 40) HF_API(mod)->log(mod, "co-op: message (kind %u, question %u, pack net %u) from %016llx ignored: %s", q->kind, q->seq, q->pack, (unsigned long long)from, why);
 }
+/* seat i's sounds are this player's from now on: a hold of the one before him is ended */
+static void MateSndSlot(HfMod* mod, int i)
+{
+    if (g_mateSnd[i].peer == g_mates[i].peer) return;
+    if (g_mateSnd[i].s.on) ImpSoundOf(HF_API(mod), mod, g_mateSnd[i].s.on == IMP_HOLD_OVERLOAD ? IMP_SND_OVERLOAD : IMP_SND_CHARGE, 0.0f, 1, i, 0.0f);
+    memset(&g_mateSnd[i], 0, sizeof g_mateSnd[i]); g_mateSnd[i].peer = g_mates[i].peer;
+}
 static void CabOnMessage(HfMod* mod, const HfEventInfo* event, void* user)
 {
     (void)user;
@@ -3235,10 +3275,11 @@ static void CabOnMessage(HfMod* mod, const HfEventInfo* event, void* user)
     if (!at) { Ignored(mod, m->from, &q, "three other players are known already"); return; }
     ImpMate* M = &g_mates[at]; CabSlot* S = &g_cs[at];
     if (av != 0) S->avatar = av;
+    if (q.kind == IMP_MSG_SOUND) { MateSndSlot(mod, at); g_mateSnd[at].say |= 1u << q.flags; g_mateSnd[at].sayAt = now; return; }   /* MatesSound plays it */
     if (q.kind == IMP_MSG_STATE)
     {
         LONG plugged = (q.flags & IMP_F_PLUGGED) != 0;
-        if ((M->heard == 0 || plugged != S->plugged) && g_cabNetLines++ < 80) hf->log(mod, "cable co-op: Helldiver %u (another player) %s%s", av, plugged ? "plugged in: drawn here" : "unplugged", av == 0 ? " (his Helldiver is not found here yet)" : "");
+        if ((M->heard == 0 || plugged != S->plugged) && g_cabNetLines++ < 80) hf->log(mod, "cable co-op: Helldiver %u (another player) %s%s", av, plugged ? "plugged in: drawn here" : "unplugged", av == 0 ? " (no living Helldiver of his here: dead, or not in yet)" : "");
         if (((q.flags ^ M->said.flags) & IMP_F_CHARGING) != 0) { static int lines; if (lines++ < 40) hf->log(mod, "co-op: Helldiver %u %s", av, q.flags & IMP_F_CHARGING ? "holds a charge: his gun and pack show it" : "let go or fired"); }
         if ((M->said.flags & IMP_F_CHARGING) && !(q.flags & (IMP_F_CHARGING | IMP_F_LOADED)) && g_heldGun == 0)
             StuckShotHeat(ImpMateHeld(M->said.flags, M->said.held, now - M->heard, IMP_CHARGE_LIMIT_S));   /* he fired: how hot his spear is */
@@ -3307,8 +3348,9 @@ static void CabPeersTick(HfMod* mod, int mine)
         int pack = me != 0 && g_wornPack != 0 && PackOn(mod, me) == g_wornPack, gun = g_heldGun != 0;
         ImpMsg m; memset(&m, 0, sizeof m);
         m.kind = IMP_MSG_STATE; m.pack = IMP_NO_NET; m.rods = pack ? (uint8_t)g_myRods : IMP_RODS_UNKNOWN;
-        m.flags = (uint8_t)((mine ? IMP_F_PLUGGED : 0) | (g_myLoaded ? IMP_F_LOADED : 0) | (gun && g_myHeld > 0.0f ? IMP_F_CHARGING : 0));
-        if (m.flags & IMP_F_CHARGING) m.held = (uint16_t)(g_myHeld < 0.01f * IMP_HELD_MAX_CS ? g_myHeld * 100.0f : IMP_HELD_MAX_CS);
+        m.flags = (uint8_t)((mine ? IMP_F_PLUGGED : 0) | (g_myLoaded ? IMP_F_LOADED : 0) | (gun && g_myHeld > 0.0f ? IMP_F_CHARGING : 0) | (gun && g_myOver ? IMP_F_OVERLOAD : 0) | (gun && g_myOver == 2 ? IMP_F_BLOWING : 0) | (gun && g_myPick ? IMP_F_PICKED : 0));
+        float hs = m.flags & IMP_F_CHARGING ? g_myHeld : m.flags & IMP_F_OVERLOAD ? g_myOverS : 0.0f;   /* 0.1.67: OVERLOAD may be held with no charge running */
+        if (hs > 0.0f) m.held = (uint16_t)(hs < 0.01f * IMP_HELD_MAX_CS ? hs * 100.0f : IMP_HELD_MAX_CS);
         static ULONGLONG notBefore;
         if (now >= notBefore && ImpStateDue(&sent, &m, now - at, pack || gun || mine))
         {
@@ -4080,7 +4122,7 @@ static void GunFx(HfMod* mod, uint32_t gun, float dt)
     static uint32_t fxGun, lastRef, lastMask = 0xFFFFFFFFu; static float clock, angle, speed, prevT, still, refresh; static int lines, bucket = -1, bad;
     uintptr_t unit = 0;
     if (!IMP_CHARGE_SHOW) return;
-    if (gun == 0) { g_myHeld = 0.0f; if (fxGun == 0) return; gun = fxGun; fxGun = 0; prevT = 0.0f; still = 9.0f; speed = 0.0f; }   /* one last pass: back to rest */
+    if (gun == 0) { g_myHeld = 0.0f; g_myOver = 0; g_myPick = 0; if (g_packRed != 0) PackCells(mod, 0.0f, 0, 0, dt); if (fxGun == 0) return; gun = fxGun; fxGun = 0; prevT = 0.0f; still = 9.0f; speed = 0.0f; }   /* one last pass: back to rest */
     else fxGun = gun;
     if (!NodesReady(mod)) return;
     uint32_t ref = OurUnit(mod, gun, 1, &unit);
@@ -4136,7 +4178,7 @@ static void GunFx(HfMod* mod, uint32_t gun, float dt)
         /* 0.1.17 OVERLOAD: in the overload fire mode the hold plays the overload surge instead of the charge; held IMP_OVERLOAD_S the
          * loaded dart is taken out (no shot can leave) and PackTick blows the pack; let go sooner and nothing happens (no shot fires
          * before the 1.5 s first stage anyway) */
-        int ovr = fxGun != 0 && OverloadNow(mod, gun);
+        int ovr = fxGun != 0 && OverloadNow(mod, gun); g_myPick = ovr;
         /* 0.1.46: OVERLOAD needs no rod in the gun and no plug: with no charge running, fire held is the hold (ot) */
         static float keyT; static int keyArmed; float ot = tt;
         /* review 0.1.46: a fresh press only (imp_logic.h ImpOverKey); a frame's hitch counts 0.1 s at most */
@@ -4172,6 +4214,10 @@ static void GunFx(HfMod* mod, uint32_t gun, float dt)
             lastHeld = held; held = 0.0f; stage = 0;
             EarRelease();   /* 0.1.33: no shot follows within 1 s: that recording ends */
         }
+        g_myOver = held > 0.0f && ovrHold ? 1 + (ovrDone != 0) : 0; g_myOverS = held;   /* 0.1.67: for the others (CabPeersTick) */
+        /* 0.1.67 (logs 12-26, host and friend: "shot after 0.00 s held" as an empty Impaler was picked up): rounds are compared only while
+         * the same gun stays in the hands; else its count against the last gun's was a shot, heard by all from now on */
+        { static uint32_t fireGun; if (fxGun == 0 || fxGun != fireGun) fireIn = -99; fireGun = fxGun; }
         /* 0.1.31: what the round leaving was (imp_logic.h ImpShotKind; the plug gate before the blast: a stale 6.5 s hold called a
          * held-back dart "the overcharge blast"); the hold is taken once */
         int kind = fireIn > 0 && in < fireIn && fxGun != 0 ? ImpShotKind(ovrHold, lastHeld, IMP_CHARGE_LIMIT_S, GetTickCount64() - g_parkAt < 500u) : -1;
@@ -4224,7 +4270,7 @@ static void GunFx(HfMod* mod, uint32_t gun, float dt)
                 TrailShot(mod, ref, lv);   /* 0.1.49: our own muzzle burst and, once the dart's hit is known, its trail */
             }
             if (IMP_STUCK) StuckShotHeat(shotHeld);              /* 0.1.44: the stuck spear's heat */
-            ImpSound(hf, mod, big ? IMP_SND_FIRE_MAX : IMP_SND_FIRE, 1.0f, 0);
+            ImpSound(hf, mod, big ? IMP_SND_FIRE_MAX : IMP_SND_FIRE, 1.0f, 0); CoSay(mod, big ? IMP_SAY_FIRE_MAX : IMP_SAY_FIRE);
             fireCheckAt = GetTickCount64() + 6000u;
             EarMark(hf, mod, big ? "the shot (fire_max queued)" : "the shot (fire_normal queued)");
             if (lines < 120)
@@ -4240,7 +4286,7 @@ static void GunFx(HfMod* mod, uint32_t gun, float dt)
         }
         if (kind >= 0) lastHeld = 0.0f;   /* 0.1.31: a hold counts for one round leaving only */
         fireIn = in;
-        if (InterlockedExchange(&g_reloadSound, 0)) ImpSound(hf, mod, IMP_SND_RELOAD, 1.0f, 0);
+        if (InterlockedExchange(&g_reloadSound, 0)) { ImpSound(hf, mod, IMP_SND_RELOAD, 1.0f, 0); CoSay(mod, IMP_SAY_RELOAD); }
     }
     int over = tt >= IMP_CHARGE_FULL_S, danger = tt >= IMP_CHARGE_OVER_S;
     clock += dt; if (clock > 1000.0f) clock = 0.0f;
@@ -4266,9 +4312,11 @@ static void GunFx(HfMod* mod, uint32_t gun, float dt)
         /* 0.1.30: the screens show the charge; the sight's inner slot follows the same fill (to full, no blinking empty);
          * the scope meter's cells are not built any more and the pack's cells stay hidden behind its screen */
         frac = GaugeTick(mod, ref, tt, danger, fast, fxGun == 0, dt); top = 0;
-        PackCells(mod, 0.0f, 0, dt);
+        static float redT;                                                 /* 0.1.68: since OVERLOAD was picked */
+        PackCells(mod, 0.0f, 0, ImpOverRed(g_myPick, g_myOver != 0, redT, IMP_OVER_BLINK_S), dt);
+        redT = g_myPick ? fmodf(redT + dt, IMP_OVER_BLINK_S) : 0.0f;
     }
-    else PackCells(mod, frac, top, dt);
+    else PackCells(mod, frac, top, 0, dt);
     int set = 0;
     refresh += dt;
     if (mask != lastMask || ref != lastRef || refresh > 2.0f)
@@ -4468,6 +4516,48 @@ static void MateGun(HfMod* mod, ImpMate* M, uint32_t ref, float tt, int loaded, 
     }
     if (set) NodesDoneQ((uintptr_t)unit);
 }
+/* 0.1.67: how loud a teammate's gun is here: metres between his Helldiver's body and yours */
+static int BodyAt(HfMod* mod, uint32_t avatar, float at[3])
+{
+    HfFn_UnitNodeWorldPosition wp = hf_fn_UnitNodeWorldPosition(mod); const uint8_t* d = avatar && g_ndDesc ? g_ndDesc(avatar) : NULL; uint32_t e = 0, ref = 0;
+    if (wp == NULL || d == NULL || !Rd(mod, (uintptr_t)d + 0x8u, &e, 4) || e != avatar || !Rd(mod, (uintptr_t)d + 0xCu, &ref, 4) || ref == 0 || ref == 0xFFFFFFFFu || g_ndUnitOf(ref) == NULL) return 0;
+    const float* p = wp(ref, 0);
+    if (p == NULL || !isfinite(p[0]) || !isfinite(p[1]) || !isfinite(p[2])) return 0;
+    memcpy(at, p, 12); return 1;
+}
+static float MateGain(HfMod* mod, int i)
+{
+    float me[3], he[3];
+    if (!NodesReady(mod) || !BodyAt(mod, AvatarOfPeer(mod, LocalPeer(mod)), me) || !BodyAt(mod, AvatarOfPeer(mod, g_mates[i].peer), he)) return IMP_MATE_GAIN_LOST;
+    float x = he[0] - me[0], y = he[1] - me[1], z = he[2] - me[2];
+    return ImpFarGain(sqrtf(x * x + y * y + z * z));
+}
+/* 0.1.67 (play 12-27: "impaler release sounds bugged for clients when i as the host shoot"): the teammates' guns are heard. Runs every tick,
+ * whatever else is ready, alone too: a hold that is heard must always be able to end. */
+static void MatesSound(HfMod* mod, float dt)
+{
+    const HfApi* hf = HF_API(mod); ULONGLONG now = GetTickCount64(); static int lines;
+    for (int i = 1; i < CAB_SLOTS; i++)
+    {
+        ImpMate* M = &g_mates[i]; MateSndSlot(mod, i);
+        if (M->peer == 0) continue;
+        int on = g_role != HF_SESSION_SOLO && M->heard != 0;
+        ImpMateDo o = ImpMateSndStep(&g_mateSnd[i].s, on ? M->said.flags : 0, on ? M->said.held : 0, on ? now - M->heard : 0, on && M->gunRef != 0, now, dt, IMP_OVERLOAD_BEEP_S);
+        uint32_t say = g_mateSnd[i].say; g_mateSnd[i].say = 0;
+        if (!on || now - g_mateSnd[i].sayAt > 1000u) say = 0;                                    /* it came while nothing ran here */
+        if (o.stop) ImpSoundOf(hf, mod, o.stop == IMP_HOLD_OVERLOAD ? IMP_SND_OVERLOAD : IMP_SND_CHARGE, 0.0f, 1, i, 0.0f);
+        if (o.stop == IMP_HOLD_OVERLOAD) ImpSoundOf(hf, mod, IMP_SND_WARNING, 0.0f, 1, i, 0.0f);
+        if (!o.start && !o.beep && !say) continue;
+        float g = MateGain(mod, i);
+        if (o.start) ImpSoundOf(hf, mod, o.start == IMP_HOLD_OVERLOAD ? IMP_SND_OVERLOAD : IMP_SND_CHARGE, g, 0, i, o.at);
+        if (o.beep) ImpSoundOf(hf, mod, IMP_SND_WARNING, g, 0, i, 0.0f);
+        if (say & (1u << IMP_SAY_FIRE)) ImpSoundOf(hf, mod, IMP_SND_FIRE, g, 0, i, 0.0f);
+        if (say & (1u << IMP_SAY_FIRE_MAX)) ImpSoundOf(hf, mod, IMP_SND_FIRE_MAX, g, 0, i, 0.0f);
+        if (say & (1u << IMP_SAY_RELOAD)) ImpSoundOf(hf, mod, IMP_SND_RELOAD, g, 0, i, 0.0f);
+        if ((o.start || say) && lines < 60) { lines++; hf->log(mod, "co-op sound: seat %d:%s%s%s%s, %.0f%% loud", i, o.start == IMP_HOLD_CHARGE ? " his charge" : o.start ? " his overload" : "",
+            say & (1u << IMP_SAY_FIRE) ? " his shot" : "", say & (1u << IMP_SAY_FIRE_MAX) ? " his full shot" : "", say & (1u << IMP_SAY_RELOAD) ? " his reload" : "", 100.0 * (double)g); }
+    }
+}
 static void MatesShow(HfMod* mod, float dt)
 {
     if (!IMP_CHARGE_SHOW || g_role == HF_SESSION_SOLO || !NodesReady(mod)) return;
@@ -4485,7 +4575,12 @@ static void MatesShow(HfMod* mod, float dt)
         ImpMateStep(&M->look, gref ? tt : 0.0f, loaded, dt, IMP_CHARGE_FULL_S, IMP_CHARGE_OVER_S, IMP_HEAT_COOL, IMP_GAUGE_DRAIN_S);
         M->gunRefresh += dt; M->packRefresh += dt;
         if (gref != 0) { int all = M->gunRefresh > 1.0f; if (all) M->gunRefresh = 0.0f; MateGun(mod, M, gref, tt, loaded, all); }
-        if (pref != M->packWas) { M->packWas = pref; M->packRefresh = 9.0f; }
+        if (pref != M->packWas)
+        {
+            void* old = M->redWas && M->packWas ? g_ndUnitOf(M->packWas) : NULL;
+            if (old != NULL) { RedCell(M->packWas, 0); NodesDoneQ((uintptr_t)old); }   /* 0.1.68: the pack he took off stops warning */
+            M->packWas = pref; M->packRefresh = 9.0f; M->redWas = 0;
+        }
         if (pref == 0) continue;
         void* pu = g_ndUnitOf(pref);
         if (pu == NULL) continue;
@@ -4497,6 +4592,12 @@ static void MatesShow(HfMod* mod, float dt)
             for (int j = 0; j < IMP_ROD_NODES; j++) { float pose[16]; memcpy(pose, kRodPose[j], sizeof pose); pose[12] = pose[13] = pose[14] = (int)M->said.rods > j ? 1.0f : NODE_GONE; SetPoseQ(pref, IMP_ROD_NODE0 + j, pose); }
             if (IMP_GAUGE) for (int j = 0; j < IMP_CELL_NODES; j++) { float pose[16]; memcpy(pose, kCellPose[j], sizeof pose); pose[12] = pose[13] = pose[14] = NODE_GONE; SetPoseQ(pref, IMP_CELL_NODE0 + j, pose); }
             M->rodsWas = M->said.rods; set = 1;
+        }
+        {   /* 0.1.68: OVERLOAD picked: his bar blinks red; fire held: solid red. No word of him for a while: off */
+            ULONGLONG age = now - M->heard; int pick = gref != 0 && (M->said.flags & IMP_F_PICKED) && age < 5000u;
+            int red = ImpOverRed(pick, gref != 0 && (M->said.flags & IMP_F_OVERLOAD) && age <= 1500u, M->redT, IMP_OVER_BLINK_S);
+            M->redT = pick ? fmodf(M->redT + dt, IMP_OVER_BLINK_S) : 0.0f;
+            if (IMP_GAUGE && IMP_RODS_LEAVE && (all || red != M->redWas)) { RedCell(pref, red); M->redWas = red; set = 1; }
         }
         if (IMP_PACK_VANISH && pref == g_blownRef)
         {
@@ -4599,6 +4700,7 @@ static void PackTick(HfMod* mod, float dt, void* user)
     SpearTick(mod);   /* 0.1.50 */
     RodTick(mod);
     CableTick(mod, gun, dt);   /* 0.1.14 */
+    MatesSound(mod, dt);       /* 0.1.67 */
     MatesShow(mod, dt);        /* 0.1.63 */
     ReachTick(mod);            /* 0.1.32 */
     {   /* 0.1.32 review: a unit lookup that misses for a tick (ref 0) is not a change; 3 ticks of another gun / pack are */

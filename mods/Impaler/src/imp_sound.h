@@ -17,13 +17,14 @@ static const char* const kImpSoundNames[IMP_SND_COUNT] = {"impaler_charge_normal
     "impaler_fire_normal", "impaler_fire_max", "impaler_reload", "impaler_blast", "impaler_overload"};
 
 #define IMP_MIX_RATE 44100
-#define IMP_MIX_VOICES 8
+#define IMP_MIX_OWN 8              /* 0.1.67: your own gun's voices, as before; */
+#define IMP_MIX_VOICES 16          /* the rest are the teammates': theirs never take one of yours */
 #define IMP_MIX_BLOCK 882          /* 20 ms */
 #define IMP_MIX_BUFFERS 3
 #define IMP_PLAY_QUEUE 32
-typedef struct ImpPlay { int id; float gain; int stop; } ImpPlay;          /* stop 1: fade out every voice of sound `id` */
+typedef struct ImpPlay { int id; float gain; int stop; int owner; float from; } ImpPlay;   /* stop 1: fade out the owner's voices of sound `id`; owner 0: you, 1..3 a teammate; from: seconds into it */
 typedef struct ImpClip { const unsigned char* data; uint32_t frames; int stride; float rate; } ImpClip;
-typedef struct ImpVoice { int clip; double at; float step, gain; int fade, fadeLeft; } ImpVoice;   /* clip < 0: free */
+typedef struct ImpVoice { int clip; double at; float step, gain; int fade, fadeLeft, owner; } ImpVoice;   /* clip < 0: free */
 
 typedef MMRESULT (WINAPI* ImpWaveOpen)(HWAVEOUT* out, UINT device, const WAVEFORMATEX* format, DWORD_PTR callback, DWORD_PTR instance, DWORD flags);
 typedef MMRESULT (WINAPI* ImpWaveHeader)(HWAVEOUT out, WAVEHDR* header, UINT size);
@@ -90,14 +91,14 @@ static void ImpVoiceStart(ImpVoice* v, const ImpPlay* p)
     if (p->id < 0 || p->id >= IMP_SND_COUNT) return;
     if (p->stop)
     {   /* 120 ms fade */
-        for (int i = 0; i < IMP_MIX_VOICES; i++) if (v[i].clip == p->id && v[i].fade == 0) { v[i].fade = IMP_MIX_RATE * 12 / 100; v[i].fadeLeft = v[i].fade; }
+        for (int i = 0; i < IMP_MIX_VOICES; i++) if (v[i].clip == p->id && v[i].owner == p->owner && v[i].fade == 0) { v[i].fade = IMP_MIX_RATE * 12 / 100; v[i].fadeLeft = v[i].fade; }
         return;
     }
     const ImpClip* c = &g_impClips[p->id];
     if (!(p->gain > 0.0f)) return;
     if (!c->data || c->frames < 2) { InterlockedIncrement(&g_impNoClip); return; }
-    for (int i = 0; i < IMP_MIX_VOICES; i++)
-        if (v[i].clip < 0) { if (p->id == IMP_SND_FIRE || p->id == IMP_SND_FIRE_MAX) InterlockedExchange(&g_impFireLat, (LONG)(GetTickCount64() - (ULONGLONG)g_impFireQueued)); v[i].clip = p->id; v[i].at = 0.0; v[i].step = c->rate; v[i].gain = p->gain < 4.0f ? p->gain : 4.0f; v[i].fade = v[i].fadeLeft = 0; InterlockedIncrement(&g_impStarted); return; }
+    for (int i = p->owner ? IMP_MIX_OWN : 0; i < (p->owner ? IMP_MIX_VOICES : IMP_MIX_OWN); i++)
+        if (v[i].clip < 0) { if (p->owner == 0 && (p->id == IMP_SND_FIRE || p->id == IMP_SND_FIRE_MAX)) InterlockedExchange(&g_impFireLat, (LONG)(GetTickCount64() - (ULONGLONG)g_impFireQueued)); v[i].clip = p->id; v[i].owner = p->owner; v[i].at = p->from > 0.0f ? (double)p->from * IMP_MIX_RATE * (double)c->rate : 0.0; v[i].step = c->rate; v[i].gain = p->gain < 4.0f ? p->gain : 4.0f; v[i].fade = v[i].fadeLeft = 0; InterlockedIncrement(&g_impStarted); return; }
     InterlockedIncrement(&g_impNoVoice);
 }
 static int ImpMix(ImpVoice* voices, int16_t* out, float master)
@@ -163,7 +164,7 @@ static DWORD WINAPI ImpSoundThread(void* unused)
         {
             if (headers[i].dwFlags & WHDR_INQUEUE) continue;
             int fire = 0;
-            for (int n = 0; n < IMP_MIX_VOICES; n++) fire |= voices[n].clip == IMP_SND_FIRE || voices[n].clip == IMP_SND_FIRE_MAX;
+            for (int n = 0; n < IMP_MIX_OWN; n++) fire |= voices[n].clip == IMP_SND_FIRE || voices[n].clip == IMP_SND_FIRE_MAX;
             active = ImpMix(voices, g_impOut[i], IMP_SOUND_VOLUME * Hd2Volume()) > 0;
             MMRESULT wr = write(out, &headers[i], sizeof headers[i]);
             if (wr != MMSYSERR_NOERROR) InterlockedExchange(&g_impRefused, 1);
@@ -177,8 +178,8 @@ static DWORD WINAPI ImpSoundThread(void* unused)
         }
     }
 }
-/* queue a sound (stop 0) or its fade-out (stop 1); never waits */
-static void ImpSound(const HfApi* hf, HfMod* mod, int id, float gain, int stop)
+/* queue a sound (stop 0) or its fade-out (stop 1); never waits. owner 0: your own gun, 1..3: a teammate's; from: seconds into the clip */
+static void ImpSoundOf(const HfApi* hf, HfMod* mod, int id, float gain, int stop, int owner, float from)
 {
     if (!IMP_OWN_SOUNDS || g_impFailed) return;
     if (!g_impWake)
@@ -189,17 +190,18 @@ static void ImpSound(const HfApi* hf, HfMod* mod, int id, float gain, int stop)
         if (!thread) { g_impFailed = 1; hf->log(mod, "sounds: the player could not be started (error %lu): no own sounds this session", GetLastError()); return; }
         CloseHandle(thread);
     }
-    if (!stop && (id == IMP_SND_FIRE || id == IMP_SND_FIRE_MAX))
+    if (!stop && owner == 0 && (id == IMP_SND_FIRE || id == IMP_SND_FIRE_MAX))
     {
         InterlockedExchange(&g_impFireLat, -1); InterlockedExchange(&g_impFireBlocks, 0); InterlockedExchange(&g_impFirePeak, 0);
         InterlockedExchange(&g_impFireWrites, 0); InterlockedExchange(&g_impFireFails, 0); InterlockedExchange64(&g_impFireQueued, (LONG64)GetTickCount64());
     }
     LONG head = g_impHead, next = (head + 1) % IMP_PLAY_QUEUE;
     if (next == g_impTail) { InterlockedIncrement(&g_impQueueFull); return; }
-    g_impPlays[head] = (ImpPlay){id, gain, stop};
+    g_impPlays[head] = (ImpPlay){id, gain, stop, owner, from};
     InterlockedExchange(&g_impHead, next);
     SetEvent(g_impWake);
 }
+static void ImpSound(const HfApi* hf, HfMod* mod, int id, float gain, int stop) { ImpSoundOf(hf, mod, id, gain, stop, 0, 0.0f); }
 /* what the worker found, said once */
 static void ImpSoundReport(const HfApi* hf, HfMod* mod)
 {

@@ -227,6 +227,7 @@ static void EntitiesReady(HfMod* mod, HfEvent event, void* user)
 
 /* ---- the rounds' rows ------------------------------------------------------------------------------------------------ */
 static void LookRows(HfMod* mod);   /* tl_look.h */
+#include "tl_quiet.h"           /* 0.1.38: what comes after the shot is silent */
 static void ProjectilesReady(HfMod* mod, HfEvent event, void* user)
 {
     const HfApi* hf = HF_API(mod);
@@ -284,6 +285,7 @@ static void ProjectilesReady(HfMod* mod, HfEvent event, void* user)
         }
         else if (TL_WIDE) hf->log(mod, "wide round V%d: its rows do not read: the shot hits along the lance's line only", i + 1);
     }
+    QuietHooks(mod);
     LookRows(mod);   /* 0.1.12 look study (tl_look.h) */
 }
 

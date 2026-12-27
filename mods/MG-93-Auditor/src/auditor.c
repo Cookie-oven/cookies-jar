@@ -19,6 +19,8 @@
 #include "ad_enemies.h"
 #include "dodge.h"
 #include "ad_lock.h"
+#include "ad_frame.h"
+#include "hd2_actions.h"       /* the game's own aim and fire, any key or controller button (master: _tools\actions) */
 #include "hd2_ground_icon.h"       /* the icons session's helper (icons\\shared): ground marker + HUD weapon panel */
 
 #define HY_LOS AD_LOS
@@ -459,7 +461,7 @@ static void OnDamagePre(HfMod* mod, HfDamagePreEvent* e, void* user)
 /* ---- the lock: one enemy, always while the gun is in hand ------------------------------------------------------------ */
 static HyLockState g_lock;
 static struct { int locked; float build, range; } g_ledLock;   /* 0.3.0: what the gun's screen shows of the lock (ad_ledger.h) */
-typedef struct Hud { int show, locked, have; float dx, dy, t; ULONGLONG at; } Hud;
+typedef struct Hud { int show, locked, have; float dx, dy, t; ULONGLONG at; int red; float gx, gy, ga; } Hud;      /* 0.6.7: red; the circle where the gun points: place, 0..1 */
 static Hud g_hudState;
 static SRWLOCK g_hudLock = SRWLOCK_INIT;
 static int g_screen;
@@ -472,20 +474,53 @@ static AdTarget LockedTarget(HfMod* mod)
     if (g_lock.n == 1 && g_lock.l[0].locked && EntityAlive(mod, g_lock.l[0].entity)) { t.entity = g_lock.l[0].entity; t.unit = g_lock.l[0].unit; t.big = g_lock.l[0].big; }
     return t;
 }
+/* 0.6.7: what your Helldiver's body does, from the layers the scene hook reads each frame (AdMagFrame): offsets of their states */
+static struct { ULONGLONG at; uint32_t l[4]; } g_body;
+static void BodySee(uint32_t l0, uint32_t l8, uint32_t l9, uint32_t l10) { g_body.l[0] = l0; g_body.l[1] = l8; g_body.l[2] = l9; g_body.l[3] = l10; g_body.at = GetTickCount64(); }
+static AdFrame g_frame = {1e7f, 0, 0, 0, 0};
+/* 0.6.7: the display once the lock is done with this update. `h`: the frame as it is drawn when gun and camera agree; `view`: the camera's, or NULL */
+static void FrameSay(HfMod* mod, Hud* h, int agree, const HyView* view, const float gf[3], float dt)
+{
+    static Hud good; static int was = -1, lines; static float busySaid;
+    const HfApi* hf = HF_API(mod); float x = 0, y = 0; int may = 0, doing = 0, seen = view != NULL && AdFrameCircle(view, gf, AD_LOCK_HALF_W, AD_LOCK_HALF_H, &x, &y);
+    int fresh = g_body.at != 0 && GetTickCount64() - g_body.at < 200, body = fresh && AdBodyFree(g_body.l[0], g_body.l[1], g_body.l[2], g_body.l[3]);
+    if (!agree && AD_RED_FRAME)
+    {
+        uint32_t me = (uint32_t)g_avatar;
+        may = seen && body;
+        doing = may && ((GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0 || (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0 || HdAimHeld(hf, mod, me) == 1 || HdFireHeld(hf, mod, me) == 1);
+    }
+    AdFrameOut o = AdFrameStep(&g_frame, agree, may, doing, x, y, dt, AD_RED_HOLD_S, AD_RED_LINGER_S);
+    if (o.show == 1) { good = *h; good.ga = 0; }
+    else if (o.show == 3) *h = good;
+    else memset(h, 0, sizeof *h);
+    if (o.show) { h->show = 1; h->at = GetTickCount64(); h->red = o.show == 2; if (seen && o.show != 3) { h->gx = o.gx; h->gy = o.gy; h->ga = o.ga; } }
+    HudSet(h);
+    if (o.show != 3 && o.show != was && lines < 80)
+    {
+        if (o.show == 2) { lines++; hf->log(mod, "frame: red, the gun points off the camera (%s; circle at %.0f %.0f)", doing ? "you aim or fire" : "it just swung off", (double)x, (double)y); }
+        else if (o.show == 1 && was == 2) { lines++; hf->log(mod, "frame: green again (circle from %.0f %.0f)", (double)x, (double)y); }
+        else if (o.show == 0 && was == 2) { lines++; hf->log(mod, "frame: hidden (%s; layers 0 / 8 / 9 / 10 at +%X / +%X / +%X / +%X)", !seen ? "no camera to draw it in" : !fresh ? "the body's state does not read" : body ? "neither aiming nor firing" : "the body is busy", g_body.l[0], g_body.l[1], g_body.l[2], g_body.l[3]); }
+        was = o.show;
+    }
+    /* red was called for and the body says no: which layer (a state we do not know would show here) */
+    static int busyLines; busySaid = !agree && seen && !body && g_frame.out < AD_RED_LINGER_S ? busySaid + dt : 0;
+    if (busySaid > 0.3f && busyLines < 25) { busySaid = -5.0f; busyLines++; hf->log(mod, "frame: not red, %s (layers 0 / 8 / 9 / 10 at +%X / +%X / +%X / +%X)", fresh ? "the body is busy" : "the body's state does not read", g_body.l[0], g_body.l[1], g_body.l[2], g_body.l[3]); }
+}
 static void LockTick(HfMod* mod, float dt)
 {
-    static float wait, acc, away; static uint32_t lastGun; static HySeen seen[CANDS]; static int nSeen, mode = -9, lines, lines2, lastLocked = -1, axisSaid;
-    static HyView view; static LONG camAt;
+    static float wait, acc, away; static uint32_t lastGun; static HySeen seen[CANDS]; static int nSeen, mode = -9, lines, lines2, lastLocked = -1; static float sideSaid;
+    static HyView view, picture; static LONG camAt; static void* camGood;      /* 0.6.7: the camera the gun last pointed along, and its picture now */
     const HfApi* hf = HF_API(mod);
     Hud h; memset(&h, 0, sizeof h);
     uint32_t gun = (uint32_t)g_heldGun, unit = 0; float gw[16];
     if (g_screen > 0 && InterlockedExchange(&g_screenClosed, 0)) hf->screen_show(mod, g_screen, 1);
-    if (gun != lastGun) { lastGun = gun; g_lock.n = 0; acc = 0; wait = 0; away = 0; }
+    if (gun != lastGun) { lastGun = gun; g_lock.n = 0; acc = 0; wait = 0; away = 0; camGood = NULL; AdFrameNew(&g_frame); }
     if (!g_buildOk || gun == 0 || EntityOf(mod, gun, &unit) == 0 || !UnitWorld(mod, unit, gw)) { g_lock.n = 0; nSeen = 0; g_ledLock.locked = 0; g_ledLock.build = 0; HudSet(&h); return; }
     if (!(dt > 0.0f)) dt = 0.0f;
     if (dt > 0.1f) dt = 0.1f;
     float gf[3] = {gw[4], gw[5], gw[6]};
-    int active = 0, cams = 0; float nearest = -1.0f;
+    int active = 0, cams = 0, pictured = 0; float nearest = -1.0f, off = -2.0f;
     LONG n = g_camN;
     if (n > CAMS) n = CAMS;
     if (!HyNorm(gf)) n = 0;
@@ -498,19 +533,23 @@ static void LockTick(HfMod* mod, float dt)
         cams++;
         float d[3] = {cw[12] - gw[12], cw[13] - gw[13], cw[14] - gw[14]}, l = HyLen(d);
         if (nearest < 0 || l < nearest) nearest = l;
-        if (l <= AD_CAM_M && HyViewFrom(cw, gf, fov, &view)) { active = 1; camAt = i; }
-        else if (l <= AD_CAM_M && !axisSaid && axisSaid++ == 0)
-            hf->log(mod, "lock: a camera %.2f m from the gun has no axis within 37 deg of the gun's +Y (%.2f %.2f %.2f): the gun's forward may be another axis", (double)l, (double)gf[0], (double)gf[1], (double)gf[2]);
+        HyView v;
+        if (l > AD_CAM_M || !HyViewCam(cw, fov, &v)) continue;
+        if (HyAlong(&v, gf)) { active = 1; camAt = i; view = picture = v; camGood = g_cams[i]; pictured = 1; }
+        else { off = HyDot(v.fwd, gf); if (g_cams[i] == camGood) { picture = v; pictured = 1; } }
     }
     if (active != mode && lines++ < 120)
     {
         mode = active;
         hf->log(mod, active ? "lock: on (a camera %.2f m from the gun looks along it; %d camera(s) read)" : "lock: off, no camera near the gun looks along it (the nearest %.2f m; %d camera(s) read)", (double)nearest, cams);
     }
+    /* a gun that seems to point far aside for long while you hold it: said in the log, should a camera ever look along another axis */
+    sideSaid = !active && off > -1.5f && cams > 0 && nearest >= 0 && nearest <= AD_CAM_M ? sideSaid + dt : 0;
+    if (sideSaid > 5.0f && lines2 < 20) { sideSaid = -20.0f; lines2++; hf->log(mod, "lock: off for 5 s: the gun points %.0f deg off where the camera looks", (double)(acosf(fmaxf(-1.0f, fminf(1.0f, off))) * 57.29578f)); }
     if (!active)
     {
-        if ((away += dt) > AD_GRACE_S) g_lock.n = 0;
-        HudSet(&h);
+        if ((away += dt) > AD_GRACE_S) { g_lock.n = 0; g_ledLock.locked = 0; g_ledLock.build = 0; }      /* 0.6.7: the gun's own screen went on saying LOCKED */
+        FrameSay(mod, &h, 0, pictured ? &picture : NULL, gf, dt);
         return;
     }
     away = 0; acc += dt;
@@ -584,8 +623,7 @@ static void LockTick(HfMod* mod, float dt)
             if (HyProject(&view, p, &dx, &dy, &depth)) { h.have = 1; h.dx = dx; h.dy = dy; h.locked = g_lock.l[0].locked; h.t = g_lock.l[0].locked ? 1.0f : fminf(1.0f, g_lock.l[0].t / AD_LOCK_S); }
         }
     }
-    h.show = 1; h.at = GetTickCount64();
-    HudSet(&h);
+    FrameSay(mod, &h, 1, pictured ? &picture : NULL, gf, dt);
 }
 
 /* ---- the display: the lock area's corners and a small green M4 chevron on the lock (overlay thread) ---------------------- */
@@ -621,13 +659,18 @@ static int HudDraw(void* user, const HfDraw* d, const HfInput* in, float dt)
         }
     }
     InterlockedIncrement(&g_hudDraws);
-    const HfColour green = HF_RGBA(70, 255, 120, 245), greenFill = HF_RGBA(70, 255, 120, 200), faint = HF_RGBA(70, 255, 120, 110), dim = HF_RGBA(160, 230, 180, 150);
+    const HfColour green = HF_RGBA(70, 255, 120, 245), greenFill = HF_RGBA(70, 255, 120, 200), faint = HF_RGBA(70, 255, 120, 110), dim = HF_RGBA(160, 230, 180, 150), corner = h.red ? HF_RGBA(255, 58, 44, 245) : faint;
     float cx = d->width * 0.5f, cy = 540.0f, a = AD_FRAME_ARM;
     for (int k = 0; k < 4; k++)            /* the lock area's corners (AD_LOCK_HALF_W / H) */
     {
         float sx = k & 1 ? 1.0f : -1.0f, sy = k & 2 ? 1.0f : -1.0f, px = cx + sx * AD_LOCK_HALF_W, py = cy + sy * AD_LOCK_HALF_H;
-        HudBar(d, fminf(px, px - sx * a), py - 0.8f, fmaxf(px, px - sx * a), py + 0.8f, faint);
-        HudBar(d, px - 0.8f, fminf(py, py - sy * a), px + 0.8f, fmaxf(py, py - sy * a), faint);
+        HudBar(d, fminf(px, px - sx * a), py - 0.8f, fmaxf(px, px - sx * a), py + 0.8f, corner);
+        HudBar(d, px - 0.8f, fminf(py, py - sy * a), px + 0.8f, fmaxf(py, py - sy * a), corner);
+    }
+    if (h.ga > 0.0f && d->circle != NULL)          /* 0.6.7: where the gun points */
+    {
+        uint32_t al = (uint32_t)(235.0f * fminf(h.ga, 1.0f)); HfColour c = h.red ? HF_RGBA(255, 58, 44, al) : HF_RGBA(70, 255, 120, al);
+        d->circle(cx + h.gx, cy + h.gy, AD_GUN_R, 0, c, 1.7f); d->circle(cx + h.gx, cy + h.gy, 1.5f, c, 0, 0.0f);
     }
     if (h.have)
     {
@@ -1418,7 +1461,7 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
         s.editor_like = HF_STRATAGEM_MG206_HEAVY_MACHINE_GUN; s.editor_entities = g_editorEntities;
         g_stratagem = hf->add_stratagem(mod, &s);
     }
-    hf->log(mod, "MG-93 Auditor 0.6.5 (own model %s, drum %s): weapon %016llx, rack %016llx, stratagem type %u (0: not added, code " AD_CODE "); round %u, blast %u, damage %u / %u; game build %s",
+    hf->log(mod, "MG-93 Auditor 0.6.7 (own model %s, drum %s): weapon %016llx, rack %016llx, stratagem type %u (0: not added, code " AD_CODE "); round %u, blast %u, damage %u / %u; game build %s",
         AD_OWN_MODEL ? "on" : "off", AD_DRUM ? "on" : "off", (unsigned long long)g_weapon, (unsigned long long)g_rack, g_stratagem, g_round, g_blast, g_dmgDirect, g_dmgBlast,
         g_buildOk ? "as expected: rounds are steered" : "NOT " AD_GAME_BUILD ": nothing is steered, the rounds fly straight");
     if (g_stratagem == 0) return 1;

@@ -85,6 +85,15 @@ static void RoundEvents(const HfApi* hf, HfMod* mod, HfWeaponReload* w)
     }
 }
 
+/* The crosshair of a normal rifle (user 12-27: "senator crosshair instead of the usual one", "the normal rifle"): the AR-23 Liberator's own number, on our record only.
+ * 1: set; 0: it was that already; -1: left alone (a record is missing, or ours is not our own). */
+static int RifleCrosshair(HfWeaponData* ours, const HfWeaponData* senator, const HfWeaponData* rifle)
+{
+    if (ours == NULL || senator == NULL || rifle == NULL || ours == senator || ours == rifle) return -1;
+    if (ours->crosshair_type == rifle->crosshair_type) return 0;
+    ours->crosshair_type = rifle->crosshair_type; return 1;
+}
+
 static void EntitiesReady(HfMod* mod, HfEvent event, void* user)
 {
     const HfApi* hf = HF_API(mod); (void)event; (void)user;
@@ -133,6 +142,9 @@ static void EntitiesReady(HfMod* mod, HfEvent event, void* user)
     HfWeaponData* a = hf_record(mod, gun, HfWeaponData);
     if (a != NULL) hf->log(mod, "handling (the Senator's, left): recoil %.2f / %.2f / %.2f / %.2f, spread %.1f / %.1f, ergonomics %.0f, sway %.2f", (double)a->recoil_drift_horizontal, (double)a->recoil_drift_vertical, (double)a->recoil_climb_horizontal,
         (double)a->recoil_climb_vertical, (double)a->horizontal_spread, (double)a->vertical_spread, (double)a->ergonomics, (double)a->sway);
+    const HfWeaponData *senator = hf_record(mod, HF_ENTITY_P4_SENATOR, HfWeaponData), *rifle = hf_record(mod, HF_ENTITY_AR23_LIBERATOR, HfWeaponData); int had = a != NULL ? (int)a->crosshair_type : -1, set = RifleCrosshair(a, senator, rifle);
+    hf->log(mod, "crosshair: Senator type %d, Liberator type %d, ours %d -> %d (%s)", senator != NULL ? (int)senator->crosshair_type : -1, rifle != NULL ? (int)rifle->crosshair_type : -1, had, a != NULL ? (int)a->crosshair_type : -1,
+        set > 0 ? "the rifle's, on our record only" : set == 0 ? "it was the rifle's already" : "WARNING, left alone: a record is missing or shared");
 }
 
 static void GameLoaded(HfMod* mod, HfEvent event, void* user) { (void)event; (void)user; RrInstall(mod); DmInstall(mod); if (g_fin || g_scope) { StInstall(mod, g_item, g_fin, g_scope); ScInstall(); SvInstall(); } const HfApi* hf = HF_API(mod); if (hf->build_id != NULL && strcmp(hf->build_id(), CA_BUILD) == 0) g_game = hf->module_base("game.dll", NULL); }

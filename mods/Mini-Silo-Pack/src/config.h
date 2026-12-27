@@ -54,6 +54,8 @@
 
 /* Flight. Metres, seconds, degrees. */
 #define MS_MISSILE_PACKAGE 0x6CA87637EAEB5923ull  /* 1.1.0: the Recoilless Rifle's: what our missile and its blast look like (HellForge's references) */
+#define MS_LAUNCH_FX "cookie/mini-silo/launch_fx"  /* 1.1.2: our copy of the Recoilless rocket's glow, in MS_MISSILE_PACKAGE (hellforge-data.json): not double width at birth, softer start */
+#define MS_STREAK 2.5f                     /* 1.1.2: metres of streak behind it in full flight, as the game's rocket has (250 m/s x 0.01 s) */
 #define MS_SPEED 52.5f                     /* m/s (0.5.7, user 12-17: "slow the rocket down 25%": was 70) */
 #define MS_LIFE 30.0f                      /* seconds before it gives up (1.6 km at 52.5 m/s: "as far as the laser touches") */
 #define MS_LAUNCH_UP 0.75f                 /* no pack node 13 to read: this high over the pack's root (0.1.x) */

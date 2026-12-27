@@ -123,6 +123,13 @@
 #define HY_ARC_DEG 28.0f            /* 0.6.2 the broken ring: four arcs this long, on the diagonals */
 #define HY_ARC_POINTS 11
 #define HY_TP_CENTRE 1              /* 0.6.2: our own small centre mark in third person. 0: none, should the game draw one for type 0 */
+/* 0.7.12 (user: "you can see the gun coming back in as it regains lock capability"): aiming in third person with the launcher not
+ * along the camera (no lock then), the frame stays, red, and a small circle shows where the launcher points. port/lock-frame-red/SPEC.md */
+#define HY_RED_AFTER_S 0.08f        /* red once it is out for this long: the last good frame stays until then */
+#define HY_GUN_R 11.0f              /* the circle, units of 1080 */
+#define HY_GUN_FADE 28.0f           /* it fades over the last units to the middle */
+#define HY_GUN_STILL_S 0.25f        /* back in: the launcher still for this long rests there, and the circle goes; */
+#define HY_GUN_BACK_S 1.5f          /* ... and in any case this long after the red */
 /* 0.6.0 MULTI TARGET top attack (user: "in M2 the main missile should go up and then split apart, smaller missiles raining
  * down onto the enemies"). Fired with locks, the carrier turns up towards a point above the locks: from the launcher,
  * HY_TOP_SHARE of the way to the locks' centre, HY_TOP_RISE of that distance above the higher of the two (within the

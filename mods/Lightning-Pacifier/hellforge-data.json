@@ -7,9 +7,30 @@
    ],
    "resources": [
     {
-     "icon": "images/ammo_arc.png",
+     "texture": "images/ammo_arc.png",
      "name": "cookie/lightning_pacifier/icons/ammo_arc",
-     "prepare": "image"
+     "format": "bc1"
+    },
+    {
+     "type": "material",
+     "copy": "0x3EFFF09CD12FB89A",
+     "name": "cookie/lightning_pacifier/icons/ammo_arc",
+     "textures": {
+      "0x3AA8B87E": "cookie/lightning_pacifier/icons/ammo_arc"
+     }
+    },
+    {
+     "texture": "images/ammo_bullet.png",
+     "name": "cookie/lightning_pacifier/icons/ammo_bullet",
+     "format": "bc1"
+    },
+    {
+     "type": "material",
+     "copy": "0x3EFFF09CD12FB89A",
+     "name": "cookie/lightning_pacifier/icons/ammo_bullet",
+     "textures": {
+      "0x3AA8B87E": "cookie/lightning_pacifier/icons/ammo_bullet"
+     }
     }
    ]
   }

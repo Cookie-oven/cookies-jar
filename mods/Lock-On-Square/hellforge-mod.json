@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "cookie.lock-on-square",
+  "name": "Lock-On Square",
+  "version": "0.1.0",
+  "description": "The Spear, W.A.S.P., P-33 and P-92 get a square lock-on frame with cut corners instead of the round one. It turns green when locked and red while your gun is still swinging round, and the area they lock in is as big as the square. Only you see it; friends do not need it.",
+  "gameplay": true,
+  "coop": "per-player",
+  "code": {
+    "dll": "lock_on_square.dll",
+    "sdk": 17
+  }
+}

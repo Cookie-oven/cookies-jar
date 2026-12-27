@@ -21,6 +21,7 @@ MG-93-Auditor
 Lumberer-Cremator-Flame-Effect
 Lua-Stat-Ports
 Lua-Crash-Guard
+Lock-On-Square
 Lightning-Pacifier
 Liberator-Explosive
 Laser-Sentry-Cooling

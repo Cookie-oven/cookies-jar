@@ -2,8 +2,8 @@
   "format": 1,
   "id": "cookie.lightning-pacifier",
   "name": "Lightning Pacifier",
-  "version": "0.5.0",
-  "description": "Hold reload to load ARC rounds in the AR-32 Pacifier: each hit lets off lightning that jumps from enemy to enemy with a short stun. Rounds that land within 6.5 m make none. Mind your teammates.",
+  "version": "0.6.3",
+  "description": "The AR-32 becomes the Arc Pacifier. Hold reload to load ARC rounds: where one lands, three bolts of lightning leave for the enemies around it, and each can jump on with a short stun. They never pick you. BULLET fires as fast as the stock gun, ARC slower. Mind your teammates.",
   "gameplay": true,
   "code": {
     "dll": "lightning_pacifier.dll",

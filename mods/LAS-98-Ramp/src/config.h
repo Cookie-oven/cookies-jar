@@ -4,6 +4,7 @@
 #pragma once
 
 #define LR_GAP 0.35f            /* s without a beam hit that ends the run */
+#define LR_BEAT 0.17f           /* s between two hits on one target that only the beam manages (it: 0.1; its fire: 0.25) */
 /*                    seconds  damage x  AP (direct/slight/large) */
 #define LR_S1_SECONDS 2.0f      /* stage 1: the SHODAN base, AP 5 */
 #define LR_S2_SECONDS 2.0f

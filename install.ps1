@@ -17,7 +17,7 @@
     6. asks HellForge to build the mods' code and shows any that failed.
 
   undo.cmd takes an install back. It needs no administrator rights and downloads nothing itself.
-  HellForge may fetch its own compiler the first time it builds a mod.
+  The first time, HellForge's own compiler is fetched too (about 96 MB): HellForge's tool does that, and this window shows it.
 #>
 param(
     [string]$Install,        # HellForge folder (default: Documents\HellForge, or HellForge in your user folder)
@@ -75,6 +75,61 @@ function Invoke-CliJson([string[]]$a) {
     $out = Invoke-Cli $a
     if ($script:CliExit -ne 0) { return $null }
     try { return (($out -join "`n") | ConvertFrom-Json) } catch { return $null }
+}
+
+# HellForge fetches its compiler the first time it builds a mod. Its tool says nothing while it does and has no time limit,
+# so it is done here first, in the open: how much has arrived, and a stop when nothing more comes.
+function Test-Compiler([string]$folder) { return (Test-Path -LiteralPath (Join-Path $folder 'tools\zig\zig.exe')) }      # HellForge looks for the same
+function Get-Arriving([string]$folder) {
+    # bytes of the compiler that have arrived; -1 when none is being fetched
+    $f = @(Get-ChildItem -LiteralPath (Join-Path $folder 'tools\downloads') -Filter 'zig-*.partial' -ErrorAction SilentlyContinue)
+    if (-not $f.Count) { return [long]-1 }
+    try { return [long](New-Object IO.FileInfo $f[0].FullName).Length } catch { return [long]-1 }
+}
+function Wait-Arriving([string]$folder, $process, [int]$quiet) {
+    # shows what arrives, until the process ends (or, without one, until nobody fetches any more); $false: nothing came for $quiet seconds
+    $last = Get-Arriving $folder; $since = Get-Date; $told = Get-Date
+    while ($true) {
+        if ($process) { if ($process.WaitForExit(1000)) { return $true } } else { Start-Sleep -Seconds 1 }
+        $now = Get-Arriving $folder
+        if (-not $process -and $now -lt 0) { return $true }
+        # the whole file is there: it is being unpacked, which a slow disk or a virus scanner can make long
+        $whole = ($now -lt 0 -and @(Get-ChildItem -LiteralPath (Join-Path $folder 'tools\downloads') -Filter 'zig-*.zip' -ErrorAction SilentlyContinue).Count -gt 0)
+        $limit = $quiet; if ($whole) { $limit = 5 * $quiet }
+        if ($now -ne $last) { $last = $now; $since = Get-Date }
+        elseif (((Get-Date) - $since).TotalSeconds -gt $limit) { return $false }
+        if (((Get-Date) - $told).TotalSeconds -ge 5) {
+            $told = Get-Date
+            if ($now -gt 0) { Write-Host "    $([int]($now / 1MB)) MB so far" } elseif ($whole) { Write-Host '    unpacking...' } else { Write-Host '    waiting for the download to start...' }
+        }
+    }
+}
+function Install-Compiler([string]$folder, [int]$quiet = 120) {
+    # '' when it is there, else why not
+    Write-Host 'HellForge needs its compiler once (Zig, about 96 MB, from ziglang.org). Fetching it now.'
+    Write-Host '  Leave this window open, and leave the "Install mod tools" button in HellForge alone meanwhile.'
+    $err = [IO.Path]::GetTempFileName(); $say = [IO.Path]::GetTempFileName(); $why = ''
+    try {
+        foreach ($try in 1, 2) {
+            $p = Start-Process -FilePath $script:CliPath -ArgumentList "mod-tools --install `"$($folder.TrimEnd('\'))`"" -NoNewWindow -PassThru -RedirectStandardError $err -RedirectStandardOutput $say
+            $null = $p.Handle      # or its exit code is lost
+            if (-not (Wait-Arriving $folder $p $quiet)) {
+                try { $p.Kill(); [void]$p.WaitForExit(5000) } catch { }
+                return 'nothing more arrived. Check your internet connection.'
+            }
+            if ($p.ExitCode -eq 0 -and (Test-Compiler $folder)) { Write-Host '  The compiler is there.'; return '' }
+            # the first line that is no progress message and no program trace
+            $why = "$(@(Get-Content -LiteralPath $err | Where-Object { "$_".Trim() -and $_ -notmatch '^\s*(at |--->|--- )' -and $_ -notmatch '^zig \S+: ' }) | Select-Object -First 1)"
+            $why = ($why -replace '^(Unhandled exception\.|HellForge:)\s*', '' -replace '^[\w.]+Exception( \([^)]*\))?:\s*', '').Trim()
+            # HellForge's own window may be fetching the same file: let that finish, then look again
+            $a = Get-Arriving $folder; Start-Sleep -Seconds 3; $b = Get-Arriving $folder
+            if ($try -eq 2 -or $a -lt 0 -or $b -eq $a) { break }
+            Write-Host '  HellForge is already fetching it in its own window. Waiting for that...'
+            if (-not (Wait-Arriving $folder $null $quiet)) { return 'the download in the HellForge window stopped. Close HellForge.' }
+        }
+    } finally { Remove-Item -LiteralPath $err, $say -Force -ErrorAction SilentlyContinue }
+    if (-not $why) { $why = 'HellForge gave no reason.' }
+    return $why
 }
 
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -334,7 +389,17 @@ if ($problems.Count -gt 0) {
 
 # ---------- 5. build the code ----------
 $failed = @()
-if (-not $SkipBuild) {
+$noCompiler = ''
+if (-not $SkipBuild -and -not (Test-Compiler $hf)) {
+    Write-Host ''
+    $noCompiler = Install-Compiler $hf
+    if ($noCompiler) {
+        Write-Host "The compiler could not be fetched: $noCompiler" -ForegroundColor Yellow
+        Write-Host 'The mods are added, but they cannot run until it is there. Run install.cmd again to try once more: it goes on from here.'
+        Write-Host 'If it still fails, send us a picture of this window.'
+    }
+}
+if (-not $SkipBuild -and -not $noCompiler) {
     Write-Host ''
     Write-Host 'Building the mods'' code (this can take a few minutes the first time)...'
     $out = Invoke-Cli @('build-source-mods', '--install', $hf)
@@ -362,6 +427,6 @@ if (-not $SkipBuild) {
 Write-Host ''
 Show-LoaderNote
 if ($go.Count) { Write-Host "To take this back: undo.cmd   (backup: $backupPath)" }
-if ($problems.Count -eq 0 -and $failed.Count -eq 0 -and -not $otherTrouble) { Write-Host "Done. Cookie's Jar is installed. Start the game through HellForge." -ForegroundColor Green; Finish 0 }
+if ($problems.Count -eq 0 -and $failed.Count -eq 0 -and -not $noCompiler -and -not $otherTrouble) { Write-Host "Done. Cookie's Jar is installed. Start the game through HellForge." -ForegroundColor Green; Finish 0 }
 Write-Host 'Installed, with the notes above.' -ForegroundColor Yellow
 Finish 2

@@ -17,7 +17,8 @@ INSTALL, IN 4 STEPS
      It checks your HellForge and stops if something does not fit. It makes a
      backup first (your mod list, its order, and every mod it would replace),
      then adds the mods and builds them.
-     The first time this takes a few minutes. It stops and tells you if anything is wrong.
+     The first time, HellForge downloads its compiler (about 100 MB). The window shows
+     how far it is, so let it run. It stops and tells you if anything is wrong.
   4. Start the game through HellForge as usual.
 
   If Windows shows a blue "Windows protected your PC" box:

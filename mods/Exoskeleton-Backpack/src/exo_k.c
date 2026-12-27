@@ -1460,7 +1460,18 @@ static int SlamRing(const float pos[3], int* fired)
     }
     return HF_ACT_DONE;
 }
-#include "exo_net.h"   /* 1.0.6: co-op: the host does a joined wearer's fire and shockwave */
+/* The steps of the jump's squat, as animation events of the avatar's state machine (what they are: at SaFire, below). */
+#define SA_FALL 0x7ACD1186u
+#define SA_LAND_LIGHT 0xFE265687u
+#define SA_LAND_MEDIUM 0x47F619C5u
+#define SA_HOVER 0x086C5672u
+enum { SA_STEP_SQUAT = 1, SA_STEP_FALL, SA_STEP_LIGHT, SA_STEP_HOVER };   /* 1.0.8: said between machines: never renumber */
+static const struct { uint32_t name; const char* what; } kSaStep[5] = {{0, "nothing"}, {SA_LAND_MEDIUM, "the squat (land_medium)"},
+    {SA_FALL, "the light dip (fall)"}, {SA_LAND_LIGHT, "the light dip (land_light)"}, {SA_HOVER, "the launch (hover)"}};
+static int SaFire(uint32_t unit, uint32_t name);
+static int SaStep(uint32_t unit, int step) { return SaFire(unit, kSaStep[step].name); }
+#include "exo_fire.h"  /* 1.0.9: the log follows the burnt pack's fire to your health */
+#include "exo_net.h"   /* 1.0.6: co-op: the host does a joined wearer's shockwave; 1.0.8: the others see your squat */
 /* At the slam's placed spot (the feet, 0.4 m up). Its own retries (DustTick) while its effect loads, up to half a second:
  * it never holds the shockwave back. */
 static float g_dustPos[3];
@@ -2598,10 +2609,6 @@ static void JumpNow(const char* how)
  * played 11-21: visibly moved the body). Events of the avatar's state machine 4D1C334D294DFA97, layer 8 (full body):
  * land_medium 47F619C5 from every state, a 1.65 s landing crouch that ends by itself; fall 7ACD1186 then land_light
  * FE265687 = the game's own pair, an additive 0.63 s dip; hover 086C5672 from every state (the pack's flight pose). */
-#define SA_FALL 0x7ACD1186u
-#define SA_LAND_LIGHT 0xFE265687u
-#define SA_LAND_MEDIUM 0x47F619C5u
-#define SA_HOVER 0x086C5672u
 typedef uintptr_t (*SaEventFn)(uintptr_t unit, uintptr_t name, uintptr_t c, uintptr_t d, uintptr_t a5, uintptr_t a6);
 static int InCode(uintptr_t p);
 static volatile uint32_t g_asUnit;   /* set by AnimTick, below */
@@ -2617,6 +2624,13 @@ static int SaFire(uint32_t unit, uint32_t name)
     ((SaEventFn)trigger)(unit, name, 0, 0, 0, 0);
     return 1;
 }
+/* On your own Helldiver; 1.0.8: what fired is told to the others, whose machines the event does not reach. */
+static int SaMine(int step)
+{
+    int r = SaStep(g_asUnit, step);
+    if (r > 0) NetAnimTell(step);
+    return r;
+}
 static const char* SaSaid(int r) { return r > 0 ? "fired" : r == 0 ? "your Helldiver has no such event" : "the engine's event calls do not read"; }
 /* The squat's start (the jump held back for it). */
 static void SquatAnimStart(void)
@@ -2625,7 +2639,7 @@ static void SquatAnimStart(void)
     if (!g_set.squat_anim) return;
     uint32_t u = g_asUnit;
     int mode = g_set.squat_anim == 3 ? (g_asGround > g_set.squat_run_speed ? 2 : 1) : g_set.squat_anim;   /* 0.0.70: auto; 0.0.73: squat_run_speed */
-    int r = SaFire(u, mode == 1 ? SA_LAND_MEDIUM : SA_FALL);
+    int r = SaMine(mode == 1 ? SA_STEP_SQUAT : SA_STEP_FALL);
     g_saFired = r > 0; g_saPending = r > 0 && mode == 2;
     if (g_saLines++ < 60) Log("squat anim %d%s: %s (%08X) on unit %u at %.1f m/s: %s", mode, g_set.squat_anim == 3 ? " (auto)" : "", mode == 1 ? "land_medium" : "fall",
         mode == 1 ? SA_LAND_MEDIUM : SA_FALL, u, (double)g_asGround, SaSaid(r));
@@ -2635,7 +2649,7 @@ static void SquatAnimTick(void)
 {
     if (!g_saPending) return;
     g_saPending = 0;
-    int r = SaFire(g_asUnit, SA_LAND_LIGHT);
+    int r = SaMine(SA_STEP_LIGHT);
     if (g_saLines++ < 60) Log("squat anim 2: land_light (%08X): %s", SA_LAND_LIGHT, SaSaid(r));
 }
 /* The jump starts: out of the landing clip into the flight pose. */
@@ -2643,7 +2657,7 @@ static void SquatAnimLaunch(void)
 {
     if (!g_saFired) return;
     g_saFired = 0; g_saPending = 0;
-    int r = SaFire(g_asUnit, SA_HOVER);
+    int r = SaMine(SA_STEP_HOVER);
     if (g_saLines++ < 60) Log("squat anim: launch: hover (%08X): %s", SA_HOVER, SaSaid(r));
 }
 /* ---- 0.0.81: the running jump's squat, blended in slowly ---------------------------------------------------------------
@@ -2815,7 +2829,7 @@ static void SquatDrive(void)
         {   /* a running jump: the standing jump's squat (land_medium), blended in over squat_run_blend s, no game crouch */
             int soft = g_smState == 2 && SmSet(g_set.squat_run_blend) > 0;
             if (soft) g_smRestoreAt = g_elapsed + 0.15;   /* 0.0.83: shorter (the data is every Helldiver's) */
-            g_saPending = 0; g_saFired = SaFire(g_asUnit, SA_LAND_MEDIUM) > 0;
+            g_saPending = 0; g_saFired = SaMine(SA_STEP_SQUAT) > 0;
             if (!g_saFired && soft) { g_smRestoreAt = -1.0; SmSet(g_smWas); }
             g_sqRun = 1;
             if (g_sqLines++ < 200) Log("squat: a running jump (%.1f m/s): land_medium %s, blend %.2f s%s, the jump waits %.2f s", (double)g_asGround, g_saFired ? "fired" : "NOT taken",
@@ -3043,8 +3057,9 @@ static void BurnPack(void)
 static void Burn(uint32_t avatar)
 {
     if (!g_state.burnt || !g_worn || !avatar) { g_burnNext = 0; return; }
-    if (NetJoined() || g_elapsed < g_burnNext) return;   /* 1.0.6: joined: the host's, by NetBurnTell */
+    if (g_elapsed < g_burnNext) return;
     g_burnNext = g_elapsed + g_set.over_fire;
+    if (NetJoined()) { NetSelfFire(avatar); return; }   /* 1.0.8: joined: your own machine's, as alone; the host's does arrive, but its hits are refused (exo_net.h) */
     if (hf->size < offsetof(HfApi, apply_status) + sizeof(void*) || !hf->apply_status) { if (g_burnLines++ < 1) Log("burn-out: this HellForge has no apply_status: no fire"); return; }
     if (!hf->apply_status(g_mod, avatar, HF_STATUS_FIRE, g_set.over_flame) && g_burnLines++ < 5) Log("burn-out: the fire was refused (%s); it is the host's", hf->last_log(g_mod));
 }
@@ -3193,7 +3208,10 @@ static void StatusDetour(uintptr_t mgr, uint32_t entity, uint32_t status, uint32
         InterlockedIncrement(&g_slowN[status < 72u ? status : 0u]);
         return;
     }
+    FireSeen fire;
+    int seen = who && entity == who && status == HF_STATUS_FIRE && FireBefore(&fire, who, a4, amount, a6, a7, (uintptr_t)__builtin_return_address(0));   /* 1.0.9: read only */
     g_statusOriginal(mgr, entity, status, a4, amount, a6, a7);
+    if (seen) FireDone(&fire, who);
 }
 static void StatusHook(void)
 {
@@ -3359,7 +3377,8 @@ static uintptr_t FxSwitchDetour(uintptr_t a1, uintptr_t a2, uintptr_t a3, uintpt
      * named effect anywhere near the ground. That second switch, on our pack only, more than 1 s after its launch, is
      * skipped. A stop they no longer need, or the smoke: either way nothing is left running. */
     uint32_t ent = (uint32_t)a2, nm = (uint32_t)a3;
-    int skip = g_set.fx_land && ent && ent == g_fxPack && (nm == 0xD89F5D3Cu || nm == 0x85EB23B9u) && g_elapsed - g_lastLaunchAt > 1.0;
+    int skip = g_set.fx_land && ent && (nm == 0xD89F5D3Cu || nm == 0x85EB23B9u) &&
+        (ent == g_fxPack ? g_elapsed - g_lastLaunchAt > 1.0 : NetTouchdown(ent));   /* 1.0.8: a teammate's too */
     FxNote(2, ent, nm, a4, a5, a6, (uintptr_t)__builtin_return_address(0), skip);
     if (skip) return 0;
     return g_fxSwitch(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10);
@@ -3792,6 +3811,7 @@ static void Tick(HfMod* mod, float dt, void* user)
         if (DumpCodes() > 0 || ++g_codesTries >= 3) g_codesDone = 1; else g_nextCodes = g_elapsed + 20.0;
     }
     Boost(ExoBoost(&g_state, &g_set));
+    FireTick(g_state.burnt && g_worn && avatar, avatar);   /* 1.0.9: before the first fire */
     Burn(avatar);   /* 0.0.39 */
     BurnPack();     /* 0.0.41 */
     NetBurnTell(avatar);   /* 1.0.6 */
@@ -3871,6 +3891,7 @@ static void MissionStart(HfMod* mod, const HfStateEvent* e, void* user)
     hf->session(g_mod, &session);
     ExoReset(&g_state);
     NetReset();   /* 1.0.6 */
+    FireReset();   /* 1.0.9 */
     g_burntPack = 0; g_packFireRefused = 0; g_packFireLines = 0; g_packFireNext = 0;   /* 0.0.41 */
     g_iaLines = 0;   /* 0.0.42 */
     g_jog.have = 0; g_sprint.have = 0; g_tired.have = 0; g_aim.have = 0; g_walk.have = 0; g_crouchAim.have = 0;
@@ -3909,6 +3930,7 @@ static void MissionEnd(HfMod* mod, const HfStateEvent* e, void* user)
     g_attrWho = 0;
     g_burntPack = 0;   /* 0.0.41 */
     NetReset();   /* 1.0.6 */
+    FireReset();   /* 1.0.9 */
 }
 static void Spawned(HfMod* mod, const HfSpawnEvent* e, void* user)
 {
@@ -3927,6 +3949,7 @@ static void Called(HfMod* mod, const HfStratagemEvent* e, void* user)
 static void Damaged(HfMod* mod, const HfDamageEvent* e, void* user)
 {
     (void)mod; (void)user;
+    if (g_avatar != 0 && e->target == g_avatar) FireHit(e->kind, e->element, e->amount);   /* 1.0.9 */
     if (!g_worn || g_avatar == 0 || e->target != g_avatar || g_damageLines++ >= 300) return;
     Log("damage to you: kind %u, element %u, amount %d%s", e->kind, e->element, e->amount,
         g_air ? " (in the air)" : g_elapsed - g_landedAt < 0.5 ? " (just landed)" : "");

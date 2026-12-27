@@ -151,6 +151,7 @@
  * picked: the softened cage + the plasma river): our damage rounds wear NO look (they showed as white Liberator needles); soft
  * Scorcher plasma flies with the lance in rings at the hit radii (real bloom, the mesh cannot glow softly) */
 #define TL_ROUNDS_HIDDEN 1       /* 1: the shot, wide and linger rounds have no particle effects (spawn / flight effect 0, as EXO-K) */
+#define TL_QUIET_ROUNDS 1        /* 1: the rounds that come after the shot make no sound (0.1.38, tl_quiet.h) */
 #define TL_RIVER_MID 6           /* Scorcher plasma rounds at the middle hit ring (1.2 m) */
 #define TL_RIVER_OUTER 8         /* and at the outer one (1.75 m) */
 #define TL_WAKE_STEP 10.0f       /* metres between the wake's marks (a small plasma cloud at each); 0.1.26: 6 -> 10 (they live 5x longer) */

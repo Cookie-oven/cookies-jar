@@ -84,7 +84,11 @@ static void AdMagFrame(uintptr_t world)
     }
     if (!world || (sm = RlMachine(world, &unit)) == 0) return;
     uintptr_t res = sm ? RlPtr(sm + AD_SM_RESOURCE) : 0, cur = sm ? RlPtr(sm + AD_SM_CURRENT) : 0; uint64_t p[AD_SM_LAYER_COUNT]; int st = 0;
-    if (res && cur && Rd(g_rl.mod, cur, p, sizeof p)) st = p[10] - res == AD_L10_RELOAD ? 590 : p[10] - res == AD_L10_RELOAD_FAST ? 591 : 0;
+    if (res && cur && Rd(g_rl.mod, cur, p, sizeof p))
+    {
+        st = p[10] - res == AD_L10_RELOAD ? 590 : p[10] - res == AD_L10_RELOAD_FAST ? 591 : 0;
+        BodySee((uint32_t)(p[0] - res), (uint32_t)(p[8] - res), (uint32_t)(p[9] - res), (uint32_t)(p[10] - res));      /* 0.6.7: for the red frame (ad_frame.h) */
+    }
     LARGE_INTEGER now; QueryPerformanceCounter(&now);
     if (!hz.QuadPart) QueryPerformanceFrequency(&hz);
     /* 0.4.0: clip seconds. The game plays the clip faster to fit the reload's own time (0.3.1 log: the fast reload, a 4.98 s clip, took

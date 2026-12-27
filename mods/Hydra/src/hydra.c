@@ -1288,7 +1288,7 @@ static int HyRealFocused(void) { DWORD id = 0; GetWindowThreadProcessId(GetForeg
 static int (*HyKeyDown)(int vk) = HyRealKey;
 static int (*HyFocused)(void) = HyRealFocused;
 typedef struct Mark { float dx, dy, half, t; int state; } Mark;      /* state 1: being locked (t 0..1); 2: locked; 3: the first lock */
-typedef struct Hud { int show, locked, rounds, n, max, ammo, tp; float hw, hh, r; ULONGLONG at; Mark m[HY_LOCKS]; } Hud;     /* 0.5.0: tp third person, hw/hh its lock window */     /* 0.4.0: max locks, ammo: 0 SINGLE, 1 MULTI, -1 not known */     /* at: when the game thread left it */
+typedef struct Hud { int show, locked, rounds, n, max, ammo, tp; float hw, hh, r, gx, gy, ga; int red; ULONGLONG at; Mark m[HY_LOCKS]; } Hud;     /* 0.5.0: tp third person, hw/hh its lock window */     /* 0.4.0: max locks, ammo: 0 SINGLE, 1 MULTI, -1 not known */     /* at: when the game thread left it */     /* 0.7.12: red the launcher does not point along the camera; gx, gy, ga the circle where it points, and how strong */
 static Hud g_lockHud;
 static SRWLOCK g_lkLock = SRWLOCK_INIT;
 static int g_screen;
@@ -1389,6 +1389,46 @@ static int LosBlocked(uint32_t h, const float from[3], const float to[3])
     return n > 0 && isfinite(hits[0].distance) && hits[0].distance >= 0.0f && hits[0].distance < len - HY_LOS_MARGIN;
 }
 
+/* 0.7.12 the red frame: how long the launcher has been out, how long no camera read, the third-person frame shown last, and the
+ * circle on its way back */
+static struct { float out, lost, still, back, x, y; int arm, lines; Hud last; } g_red;
+static void RedNone(void) { g_red.out = g_red.lost = 0; g_red.arm = 0; g_red.last.show = 0; }
+/* Aiming, a third-person camera there (v), and the launcher not along it. h: what is shown, or nothing yet */
+static void RedOut(HfMod* mod, const HyView* v, const float way[3], float dt, int maxLocks, int ammo, float ring, Hud* h)
+{
+    float x, y;
+    if ((g_red.out += dt) < HY_RED_AFTER_S)
+    {
+        if (g_red.last.show && !g_red.last.red) { *h = g_red.last; h->at = GetTickCount64(); }
+        return;
+    }
+    if (!HyGunMark(v, way, HY_TP_HALF_W, HY_TP_HALF_H, &x, &y)) return;
+    if (!g_red.arm && g_red.lines++ < 40) HF_API(mod)->log(mod, "frame: red, the launcher points %.0f deg away from the camera", (double)(acosf(fmaxf(-1.0f, fminf(1.0f, HyDot(way, v->fwd)))) * 180.0f / HY_PI));
+    g_red.arm = 1; g_red.still = g_red.back = 0; g_red.x = x; g_red.y = y;
+    h->show = h->red = h->tp = 1; h->rounds = g_roundsLeft; h->max = maxLocks; h->ammo = ammo; h->hw = HY_TP_HALF_W; h->hh = HY_TP_HALF_H; h->r = ring;
+    h->gx = x; h->gy = y; h->ga = 1.0f; h->at = GetTickCount64(); g_red.last = *h;
+}
+/* Along it again: the circle runs to the middle and fades there, or where the launcher comes to rest */
+static void RedBack(HfMod* mod, const HyView* v, const float way[3], float dt, Hud* h)
+{
+    float x, y;
+    g_red.out = 0;
+    if (!g_red.arm) return;
+    if (!HyGunMark(v, way, HY_TP_HALF_W, HY_TP_HALF_H, &x, &y)) { g_red.arm = 0; return; }
+    float mx = x - g_red.x, my = y - g_red.y, far_ = sqrtf(x * x + y * y);
+    g_red.back += dt;
+    if (mx * mx + my * my > 36.0f) { g_red.x = x; g_red.y = y; g_red.still = 0; } else g_red.still += dt;
+    float over = fmaxf(g_red.still - HY_GUN_STILL_S, g_red.back - HY_GUN_BACK_S), a = fminf(1.0f, far_ / HY_GUN_FADE);
+    if (over > 0) a *= 1.0f - over / 0.2f;
+    if (!(a > 0.05f))
+    {
+        g_red.arm = 0;
+        if (g_red.lines++ < 40) HF_API(mod)->log(mod, "frame: back after %.2f s, the launcher %.0f units (%.1f deg) from the middle", (double)g_red.back, (double)far_, (double)(atanf(far_ / v->k) * 180.0f / HY_PI));
+        return;
+    }
+    h->gx = x; h->gy = y; h->ga = a;
+}
+
 static void LockTick(HfMod* mod, float dt)
 {
     static float wait, acc, idle, blind; static uint32_t lastGun; static int lastAmmo = -9, lines3, lines4, goodAmmo = -1; static float unknownFor; static HySeen seen[CANDS]; static int nSeen, mode = -9, lastLocked = -1, lines, lines2, saidDraw; static HyView view;
@@ -1398,9 +1438,9 @@ static void LockTick(HfMod* mod, float dt)
     g_lockView = 0;
     if (g_screen > 0 && InterlockedExchange(&g_screenClosed, 0)) hf->screen_show(mod, g_screen, 1);     /* the overlay closed it: open again */
     if (!saidDraw && g_hudDraws > 0) { saidDraw = 1; hf->log(mod, "lock display: the overlay draws it"); }
-    if (gun != lastGun) { lastGun = gun; g_lock.n = 0; g_hear.n = 0; acc = 0; wait = 0; goodAmmo = -1; unknownFor = 0; }     /* 0.3.1: locks are the launcher's they were taken with */
+    if (gun != lastGun) { RedNone(); lastGun = gun; g_lock.n = 0; g_hear.n = 0; acc = 0; wait = 0; goodAmmo = -1; unknownFor = 0; }     /* 0.3.1: locks are the launcher's they were taken with */
     if (!g_buildOk || gun == 0 || EntityOf(mod, gun, &unit) == 0 || !UnitWorld(mod, unit, gw))
-    { g_lock.n = 0; nSeen = 0; idle = 0; blind = 0; g_lockIdle = 99.0f; g_splitWant = HY_SPLIT_S; HudSet(&h); return; }
+    { g_lock.n = 0; nSeen = 0; idle = 0; blind = 0; g_lockIdle = 99.0f; g_splitWant = HY_SPLIT_S; RedNone(); HudSet(&h); return; }
     if (!(dt > 0.0f)) dt = 0.0f;
     if (dt > 0.1f) dt = 0.1f;            /* a hitch is not lock time */
     /* 0.4.0: SINGLE TARGET one lock, MULTI TARGET five. A switch takes effect at once and keeps what is held: down to one, the
@@ -1423,7 +1463,7 @@ static void LockTick(HfMod* mod, float dt)
     int active = 0, cams = 0, tpOk = 0;
     int aiming = !HY_TP_LOCK || !HyFocused() ? AIM_NONE : HyKeyDown(VK_RBUTTON) ? AIM_MOUSE : AimAction(mod, (uint32_t)g_avatar);       /* 0.5.0: aiming in third person; 0.7.9: AIM_.., how */
     const char* how = aiming == AIM_MOUSE ? "right mouse button held" : aiming == AIM_HELD ? "your aim button held" : aiming == AIM_TOGGLED ? "your aim button pressed, set to toggle" : "no aim button";
-    float tpNear = 0; HyView tpView;
+    float tpNear = 0, offNear = 0; HyView tpView, offView; int offOk = 0, close = 0;      /* 0.7.12: off: a third-person camera the launcher does not point along; close: one at the sight's place */
     LONG n = g_camN;
     if (n > CAMS) n = CAMS;
     if (!HyNorm(gf)) n = 0;
@@ -1437,12 +1477,11 @@ static void LockTick(HfMod* mod, float dt)
         cams++;
         float d[3] = {cw[12] - gw[12], cw[13] - gw[13], cw[14] - gw[14]}, l = HyLen(d);
         if (nearest < 0 || l < nearest) nearest = l;
-        if (l <= HY_ADS_M && HyViewFrom(cw, gf, fov, &view)) { active = 1; sightCam = i; }
-        else if (aiming && l <= HY_TP_M && (!tpOk || l < tpNear))
-        {
-            HyView tv;
-            if (HyViewFrom(cw, gf, fov, &tv)) { tpOk = 1; tpNear = l; tpView = tv; }
-        }
+        HyView cv; int along = HyViewCam(cw, fov, &cv) ? HyDot(cv.fwd, gf) > 0.8f ? 1 : 0 : -1;      /* 0.7.12: along where the camera LOOKS (37 deg), not along any axis of it */
+        if (l <= HY_ADS_M) { close = 1; if (along == 1) { view = cv; active = 1; sightCam = i; } }
+        else if (!aiming || l > HY_TP_M || along < 0) continue;
+        else if (along) { if (!tpOk || l < tpNear) { tpOk = 1; tpNear = l; tpView = cv; } }
+        else if (!offOk || l < offNear) { offOk = 1; offNear = l; offView = cv; }
     }
     if (!active && tpOk) { view = tpView; active = 3; }       /* the sight wins over the third-person camera */
     float hw = active == 3 ? HY_TP_HALF_W : HY_LOCK_HALF_W, hh = active == 3 ? HY_TP_HALF_H : HY_LOCK_HALF_H;     /* where a lock is kept */
@@ -1474,6 +1513,10 @@ static void LockTick(HfMod* mod, float dt)
         }
         g_lockIdle = idle;
         if (idle > HY_LOCK_FIRE_S) g_splitWant = HY_SPLIT_S;     /* past the window a carrier takes no locks: the plain split time */
+        if (cams > 0) g_red.lost = 0;
+        if (offOk && !close) RedOut(mod, &offView, gf, dt, maxLocks, ammo, takeR, &h);
+        else if (aiming && cams == 0 && g_red.last.show && (g_red.lost += dt) < HY_RED_AFTER_S) { h = g_red.last; h.at = GetTickCount64(); }      /* the camera did not read this time: no blink */
+        else RedNone();
         HudSet(&h);
         return;
     }
@@ -1582,6 +1625,7 @@ static void LockTick(HfMod* mod, float dt)
             g_splitWant = HyTopTime(from, apex, gf, HY_CAR_SPEED, HY_CAR_TURN, HY_CAR_ARM, HY_SPLIT_MIN_S, HY_TOP_MAX_S);
     }
     h.show = 1; h.rounds = g_roundsLeft; h.max = maxLocks; h.ammo = ammo; h.tp = active == 3; h.hw = hw; h.hh = hh; h.r = takeR; h.at = GetTickCount64();     /* tp: hw/hh the keep zone */
+    if (active == 3) { g_red.lost = 0; RedBack(mod, &view, gf, dt, &h); g_red.last = h; } else RedNone();
     HudSet(&h);
 }
 /* 0.6.3 the lock's sounds (hy_sound.h), from what LockTick left this update */
@@ -1645,23 +1689,28 @@ static int HudDraw(void* user, const HfDraw* d, const HfInput* in, float dt)
     if (!h.show || GetTickCount64() - h.at > 300) return 1;       /* nothing to show, or the game stopped updating (a loading screen) */
     InterlockedIncrement(&g_hudDraws);
     const HfColour amber = HF_RGBA(255, 190, 40, 235), yellow = HF_RGBA(255, 214, 0, 240), green = HF_RGBA(70, 235, 90, 245),
-        greenFill = HF_RGBA(70, 235, 90, 70), white = HF_RGBA(255, 255, 255, 190), dim = HF_RGBA(255, 255, 255, 120);
+        greenFill = HF_RGBA(70, 235, 90, 70), white = HF_RGBA(255, 255, 255, 190), frame = h.red ? HF_RGBA(255, 58, 44, 245) : white, dim = HF_RGBA(255, 255, 255, 120);
     float cx = d->width * 0.5f, cy = 540.0f, a = 34.0f;
     float fw = h.hw > 1.0f && h.hw <= 900.0f ? h.hw : HY_LOCK_HALF_W, fh = h.hh > 1.0f && h.hh <= 500.0f ? h.hh : HY_LOCK_HALF_H;
     for (int k = 0; k < 4; k++)            /* the lock window's corners: a target inside them can be locked */
     {
         float sx = k & 1 ? 1.0f : -1.0f, sy = k & 2 ? 1.0f : -1.0f, px = cx + sx * fw, py = cy + sy * fh;
-        HudBar(d, fminf(px, px - sx * a), py - 1.0f, fmaxf(px, px - sx * a), py + 1.0f, white);
-        HudBar(d, px - 1.0f, fminf(py, py - sy * a), px + 1.0f, fmaxf(py, py - sy * a), white);
+        HudBar(d, fminf(px, px - sx * a), py - 1.0f, fmaxf(px, px - sx * a), py + 1.0f, frame);
+        HudBar(d, px - 1.0f, fminf(py, py - sy * a), px + 1.0f, fmaxf(py, py - sy * a), frame);
     }
     /* 0.6.2 (user: "mainly the ugly circle", picked "A, broken ring"): third person, the lock circle as four short arcs on the
      * diagonals, both modes, and a small centre mark; the game's Spear ring is no longer asked for (HY_SPEAR_CROSSHAIR 0) */
-    if (h.tp && h.r > 1.0f && h.r <= 500.0f) HudArcs(d, cx, cy, h.r, white);
+    if (h.tp && h.r > 1.0f && h.r <= 500.0f) HudArcs(d, cx, cy, h.r, frame);
     if (h.tp && HY_TP_CENTRE)
     {
-        d->circle(cx, cy, 2.2f, white, 0, 0.0f);
-        HudBar(d, cx - 14.0f, cy - 0.8f, cx - 7.0f, cy + 0.8f, white); HudBar(d, cx + 7.0f, cy - 0.8f, cx + 14.0f, cy + 0.8f, white);
-        HudBar(d, cx - 0.8f, cy + 7.0f, cx + 0.8f, cy + 14.0f, white);
+        d->circle(cx, cy, 2.2f, frame, 0, 0.0f);
+        HudBar(d, cx - 14.0f, cy - 0.8f, cx - 7.0f, cy + 0.8f, frame); HudBar(d, cx + 7.0f, cy - 0.8f, cx + 14.0f, cy + 0.8f, frame);
+        HudBar(d, cx - 0.8f, cy + 7.0f, cx + 0.8f, cy + 14.0f, frame);
+    }
+    if (h.tp && h.ga > 0.05f && fabsf(h.gx) <= 900.0f && fabsf(h.gy) <= 500.0f)      /* 0.7.12: where the launcher points */
+    {
+        int al = (int)(245.0f * fminf(1.0f, h.ga)); HfColour c = h.red ? HF_RGBA(255, 58, 44, al) : HF_RGBA(255, 255, 255, al);
+        d->circle(cx + h.gx, cy + h.gy, HY_GUN_R, 0, c, 2.6f); d->circle(cx + h.gx, cy + h.gy, 2.4f, c, 0, 0.0f);
     }
     if (!h.tp)          /* the sight's centre cross */
     {

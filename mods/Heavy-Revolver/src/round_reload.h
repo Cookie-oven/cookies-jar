@@ -76,6 +76,7 @@ static void RrPlaySound(void* context, uint32_t frame)
 {
     if (!rr.sounds) return;
     int spare = 0, n = frame == 91 ? SrCounts(rr.hf, rr.game, rrGun, &spare) : 0, fired = n >= 0 && n <= RV_ROUNDS ? RV_ROUNDS - n : RV_ROUNDS;      /* the first new round is counted at 165 */
+    int cases = frame == 91 ? SrThrown(rrGun) : -1; if (cases >= 0 && cases < fired) fired = cases;      /* a reload broken off before has emptied some chambers already: no brass from those */
     uint32_t event = RrSoundAt(frame, fired);
     if (event == 0) return;
     rrPlay = event; rr.sound(context, frame, event, RR_SOUND_NODE); rrPlay = 0;
@@ -87,7 +88,7 @@ static uint32_t RrScriptHook(void* context, uint64_t frame)
     rrGun = RrOurGun(context);
     int note = rrGun != 0 && (uint32_t)frame == 0xA5 && rr.lines < 30;
     if (note) n0 = SrCounts(rr.hf, rr.game, rrGun, &s0);
-    if (rrGun != 0) RrPlaySound(context, (uint32_t)frame);
+    if (rrGun != 0) { uint32_t holder = 0; SrRead(rr.hf, (uintptr_t)context + 8, &holder, 4); SrRunning(rrGun, holder, (uint32_t)frame); RrPlaySound(context, (uint32_t)frame); }
     r = rr.script(context, frame);
     if (note) { n1 = SrCounts(rr.hf, rr.game, rrGun, &s1); rr.lines++; rr.hf->log(rr.mod, "reload: a round in: loaded %d -> %d, spare %d -> %d", n0, n1, s0, s1); }
     rrGun = before;
@@ -115,7 +116,7 @@ static int RrInstall(HfMod* mod)
         /* the script last: without its hook the other two change nothing */
         if (hf->hook(mod, rr.game + RR_SPARE, (void*)RrSpareHook, (void**)&rr.spare) != 0 || hf->hook(mod, rr.game + RR_TURN, (void*)RrTurnHook, (void**)&rr.turn) != 0 || hf->hook(mod, rr.game + RR_SCRIPT, (void*)RrScriptHook, (void**)&rr.script) != 0) why = "a hook was refused";
     }
-    rr.active = why == NULL;
+    rr.active = why == NULL; srRuns = rr.active;      /* without the hook nobody reports a reload: the hand's round follows its clip */
 #if RV_OWN_SOUND
     if (rr.active)
     {

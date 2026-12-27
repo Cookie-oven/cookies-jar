@@ -136,7 +136,7 @@
 #define IMP_CHARGE_LIMIT_S 6.5f           /* held this long, the capacitors let go (the Epoch: 3.25 s); 0: the Epoch's */
 #define IMP_BLAST_WAIT_MS 150u           /* 0.1.38: a release this close to the limit is a blast only if our blast explosion comes within this */
 #define IMP_BOOM_AT_LEVEL3 0              /* 1: blow up the moment stage 3 is reached (0.1.4 did: no stage 3 shot was possible) */
-#define IMP_DART_SLIDE 0.12f              /* 0.1.12: metres the dart slides forward as the charge starts (seen in first person) */
+#define IMP_DART_SLIDE 0.17f              /* 0.1.12: metres the dart slides forward as the charge starts (seen in first person); 0.1.66: 0.12 -> 0.17, picked by the user from sketch/nail_forward.mp4 (B, +5 cm) */
 #define IMP_DART_CREEP 0.06f              /* and more by full charge */
 #define IMP_HEAT_SLEEVE 0                 /* 0.1.16: 0 = the dart's ring stays a ring (0.1.15 played: "an orange cylinder completely envelops
                                            * the rod and starts to blimp in and out"); 1 = 0.1.12's hot sleeve stretched over the dart */
@@ -180,6 +180,8 @@
                                            * on below 1.2 as before (impaler.c CAB_REACH). The log's 'went out to' line gives the swing's reach */
 #define IMP_CAB_LOOSE 1.4f                /* 0.1.46 (play 12-07: melee made the cable loop high): the band is never longer than this x the
                                            * straight way through its points (its curve's tangents are halved until it is) */
+#define IMP_OVER_BLINK_S 0.5f              /* 0.1.68 (user 12-27): OVERLOAD picked: the pack's bar blinks red, once in this many seconds (half on, half off);
+                                           * fire held: solid red */
 #define IMP_OVERLOAD_S 1.0f               /* seconds held in the overload mode */
 #define IMP_BOLTS 1                       /* 0.1.56 (user 12-11: "custom effect, just some visual blue lightning arcs, no flashes", picked R3
                                            * "busy ladder", ice blue; the 0.1.55 Arc Thrower study is off): 14 glowing bolts of the gun model
