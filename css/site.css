@@ -125,6 +125,7 @@ code{font:12.5px/1 Consolas,monospace;background:#161817;color:#fff7d0;padding:3
  background-image:linear-gradient(rgba(127,185,203,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(127,185,203,.13) 1px,transparent 1px);background-size:16px 16px}
 .bench .plate{margin:0;color:#fff;font-size:15px;border-bottom-color:#7fb9cb}.bench .plate span,.bench .tbl th{color:#a9d0dc}
 .bench .tbl{font-size:14px}.bench .tbl td{padding-top:9px;padding-bottom:9px;border-top-color:#5d93a6}.bench .tbl td:first-child{font-size:13.5px;color:#fff}
+.bench .st.idea{color:#8fd3ea;margin-top:7px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;letter-spacing:.08em}
 .bench .st.looking{color:#f0c21b}.bench .st.fixed{color:#a6dc8c}.bench .empty{color:#e6f0f2}
 /* bench only: name and description sit on solid plates, the grid shows around them */
 .bench:not(.faults) .tbl{border-collapse:separate;border-spacing:0 7px;margin-top:3px}
@@ -173,7 +174,7 @@ code{font:12.5px/1 Consolas,monospace;background:#161817;color:#fff7d0;padding:3
  .side{border-right:0;border-bottom:2px solid #3b3d2e;padding:14px 0 0}.logo{font-size:22px}.logo br{display:none}.doc{padding-bottom:12px}
  .nav{display:flex;flex-wrap:wrap;margin:0}.nav a{padding:11px 12px;border-right:1px dotted #9c9a84}.sys{display:none}
  .main{padding:16px 14px 18px}h1{font-size:30px}.stamp{display:none}
- .ctop .st{margin-top:6px}.mail.board{grid-template-columns:minmax(0,1fr)}.cols{display:none}.row{grid-template-columns:58px minmax(0,1fr);gap:8px 12px}.row>div:nth-child(n+3){grid-column:2}
+ .bench:not(.faults) .st{font-size:9px;letter-spacing:.05em;padding:4px 5px}.bench:not(.faults) .tbl td:nth-child(-n+2),.bench:not(.faults) .tbl th:nth-child(-n+2){padding-left:7px;padding-right:7px}.ctop .st{margin-top:6px}.mail.board{grid-template-columns:minmax(0,1fr)}.cols{display:none}.row{grid-template-columns:58px minmax(0,1fr);gap:8px 12px}.row>div:nth-child(n+3){grid-column:2}
  .three,.two,.twocol,.cols2,.yn,.guests{grid-template-columns:minmax(0,1fr)}.sec{border-right:0;border-bottom:2px solid #3b3d2e}.sec:last-child{border-bottom:0}
  .stats{grid-template-columns:1fr 1fr}.stats div{border-bottom:1px solid #3b3d2e}
  .ctop{align-items:flex-start}.ctop h1{font-size:24px}.t128{width:84px;height:84px}.card.gun .ctop{flex-direction:column;gap:12px}.stats.s3{grid-template-columns:1fr}.sidelist{display:none}.banner .ghost{margin-left:0}.tally{height:680px}
