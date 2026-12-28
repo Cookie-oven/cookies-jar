@@ -329,10 +329,19 @@ Write-Host ''
 if ($kept -gt 0) { Write-Host "$kept mod(s) are installed already: left alone." }
 if ($go.Count -gt 0) {
     Write-Host "Adding $($go.Count) mod(s):"
-    $a = @('mod-add', '--install', $hf); foreach ($p in $go) { $a += @('--file', $p.Manifest) }
-    $out = Invoke-Cli $a; $exit = $script:CliExit
-    $between = Invoke-CliJson @('mods', '--install', $hf); $is = @{}
-    if ($between) { foreach ($m in $between.mods) { $is[$m.id] = "$($m.version)" } }
+    # Windows or an antivirus may hold a file for a moment: what did not arrive is tried again, twice at most
+    $todo = $go
+    for ($try = 1; $try -le 3; $try++) {
+        $a = @('mod-add', '--install', $hf); foreach ($p in $todo) { $a += @('--file', $p.Manifest) }
+        $out = Invoke-Cli $a; $exit = $script:CliExit
+        $between = Invoke-CliJson @('mods', '--install', $hf); $is = @{}
+        if ($between) { foreach ($m in $between.mods) { $is[$m.id] = "$($m.version)" } }
+        $left = @($todo | Where-Object { $is[$_.Id] -ne $_.Version })
+        if (($exit -eq 0 -and $left.Count -eq 0) -or $try -eq 3) { break }
+        if ($left.Count -gt 0) { $todo = $left }
+        Write-Host "  $($todo.Count) mod(s) did not go in yet. Trying again in a moment..."
+        Start-Sleep -Seconds 4
+    }
     $not = @()
     foreach ($p in $go) {
         if ($is[$p.Id] -ne $p.Version) { $not += $p.Id }

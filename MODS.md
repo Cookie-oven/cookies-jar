@@ -37,7 +37,7 @@ Co-op: *everyone needs it* = everyone in the lobby needs the same version. *your
 | S-11 Speargun - GAS / HE (code) | 0.3.1 | code | everyone needs it | Beta | `mods/Speargun-Gas-HE` |
 | SEAF Artillery Loadout | 0.1.0 | code | your own (HUD only) | Beta | `mods/SEAF-Artillery-Loadout` |
 | SG-22 Bushwhacker medium buckshot | 1.1.0 | code | everyone needs it | Beta | `mods/SG-22-Heavy-Buckshot` |
-| SG-22D BoomStick | 0.3.6 | model + code | everyone needs it | Stable | `mods/BoomStick` |
+| SG-22D BoomStick | 0.3.8 | model + code | everyone needs it | Stable | `mods/BoomStick` |
 | SHODAN Extras | 1.1.1 | code | everyone needs it | Beta | `mods/SHODAN-Extras` |
 | SSEO Tuning (our SHODAN changes) | 1.1.8 | numbers | your own numbers | Beta | `mods/SSEO-Tuning` |
 | TX-41 Sterilizer + P-35 Re-Educator: acid and numbing gas | 0.16.0 | code | everyone needs it | Beta | `mods/Sterilizer-Acid` |

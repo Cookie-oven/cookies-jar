@@ -15,6 +15,7 @@
  *            0.2.4's swapped table took its closing phase away. What fits the gun are its OWN clips: the unit has its own
  *            state machine with four clips fitted to our bores (reload_clips.py in port\boomstick-model\game).
  *   shells   0.3.0: the six shells on its sides vanish one by one with the last six spare shells (side_shells.h).
+ *   display  0.3.8: the number and the two shells on the left shoulder follow the loaded shells (side_shells.h).
  *   feel     0.2.0: its OWN handling record: recoil, spread and ergonomics scaled from the Bushwhacker's (config.h), a
  *            volley of 2. Its OWN firing record: the shot sound (config.h BS_SOUND).
  *   picture  0.3.3: its own gun picture in the weapon panel (hd2_ground_icon.h writes it into the BoomStick's own record only).
@@ -214,7 +215,7 @@ HF_MOD_EXPORT int hellforge_mod_init(const HfApi* hf, HfMod* mod)
     if (g_pellet != 0) hf->on(mod, HF_EVENT_PROJECTILES_READY, ProjectilesReady, NULL);
     if (BS_SIDE_SHELLS_LIVE && hf_on_spawn(mod, Spawned, NULL, 0) != 0) hf->log(mod, "side shells: no spawn event: all six stay on the gun");
     if (hf_on_game_thread(mod, Tick, NULL) != 0) hf->log(mod, "no tick event: the side shells stay and the panel shows the Bushwhacker's picture");
-    hf->log(mod, "%s %s 0.3.6 is loadout item %08x: pellet type %u (a copy of 179), damage id %u (a copy of 163)", BS_DESIGNATION, BS_NAME,
+    hf->log(mod, "%s %s 0.3.8 is loadout item %08x: pellet type %u (a copy of 179), damage id %u (a copy of 163)", BS_DESIGNATION, BS_NAME,
         g_item, g_pellet, g_damage);
     return 0;
 }
