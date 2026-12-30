@@ -169,6 +169,8 @@ code{font:12.5px/1 Consolas,monospace;background:#161817;color:#fff7d0;padding:3
 @media (min-width:1000px) and (max-width:1239px){.home .cols{display:none}.home .row{grid-template-columns:58px auto auto minmax(0,1fr);gap:8px 14px}.home .row>.what{grid-column:2/-1}.home .row>div:nth-child(3){grid-column:2}}
 .gap{margin-top:14px}.more{margin-top:14px}
 .foot{margin-top:26px;border-top:3px double #3b3d2e;padding-top:10px;font:11.5px/1.5 Consolas,monospace;color:#5d5e4b}
+/* medium windows: the bench gets the full width, the idea form goes under it */
+@media (min-width:901px) and (max-width:1199px){.cols2:has(.bench:not(.faults)){grid-template-columns:minmax(0,1fr)}}
 @media (max-width:900px){
  body{padding:0}.frame{grid-template-columns:minmax(0,1fr);border:0}.tape{grid-column:1}
  .side{border-right:0;border-bottom:2px solid #3b3d2e;padding:14px 0 0}.logo{font-size:22px}.logo br{display:none}.doc{padding-bottom:12px}
